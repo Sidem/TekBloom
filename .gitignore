@@ -37,6 +37,9 @@ Thumbs.db
 
 # Art tool review output (screenshots, sheets)
 /artifacts/
+
+# Local play-test worlds (performance saves). Never commit.
+/playtester_save/
 __pycache__/
 
 # Planning store, active specs and legacy backup: local only

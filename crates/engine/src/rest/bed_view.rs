@@ -5,8 +5,8 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use crate::block::tex;
-use crate::factory::{push_box, DIRS, INSTANCE_FLOATS};
+use crate::block::{tex, BED};
+use crate::factory::{push_box, push_mesh, sculta, DIRS, INSTANCE_FLOATS};
 use crate::math::Vec3;
 use crate::Game;
 
@@ -67,6 +67,14 @@ impl Game {
             let yaw = (dir & 3) as f32 * FRAC_PI_2;
             let (s, c) = f64::from(yaw).sin_cos();
             let z_scale = if legacy_single { 0.5 } else { 1.0 };
+            if let Some(m) = sculta::body(BED, 0) {
+                let lx = m.centre[0];
+                let lz = m.centre[2] * z_scale;
+                let world_off = Vec3::new(c * lx - s * lz, m.centre[1], s * lx + c * lz);
+                let size = [m.size[0], m.size[1], m.size[2] * z_scale as f32];
+                push_mesh(&mut self.instances, mid + world_off, yaw, 0.0, size, m.id, tex::MAT_METAL, 0);
+                continue;
+            }
             for p in BED_PARTS {
                 let lx = p.pos[0];
                 let lz = p.pos[2] * z_scale;

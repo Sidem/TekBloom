@@ -39,6 +39,7 @@ pub(super) struct HeldPart {
     pub tex: [u16; 3],
     /// A round body, with its far end's width share.
     pub taper: Option<f32>,
+    pub mesh: Option<u32>,
 }
 
 /// How a tool sits before its stroke: `(turn about handle, lean forward about x, roll about -z)`.
@@ -137,6 +138,7 @@ pub(super) fn held_parts(
                 roll,
                 tex: p.tex,
                 taper: p.taper,
+                mesh: p.mesh,
             }
         })
         .collect()
@@ -174,7 +176,16 @@ pub(super) fn placed_parts(item: ItemId, at: Vec3, turn: M3, k: f64) -> Vec<Held
             let (yaw, roll, pitch) = euler(mul(turn, p.basis));
             let local = Vec3::new(p.center[0], p.center[1], p.center[2]) * k;
             let size = p.size.map(|s| (f64::from(s) * k) as f32);
-            HeldPart { center: at + apply(turn, local), size, yaw, pitch, roll, tex: p.tex, taper: p.taper }
+            HeldPart {
+                center: at + apply(turn, local),
+                size,
+                yaw,
+                pitch,
+                roll,
+                tex: p.tex,
+                taper: p.taper,
+                mesh: p.mesh,
+            }
         })
         .collect()
 }
@@ -186,6 +197,7 @@ pub(super) struct ModelPart {
     pub basis: M3,
     pub tex: [u16; 3],
     pub taper: Option<f32>,
+    pub mesh: Option<u32>,
 }
 
 /// The parts of `held`'s model, or a block's cube (none for nothing or an unknown item).
@@ -194,7 +206,14 @@ pub(super) fn model(held: ItemId) -> Vec<ModelPart> {
     if parts.is_empty() {
         return item::def(held)
             .filter(|_| held != ItemId::NONE)
-            .map(|def| ModelPart { center: [0.0; 3], size: [1.0; 3], basis: IDENTITY, tex: def.tex, taper: None })
+            .map(|def| ModelPart {
+                center: [0.0; 3],
+                size: [1.0; 3],
+                basis: IDENTITY,
+                tex: def.tex,
+                taper: None,
+                mesh: None,
+            })
             .into_iter()
             .collect();
     }
@@ -206,12 +225,13 @@ pub(super) fn model(held: ItemId) -> Vec<ModelPart> {
             // As `make_round` lays a round body and `push_shape` leans a box.
             let (size, basis, taper) = match p.form {
                 Form::Box => (p.size, own, None),
-                Form::Lean(lean) => (p.size, mul(own, rx_m(f64::from(lean))), None),
+                Form::Lean(lean) | Form::Mesh(_, lean) => (p.size, mul(own, rx_m(f64::from(lean))), None),
                 Form::Round(Axis::Up, t) => (p.size, own, Some(t)),
                 Form::Round(Axis::Z, t) => ([x, z, y], mul(own, rx_m(FRAC_PI_2)), Some(t)),
                 Form::Round(Axis::X, t) => ([z, x, y], mul(own, mul(yaw_m(-FRAC_PI_2), rx_m(FRAC_PI_2))), Some(t)),
             };
-            ModelPart { center: p.center.map(f64::from), size, basis, tex: p.tex, taper }
+            let mesh = if let Form::Mesh(id, _) = p.form { Some(id) } else { None };
+            ModelPart { center: p.center.map(f64::from), size, basis, tex: p.tex, taper, mesh }
         })
         .collect()
 }

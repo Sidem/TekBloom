@@ -1,7 +1,7 @@
 //! Belt corners. A flat belt turns a corner when items come in from one side (`Belt::curve_from`): when the player
 //! bent it (`Belt::bend`, Shift+R, saved), or when the only belt feeding it joins from the side (derived in `relink`).
 //! Its items ride a quarter circle about the cell corner between the entry and exit edges, and it is drawn as a quarter
-//! ring of [`PIECES`] short belt pieces with an outer rail (six boxes, about one more than a straight belt);
+//! ring of [`PIECES`] short belt pieces with an authored outer rail (legacy rail boxes for the interaction hull);
 //! presentation only, so the core never reads either.
 //!
 //! The bend is relative to the heading, so turning a belt with R keeps its bend. To change the model: `curve_model`.
@@ -18,7 +18,7 @@ use crate::math::Vec3;
 
 use super::belt::{Belt, BELT_HEIGHT, BELT_TIERS};
 use super::belt_shape::Shape;
-use super::render::{mark_belt_scroll, push_box};
+use super::render::{mark_belt_scroll, push_box, push_mesh};
 use super::{machine, Kind, DIRS};
 
 /// Straight: items come in at the back. The other bends take them in from the belt's left or right side.
@@ -127,10 +127,11 @@ impl Belt {
     /// The corner's model: a quarter ring of belt pieces whose tops scroll along it, each with its stretch of the outer
     /// rail. It has no cross bars: a straight belt before or after it draws one at that edge only if not joined to it.
     /// `base` is the cell's bottom centre.
-    pub(super) fn curve_model(&self, out: &mut Vec<f32>, base: Vec3, side: u8) {
+    pub(super) fn curve_model(&self, out: &mut Vec<f32>, base: Vec3, side: u8, authored: bool) {
         let top = [BELT_TIERS[self.tier as usize].top, tex::FRAME, tex::FRAME];
         let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
         let at = |(x, z): (f32, f32), y: f32| base + Vec3::new(x as f64, y as f64, z as f64);
+        let outer = authored.then(|| super::sculta::variant(crate::block::BELT, "corner", self.tier)).flatten();
         for (k, &(s, c)) in MIDS.iter().enumerate() {
             let yaw = self.tangent_yaw(side, (k as f32 + 0.5) * FRAC_PI_2 / PIECES as f32);
             // Neighbouring pieces overlap near the inner corner: the middle one sits a hair higher so they never fight.
@@ -140,7 +141,24 @@ impl Belt {
             let size = [0.84, BELT_HEIGHT + lift * 2.0, PIECE];
             push_box(out, at(self.arc_point(side, 0.5, s, c), BELT_HEIGHT * 0.5 + lift), yaw, size, along, top, true);
             mark_belt_scroll(out, self.tier);
-            push_box(out, at(self.arc_point(side, 0.5 + RAIL, s, c), 0.13), yaw, [0.08, 0.26, PIECE], 0.0, rail, true);
+            if outer.is_none() {
+                push_box(
+                    out,
+                    at(self.arc_point(side, 0.5 + RAIL, s, c), 0.13),
+                    yaw,
+                    [0.08, 0.26, PIECE],
+                    0.0,
+                    rail,
+                    true,
+                );
+            }
+        }
+        if let Some(mesh) = outer {
+            // The authored rail is symmetric about the corner bisector, so the two hands share one mesh.
+            let dir = if side == (self.dir + 3) % 4 { self.dir } else { (self.dir + 1) % 4 };
+            let [x, y, z] = mesh.centre.map(|v| v as f32);
+            let pos = super::belt_model::local(dir, base)(x, y, z);
+            push_mesh(out, pos, dir as f32 * FRAC_PI_2, 0.0, mesh.size, mesh.id, tex::MAT_METAL, u16::from(self.tier));
         }
     }
 

@@ -11,7 +11,9 @@ import { createProgram, uniforms, type Uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
 import { boxInFrustum } from './mat4';
 import { roundMesh } from './round-mesh';
+import { boxCorners } from './geometry';
 import { HybridMeshes } from './hybrid-meshes';
+import { copyBoxChunk } from './hybrid-records';
 import { boxVert } from './box-glsl';
 import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 import * as S from './shaders';
@@ -74,6 +76,8 @@ export class BoxPipeline {
   private readonly dirtyRegions = new Set<StaticRegion>();
   private readonly visibleStatic: StaticRegion[] = [];
   private packScratch = new Float32Array(0);
+
+  get meshReady(): boolean { return this.meshes.ready; }
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly instanceFloats: number, linear = false) {
     this.meshes = new HybridMeshes(gl, instanceFloats);
@@ -142,20 +146,13 @@ export class BoxPipeline {
     const rx = x >> REGION_SHIFT, rz = z >> REGION_SHIFT, rk = regionKey(rx, rz);
     const dx = (x - rx * REGION_CHUNKS) * CHUNK, dy = y * CHUNK, dz = (z - rz * REGION_CHUNKS) * CHUNK;
     const stride = this.instanceFloats;
-    const shiftCopy = (src: Float32Array, count: number): Float32Array => {
-      if (count === 0) return new Float32Array(0);
-      const dst = src.slice(0, count * stride);
-      for (let i = 0; i < dst.length; i += stride) {
-        dst[i] += dx; dst[i + 1] += dy; dst[i + 2] += dz;
-      }
-      return dst;
-    };
+    const solid = copyBoxChunk(cubes, cubeCount, stride, dx, dy, dz, true);
     const chunk: StaticChunk = {
       rk,
       minX: bounds[0] + dx, minY: bounds[1] + dy, minZ: bounds[2] + dz,
       maxX: bounds[3] + dx, maxY: bounds[4] + dy, maxZ: bounds[5] + dz,
-      cubes: shiftCopy(cubes, cubeCount), cubeCount,
-      rounds: shiftCopy(rounds, roundCount), roundCount,
+      cubes: solid, cubeCount: solid.length / stride,
+      rounds: copyBoxChunk(rounds, roundCount, stride, dx, dy, dz), roundCount,
     };
     let region = this.staticRegions.get(rk);
     if (!region) {
@@ -267,7 +264,7 @@ export class BoxPipeline {
   drawStatic(
     viewProj: Float32Array, planes: Float32Array, eye: readonly [number, number, number],
     sky: Sky, fog: { color: [number, number, number]; range: [number, number] },
-    beltScroll: readonly [number, number, number, number], depth?: BoxDepth,
+    beltScroll: readonly [number, number, number, number], depth?: BoxDepth, shadowView = 0,
   ): number {
     if (this.dirtyRegions.size > 0) this.flushStaticRegions();
     if (this.staticRegions.size === 0) return 0;
@@ -305,7 +302,7 @@ export class BoxPipeline {
       gl.drawElementsInstanced(gl.TRIANGLES, this.round.count, gl.UNSIGNED_SHORT, 0, r.roundCount);
       calls++;
     }
-    calls += this.meshes.drawStatic(planes, eye, u);
+    calls += this.meshes.drawStatic(planes, eye, u, depth ? depth.prog : this.prog, shadowView);
     gl.bindVertexArray(null);
     return calls;
   }
@@ -331,7 +328,7 @@ export class BoxPipeline {
       this.drawPass(this.round, round, roundCount);
       calls++;
     }
-    calls += this.meshes.drawDynamic(boxes, count, this.u);
+    calls += this.meshes.drawDynamic(boxes, count, this.u, this.prog, ghost[3] > 0);
     return calls;
   }
 
@@ -383,27 +380,4 @@ export class BoxPipeline {
     gl.drawElementsInstanced(gl.TRIANGLES, pass.count, gl.UNSIGNED_SHORT, 0, count);
     gl.bindVertexArray(null);
   }
-}
-
-/**
- * Unit cube for instanced boxes: 24 vertices of (corner.xyz, face index) and 36 indices; indexed, each face corner is
- * shaded once, not once per triangle (a third less vertex work on a factory's largest vertex load). Faces follow the
- * mesher's order and axes (u × v = normal), so triangles wind counter-clockwise seen from outside.
- */
-function boxCorners(): { corners: Float32Array; indices: Uint16Array } {
-  const faces: [number[], number[], number[]][] = [
-    [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
-    [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
-    [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
-    [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
-    [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
-    [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
-  ];
-  const corners: number[] = [], indices: number[] = [];
-  faces.forEach(([n, u, v], face) => {
-    const corner = (cu: number, cv: number) => [0, 1, 2].map((i) => n[i] * 0.5 + (cu - 0.5) * u[i] + (cv - 0.5) * v[i]);
-    for (const [cu, cv] of [[0, 0], [1, 0], [1, 1], [0, 1]]) corners.push(...corner(cu, cv), face);
-    for (const i of [0, 1, 2, 0, 2, 3]) indices.push(face * 4 + i);
-  });
-  return { corners: new Float32Array(corners), indices: new Uint16Array(indices) };
 }

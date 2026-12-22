@@ -74,7 +74,10 @@ pub fn outline_points(p: &Part) -> Vec<[f32; 3]> {
     let turn = |l: [f32; 3]| [p.center[0] + c * l[0] - s * l[2], p.center[1] + l[1], p.center[2] + s * l[0] + c * l[2]];
     let [sx, sy, sz] = p.size;
     let Form::Round(axis, taper) = p.form else {
-        let pitch = if let Form::Lean(pitch) = p.form { pitch } else { 0.0 };
+        let pitch = match p.form {
+            Form::Lean(pitch) | Form::Mesh(_, pitch) => pitch,
+            _ => 0.0,
+        };
         let (sp, cp) = pitch.sin_cos();
         return (0..8)
             .map(|corner| {

@@ -54,7 +54,15 @@ pub(super) fn analyze(parts: &[ModelPart], k: f64, side: f64) -> Grasp {
     let ext = (hi - lo) * k; // scaled world metres [W, H, D]
 
     // 1. Check for a slender, unobstructed graspable shaft (e.g. power pole mast, pipe, bottle, rod, antenna).
-    if let Some((shaft_pt, shaft_axis, diam)) = find_shaft(parts, k, mid, ext, side) {
+    let horiz = ext.x.max(ext.z);
+    let tall_mesh_shaft = (parts.iter().any(|p| p.mesh.is_some()) && ext.y >= 2.0 * horiz && ext.x.min(ext.z) <= 0.095)
+        .then(|| {
+            // Tall slender authored mast (e.g. power pole, lamp post, torch): grip the lower-middle vertical stem.
+            let pt = Vec3::new(mid.x, lo.y + (hi.y - lo.y) * 0.38, mid.z);
+            let diam = (ext.x.min(ext.z) * 0.75).clamp(0.03, 0.08);
+            (pt, Vec3::new(0.0, 1.0, 0.0), diam)
+        });
+    if let Some((shaft_pt, shaft_axis, diam)) = find_shaft(parts, k, mid, ext, side).or(tall_mesh_shaft) {
         let contact = (shaft_pt - mid) * k;
         // Align hand's thumb-to-pinky axis (-X_grip * side) with the shaft axis, palm facing inward toward the shaft!
         // For a vertical shaft (+Y), right hand uses rz(-FRAC_PI_2) * rx(-0.38), matching tool_hold's torch/pick grip.
@@ -73,7 +81,6 @@ pub(super) fn analyze(parts: &[ModelPart], k: f64, side: f64) -> Grasp {
     }
 
     // 2. Check for a wide, flat slab/tray/plate (conveyor belt, rail, panel, gear, circuit): pinch the near-outer rim!
-    let horiz = ext.x.max(ext.z);
     if ext.y <= 0.125 && ext.y < 0.48 * horiz {
         // Contact right inside the outer rim (`+X` for right hand, `-X` for left) so the thumb clearly reaches INWARD
         // across the top rail (`+Y`) while all 4 fingers tuck cleanly underneath (`-Y`) and the wrist stays outside!
@@ -107,6 +114,10 @@ fn find_shaft(parts: &[ModelPart], k: f64, mid: Vec3, ext: Vec3, side: f64) -> O
     let is_flat_tray = ext.y < 0.45 * ext.x.max(ext.z) && ext.y <= 0.12;
 
     for (idx, p) in parts.iter().enumerate() {
+        // Mesh bounds can contain holes and are not an accessible solid shaft.
+        if p.mesh.is_some() {
+            continue;
+        }
         let s = p.size.map(|v| f64::from(v) * k);
         // Identify longest axis and cross-section thickness.
         let mut long_i = 0;

@@ -71,7 +71,7 @@ fn a_corner_carries_items_round_a_quarter_circle() {
     }
     let mut out = Vec::new();
     b.model(&mut out, crate::math::Vec3::ZERO, 0.0);
-    assert_eq!(out.len(), 6 * crate::factory::render::INSTANCE_FLOATS, "six boxes");
+    assert_eq!(out.len(), 4 * crate::factory::render::INSTANCE_FLOATS, "three treads and one authored rail");
     assert!(!out.is_empty() && out.len() % crate::factory::render::INSTANCE_FLOATS == 0);
 }
 

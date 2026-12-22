@@ -105,7 +105,7 @@ impl Factory {
         let Some(&Slot::Belt(i)) = self.at.get(&cell) else { return self.hit_boxes(cell) };
         let belt = &self.belts[i as usize];
         let mut out = Vec::new();
-        belt.frame(&mut out, Vec3::ZERO, 0.0);
+        belt.frame_hit(&mut out, Vec3::ZERO);
         for it in &belt.items {
             belt.item_box(it, &mut out, Vec3::ZERO);
         }

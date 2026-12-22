@@ -37,10 +37,6 @@ mod machines;
 mod machines_plant;
 mod placed;
 
-/// Placed-icon generation uses the original procedural parts.
-pub(crate) fn building_placed_icon() -> bool {
-    placed::is_building()
-}
 mod plants;
 mod power;
 mod shapes;
@@ -353,6 +349,9 @@ pub fn held_parts(item: ItemId) -> &'static [Part] {
 }
 
 fn parts_uncached(item: ItemId) -> &'static [Part] {
+    if placed::authored(item).is_some() {
+        return placed::parts(item);
+    }
     match item {
         IRON_ROD => &ROD,
         SCREW => &SCREWS,

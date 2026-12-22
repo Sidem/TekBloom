@@ -44,3 +44,26 @@ export function boxEdges(): Float32Array {
   }
   return new Float32Array(e);
 }
+
+/**
+ * Unit cube for instanced boxes: 24 vertices of (corner.xyz, face index) and 36 indices; indexed, each face corner is
+ * shaded once, not once per triangle (a third less vertex work on a factory's largest vertex load). Faces follow the
+ * mesher's order and axes (u × v = normal), so triangles wind counter-clockwise seen from outside.
+ */
+export function boxCorners(): { corners: Float32Array; indices: Uint16Array } {
+  const faces: [number[], number[], number[]][] = [
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+    [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+    [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+    [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+    [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
+  ];
+  const corners: number[] = [], indices: number[] = [];
+  faces.forEach(([n, u, v], face) => {
+    const corner = (cu: number, cv: number) => [0, 1, 2].map((i) => n[i] * 0.5 + (cu - 0.5) * u[i] + (cv - 0.5) * v[i]);
+    for (const [cu, cv] of [[0, 0], [1, 0], [1, 1], [0, 1]]) corners.push(...corner(cu, cv), face);
+    for (const i of [0, 1, 2, 0, 2, 3]) indices.push(face * 4 + i);
+  });
+  return { corners: new Float32Array(corners), indices: new Uint16Array(indices) };
+}

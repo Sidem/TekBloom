@@ -70,7 +70,6 @@ mod rectenna;
 mod recycler;
 mod refinery;
 mod rocket;
-mod sculta;
 mod shape;
 mod solar;
 mod specs;

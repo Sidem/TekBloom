@@ -2,9 +2,12 @@
 //! (`FLAMETHROWER`), and the slim handheld `TORCH` (wooden shaft, dark collar and glowing flame tip).
 //! Built from real cylinders, frustums, bars and boxes; bottoms rest at `-size[1] / 2` inside [-0.5, 0.5].
 
+use std::sync::OnceLock;
+
 use super::shapes::{bar_x, cylinder, frustum, Build};
-use super::{part, turned, Part};
+use super::{part, turned, Form, Part};
 use crate::block::{self, tex};
+use crate::factory::sculta;
 use crate::item::{ItemId, CHARCOAL, FLAMETHROWER};
 
 const ITEM_TORCH: ItemId = ItemId::block(block::TORCH);
@@ -13,9 +16,31 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
     match item {
         CHARCOAL => &CHARCOAL_MODEL,
         FLAMETHROWER => &FLAMETHROWER_MODEL,
-        ITEM_TORCH => &TORCH_MODEL,
+        ITEM_TORCH => authored_torch().unwrap_or(&TORCH_MODEL),
         _ => &[],
     }
+}
+
+/// Authored Sculta torch shaft & brazier paired with the two glowing ember crown parts that anchor live hand flames.
+fn authored_torch() -> Option<&'static [Part]> {
+    static BUILT: OnceLock<Option<[Part; 3]>> = OnceLock::new();
+    BUILT
+        .get_or_init(|| {
+            let m = sculta::body(block::TORCH, 0)?;
+            Some([
+                Part {
+                    center: m.centre.map(|v| v as f32),
+                    size: m.size,
+                    yaw: 0.0,
+                    tex: [tex::MAT_METAL, 0, tex::MAT_METAL],
+                    form: Form::Mesh(m.id, 0.0),
+                },
+                TORCH_MODEL[TORCH_MODEL.len() - 2],
+                TORCH_MODEL[TORCH_MODEL.len() - 1],
+            ])
+        })
+        .as_ref()
+        .map(|a| a.as_slice())
 }
 
 /// A realistic handheld frontier torch: brass pommel, weathered scorched hardwood shaft, cross-laced leather grip

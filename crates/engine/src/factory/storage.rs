@@ -12,8 +12,8 @@ use crate::math::{sort_small_by_key, IVec3, Vec3};
 
 use super::belt::Belt;
 use super::buffer::Buffer;
-use super::render::push_box;
-use super::{box_label, tier_mark, Factory, Machine};
+use super::render::{push_box, push_mesh};
+use super::{box_label, sculta, tier_mark, Factory, Machine};
 
 /// Slots of each tier, Mk1 first.
 pub const BOX_SLOTS: [usize; 5] = [24, 36, 48, 60, 72];
@@ -100,6 +100,20 @@ impl Storage {
     /// with tier collar, recessed oak plank body bound by four forged corner posts, brass side handles & front/back
     /// padlock clasps, and an overhanging iron-rimmed lid flush at `y = +0.50` for stackability and top labels.
     pub(in crate::factory) fn write_static(&self, out: &mut Vec<f32>, rel: Vec3) {
+        if let Some(mesh) = sculta::body(crate::block::STORAGE, self.tier) {
+            let [x, y, z] = mesh.centre;
+            push_mesh(
+                out,
+                rel + Vec3::new(x, y, z),
+                0.0,
+                0.0,
+                mesh.size,
+                mesh.id,
+                tex::MAT_METAL,
+                u16::from(self.tier),
+            );
+            return;
+        }
         let wood = [tex::BOX_TOP, tex::BOX_SIDE, tex::FRAME];
         let iron = [tex::MAT_GUNMETAL; 3];
         let frame = [tex::FRAME; 3];

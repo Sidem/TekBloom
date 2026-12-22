@@ -8,7 +8,7 @@ use std::f64::consts::{FRAC_PI_2, PI};
 
 use crate::block::{self, tex, BlockId};
 use crate::chunk::CHUNK_SIZE;
-use crate::factory::{make_round, push_box, Axis, Form, INSTANCE_FLOATS};
+use crate::factory::{make_round, push_box, push_mesh, sculta, Axis, Form, INSTANCE_FLOATS};
 use crate::hitbox::Boxes;
 use crate::item::ItemId;
 use crate::item_models;
@@ -115,10 +115,15 @@ impl Game {
 }
 
 fn push_floor_torch(out: &mut Vec<f32>, cell_centre: Vec3, parts: &[item_models::Part]) {
-    // Forged iron floor socket resting flush on y = 0.
-    let foot = cell_centre + Vec3::new(0.0, -0.5 + 0.018, 0.0);
-    push_box(out, foot, 0.0, [0.135, 0.036, 0.135], 0.0, [tex::MAT_GUNMETAL; 3], false);
-    make_round(out, Axis::Up, 0.85);
+    // Forged floor pedestal socket resting flush on y = 0.
+    if let Some(sock) = sculta::variant(block::TORCH, "floor_socket", 0) {
+        let [x, y, z] = sock.centre;
+        push_mesh(out, cell_centre + Vec3::new(x, -0.5 + y, z), 0.0, 0.0, sock.size, sock.id, tex::MAT_METAL, 0);
+    } else {
+        let foot = cell_centre + Vec3::new(0.0, -0.5 + 0.018, 0.0);
+        push_box(out, foot, 0.0, [0.135, 0.036, 0.135], 0.0, [tex::MAT_GUNMETAL; 3], false);
+        make_round(out, Axis::Up, 0.85);
+    }
     let base_y = -0.5 + 0.437 * FLOOR_SCALE;
     for p in parts {
         let pos = cell_centre
@@ -128,9 +133,13 @@ fn push_floor_torch(out: &mut Vec<f32>, cell_centre: Vec3, parts: &[item_models:
                 f64::from(p.center[2]) * FLOOR_SCALE,
             );
         let size = p.size.map(|s| (f64::from(s) * FLOOR_SCALE) as f32);
-        push_box(out, pos, p.yaw, size, 0.0, p.tex, false);
-        if let Form::Round(axis, taper) = p.form {
-            make_round(out, axis, taper);
+        if let Form::Mesh(id, pitch) = p.form {
+            push_mesh(out, pos, p.yaw, pitch, size, id, p.tex[0], p.tex[1]);
+        } else {
+            push_box(out, pos, p.yaw, size, 0.0, p.tex, false);
+            if let Form::Round(axis, taper) = p.form {
+                make_round(out, axis, taper);
+            }
         }
     }
 }
@@ -148,19 +157,25 @@ fn push_wall_torch(out: &mut Vec<f32>, cell_centre: Vec3, dir: u8, parts: &[item
                 make_round(out, Axis::Up, t);
             }
         };
-    // Forged iron wall mounting plate + brass studs + horizontal bracket arm + sconce collar ring.
-    push_local(out, Vec3::new(0.0, -0.06, 0.478), [0.13, 0.28, 0.044], 0.0, [tex::MAT_GUNMETAL; 3], None);
-    push_local(out, Vec3::new(0.0, 0.03, 0.452), [0.036, 0.036, 0.022], 0.0, [tex::MAT_BRASS; 3], None);
-    push_local(out, Vec3::new(0.0, -0.15, 0.452), [0.036, 0.036, 0.022], 0.0, [tex::MAT_BRASS; 3], None);
-    push_local(out, Vec3::new(0.0, -0.06, 0.395), [0.042, 0.042, 0.145], 0.0, [tex::MAT_GUNMETAL; 3], None);
-    push_local(
-        out,
-        Vec3::new(0.0, WALL_PIVOT.y + 0.01, WALL_PIVOT.z - 0.005),
-        [0.125, 0.056, 0.125],
-        WALL_LEAN as f32,
-        [tex::MAT_GUNMETAL; 3],
-        Some(1.06),
-    );
+    // Wall sconce bracket (authored mesh when available, else legacy boxes).
+    if let Some(sconce) = sculta::variant(block::TORCH, "sconce", 0) {
+        let [x, y, z] = sconce.centre;
+        let pos = cell_centre + turn_y(Vec3::new(x, y, z), yaw);
+        push_mesh(out, pos, yaw_f, 0.0, sconce.size, sconce.id, tex::MAT_METAL, 0);
+    } else {
+        push_local(out, Vec3::new(0.0, -0.06, 0.478), [0.13, 0.28, 0.044], 0.0, [tex::MAT_GUNMETAL; 3], None);
+        push_local(out, Vec3::new(0.0, 0.03, 0.452), [0.036, 0.036, 0.022], 0.0, [tex::MAT_BRASS; 3], None);
+        push_local(out, Vec3::new(0.0, -0.15, 0.452), [0.036, 0.036, 0.022], 0.0, [tex::MAT_BRASS; 3], None);
+        push_local(out, Vec3::new(0.0, -0.06, 0.395), [0.042, 0.042, 0.145], 0.0, [tex::MAT_GUNMETAL; 3], None);
+        push_local(
+            out,
+            Vec3::new(0.0, WALL_PIVOT.y + 0.01, WALL_PIVOT.z - 0.005),
+            [0.125, 0.056, 0.125],
+            WALL_LEAN as f32,
+            [tex::MAT_GUNMETAL; 3],
+            Some(1.06),
+        );
+    }
 
     // Angled 3D frontier torch seated inside the iron sconce collar.
     let (sp, cp) = WALL_LEAN.sin_cos();
@@ -171,10 +186,15 @@ fn push_wall_torch(out: &mut Vec<f32>, cell_centre: Vec3, dir: u8, parts: &[item
         let dz = f64::from(p.center[2]) * WALL_SCALE;
         let local = Vec3::new(WALL_PIVOT.x + dx, WALL_PIVOT.y + dy * cp - dz * sp, WALL_PIVOT.z + dy * sp + dz * cp);
         let size = p.size.map(|s| (f64::from(s) * WALL_SCALE) as f32);
-        let taper = match p.form {
-            Form::Round(_, t) => Some(t),
-            _ => None,
-        };
-        push_local(out, local, size, lean_f, p.tex, taper);
+        if let Form::Mesh(id, _) = p.form {
+            let pos = cell_centre + turn_y(local, yaw);
+            push_mesh(out, pos, yaw_f, lean_f, size, id, p.tex[0], p.tex[1]);
+        } else {
+            let taper = match p.form {
+                Form::Round(_, t) => Some(t),
+                _ => None,
+            };
+            push_local(out, local, size, lean_f, p.tex, taper);
+        }
     }
 }

@@ -48,8 +48,15 @@ fn a_mounted_pole_draws_a_plate_and_struts_a_standing_one_a_foot() {
         Pole::new(IVec3::ZERO, 0, wall).model(&mut out, Vec3::ZERO, 0.0);
         out.len() / crate::factory::INSTANCE_FLOATS
     };
-    assert_eq!(draw(1), draw(0) + 2, "plate and two struts instead of the foot");
+    let draw_hit = |wall| {
+        let mut out = Vec::new();
+        Pole::new(IVec3::ZERO, 0, wall).hit_model(&mut out, Vec3::ZERO);
+        out.len() / crate::factory::INSTANCE_FLOATS
+    };
+    assert_eq!(draw(1), draw(0) + 1, "wall variant plus authored mounting bracket instead of standing pole");
     assert!((1..=4).all(|w| draw(w) == draw(1)));
+    assert_eq!(draw_hit(1), draw_hit(0) + 2, "legacy hit hull keeps plate and two struts instead of the foot");
+    assert!((1..=4).all(|w| draw_hit(w) == draw_hit(1)));
 }
 
 #[test]

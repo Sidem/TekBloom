@@ -106,7 +106,7 @@ impl Game {
     }
 
     /// Parts for a manufactured item's icon, `item_model_floats()` each: centre xyz, size xyz (the box it fills), yaw,
-    /// top/side/bottom layers, then its form (0 a box; a round body along 1 y, 2 x, 3 z; 4 a leaned box) and the round
+    /// top/side/bottom layers, then its form (0 a box; a round body along 1 y, 2 x, 3 z; 4 a leaned box; 5+mesh ID an authored mesh) and the round
     /// body's taper (its far end's width as a share of its near end's) or the leaned box's pitch. Empty means the ordinary `item_icon` box is the model.
     pub fn item_model(&self, id: u16) -> Vec<f32> {
         let mut out = Vec::new();
@@ -117,6 +117,7 @@ impl Game {
                 Form::Round(Axis::Up, t) => (1.0, t),
                 Form::Round(Axis::X, t) => (2.0, t),
                 Form::Round(Axis::Z, t) => (3.0, t),
+                Form::Mesh(id, pitch) => (5.0 + id as f32, pitch),
             };
             out.extend_from_slice(&[
                 p.center[0],
@@ -151,6 +152,12 @@ impl Game {
     pub fn item_tier(&self, item: u16) -> i32 {
         let item = ItemId(item);
         tiers::placed_by(item).map(|(_, t)| t).or_else(|| equipment::ladder_tier(item)).map_or(-1, i32::from)
+    }
+
+    /// The item that places family `block` at `tier` (0 is Mk1), or 0 when that family has no such tier
+    /// (`tiers::item_of`). The gallery uses it so a Mk2 belt is the fast-belt item, which still places `BELT`.
+    pub fn machine_item(&self, block: BlockId, tier: u8) -> u16 {
+        tiers::item_of(block, tier).map_or(0, |item| item.0)
     }
 
     /// The colour of a tiered item as 0xRRGGBB (0 for other items): the colour of the kit that makes its tier, red,

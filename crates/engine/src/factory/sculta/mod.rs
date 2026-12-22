@@ -3,8 +3,8 @@
 //! `tools/sculta/build.mjs` from `tools/sculta/families`; a family declares its block, tiers, parts, motions and
 //! anchors there (`tools/sculta/registry.mjs` documents the fields), so adding an asset needs no Rust here.
 //! Invariants: mesh ids are stable (`tools/sculta/ids.json`) and fit `push_mesh`; a tier past the last authored one
-//! uses the last; coordinates are machine-local blocks from the footprint centre, Y up. Lives under `process` while
-//! processors are its only users; move it up to `factory` when another model (belts, miners) draws Sculta meshes.
+//! uses the last; coordinates are machine-local blocks from the footprint centre, Y up. Processor and belt
+//! presentation consume the same registry.
 //! To add a motion or anchor kind: a variant here, its name in `registry.mjs`, its use in `hybrid.rs`.
 
 mod meshes;
@@ -71,6 +71,12 @@ pub(crate) struct Anchor {
 /// The static body of `block` at zero-based `tier`, or `None` when it is not authored in Sculta.
 pub(crate) fn body(block: BlockId, tier: u8) -> Option<Mesh> {
     at_tier(meshes::bodies(block), tier).copied()
+}
+
+/// An alternative static body (e.g. a belt turning a corner), not an additional moving part.
+pub(crate) fn variant(block: BlockId, name: &str, tier: u8) -> Option<Mesh> {
+    let (_, tiers) = meshes::variants(block).iter().find(|(key, _)| *key == name)?;
+    at_tier(tiers, tier).copied()
 }
 
 /// Each animated part of `block` at `tier`.

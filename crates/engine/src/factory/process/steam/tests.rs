@@ -343,23 +343,33 @@ fn pipes_and_pumps_on_a_water_inlet_reach_into_the_boiler() {
 
 #[test]
 fn a_boiler_draws_three_chutes_three_water_inlets_two_steam_outlets_and_a_gauge() {
+    use crate::factory::process::model::Look;
     use crate::factory::process::parts::TURBINE_PARTS;
-    use crate::factory::{Machine, INSTANCE_FLOATS};
+    use crate::factory::{sculta, Machine, INSTANCE_FLOATS};
     let boxes = |p: &Processor| {
         let mut out = Vec::new();
         p.model(&mut out, crate::math::Vec3::ZERO, 0.0);
         out.len() / INSTANCE_FLOATS
     };
+    let body_count = |block, parts: &[crate::factory::process::model::Part]| -> usize {
+        if sculta::body(block, 0).is_some() {
+            let kept = parts.iter().filter(|p| !matches!(p.look, Look::Tex(_) | Look::Smoke)).count();
+            let moving: usize = sculta::parts(block, 0).map(|m| usize::from(m.motion.copies)).sum();
+            kept + 1 + moving
+        } else {
+            parts.len() - 1
+        }
+    };
     let mut f = boiler_with_turbines();
-    // The body parts but the smoke (none while cold); a chute of 2 boxes at each of 3 coal inlets, a nipple and a
-    // flange at each of 3 water inlets and each of 2 steam outlets; the gauge frame. A turbine: its parts and 2 steam
-    // inlets of 2 boxes.
-    let body = BOILER_PARTS.len() - 1;
+    // The body parts (Sculta mesh + animated part when authored, else legacy boxes) minus smoke; a chute of 2 boxes
+    // at each of 3 coal inlets, a nipple and a flange at each of 3 water inlets and each of 2 steam outlets; the gauge
+    // frame. A turbine: its body/parts, 2 steam inlets of 2 boxes, and 5 idle dynamic rotor parts.
+    let body = body_count(BOILER, &BOILER_PARTS);
     assert_eq!(boxes(&f.processors[0]), body + 6 + 6 + 4 + 1);
     f.processors[0].steam.water = UNIT_ENERGY;
     assert_eq!(boxes(&f.processors[0]), body + 6 + 6 + 4 + 2, "water shows in the gauge");
-    // Turbine: its static parts (excluding Look::Smoke), 2 steam inlets (4 boxes), and 5 idle dynamic rotor parts.
-    assert_eq!(boxes(&f.processors[1]), TURBINE_PARTS.len() - 1 + 4 + 5);
+    let turbine_body = body_count(TURBINE, &TURBINE_PARTS);
+    assert_eq!(boxes(&f.processors[1]), turbine_body + 4 + 5);
 }
 
 #[test]

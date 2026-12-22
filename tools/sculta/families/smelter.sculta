@@ -4,7 +4,7 @@ arch = box(0.58,0.13,0.47) | bevel(vertical,0.025) | move(0,-0.265,-0.055) | cut
 bench = box(0.63,0.25,0.09) | bevel(vertical,0.024) | move(0,-0.355,-0.30) | mat("petrol",color=(0.08235,0.19608,0.22353))
 rimL = box(0.047,0.12,0.052) | move(-0.109,-0.41,-0.237) | mat("graphite",color=(0.16078,0.2,0.2))
 rimR = box(0.047,0.12,0.052) | move(0.109,-0.41,-0.237) | mat("graphite",color=(0.16078,0.2,0.2))
-rimF = box(0.18,0.025,0.052) | move(0,-0.465,-0.237) | mat("graphite",color=(0.16078,0.2,0.2))
+rimF = box(0.18,0.025,0.052) | move(0,-0.460,-0.237) | mat("graphite",color=(0.16078,0.2,0.2))
 rimB = box(0.18,0.025,0.052) | move(0,-0.355,-0.237) | mat("graphite",color=(0.16078,0.2,0.2))
 rails = box(0.085,0.63,0.10,at=[(-0.38,0.10,-0.30),(0.38,0.10,-0.30)]) | mat("petrol",color=(0.08235,0.19608,0.22353))
 cap = box(0.83,0.69,0.11) | bevel(vertical,0.04) | move(0,0.10,0.28) | mat("petrol",color=(0.08235,0.19608,0.22353))

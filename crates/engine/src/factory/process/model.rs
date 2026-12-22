@@ -161,7 +161,7 @@ impl Processor {
     /// Whether this processor has any smoke- or rocket-exhaust-emitting parts (`static_view.rs`).
     pub(in crate::factory) fn has_smoke(&self) -> bool {
         self.spec.parts.iter().any(|p| matches!(p.look, Look::Smoke | Look::Rocket))
-            || super::sculta::smokes(self.spec.block)
+            || crate::factory::sculta::smokes(self.spec.block)
     }
 
     /// Records active smoke sources for this processor into `track` (`factory/smoke.rs`). `in_chimney_range` gates

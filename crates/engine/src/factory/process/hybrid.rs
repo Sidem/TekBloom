@@ -9,18 +9,14 @@ use crate::factory::smoke::{self, SmokeTrack};
 use crate::math::{anim_sin, Vec3};
 
 use super::model::{lamp, local, local_sc, DIR_SC};
-use super::sculta::{anchors, body, parts, AnchorKind, Kind};
 use super::{Processor, Status};
+use crate::factory::sculta::{anchors, body, parts, AnchorKind, Kind};
 
 /// Smoke source keys of anchors sit above any processor part index (`smoke::source_key`).
 const ANCHOR_KEY: u8 = 0x80;
 
 /// Draw the Sculta body if the block has one; the caller then skips its textured casing parts.
-/// Icons and held items keep the old parts until SCULTA-ICONS.
 pub(super) fn draw_static(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32) -> bool {
-    if crate::item_models::building_placed_icon() {
-        return false;
-    }
     let Some(body) = body(p.spec.block, p.tier) else { return false };
     let (s, c) = DIR_SC[p.dir as usize & 3];
     push_mesh(out, local_sc(centre, s, c, body.centre), yaw, 0.0, body.size, body.id, tex::MAT_METAL, tint(p, false));
@@ -30,9 +26,6 @@ pub(super) fn draw_static(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: 
 /// The top of the Sculta body drawn for `p` (machine-local height from the footprint centre), when one is drawn.
 /// The product display stands on it (`model.rs`), so a taller Mk's body never pokes into the display.
 pub(super) fn body_top(p: &Processor) -> Option<f64> {
-    if crate::item_models::building_placed_icon() {
-        return None;
-    }
     body(p.spec.block, p.tier).map(|b| b.centre[1] + f64::from(b.size[1]) / 2.0)
 }
 
@@ -52,9 +45,6 @@ fn tint(p: &Processor, live: bool) -> u16 {
 
 /// Move each animated part by its motion (`sculta::Motion`); the clock stands still unless the machine works.
 pub(super) fn draw_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
-    if crate::item_models::building_placed_icon() {
-        return;
-    }
     let working = p.status == Status::Working;
     let clock = if working { time } else { 0.0 };
     let (s, c) = DIR_SC[p.dir as usize & 3];

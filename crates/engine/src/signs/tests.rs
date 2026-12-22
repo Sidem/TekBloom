@@ -365,20 +365,41 @@ fn the_nearest_signs_get_text_slots_and_keep_them() {
 
 #[test]
 fn a_board_is_drawn_against_a_wall_or_on_posts() {
+    use crate::factory::{sculta, INSTANCE_FLOATS, MESH_SHIFT};
     let mut g = holding_signs();
     place(&mut g, AT, NORTH);
-    let boxes = |g: &mut Game| {
+    let inspect = |g: &mut Game| {
         g.update(1.0 / 60.0);
-        let n = crate::factory::INSTANCE_FLOATS;
-        let layers: Vec<u16> = g.instances.chunks(n).map(|b| b[9] as u16).collect();
-        let faces =
-            layers.iter().filter(|&&l| (crate::block::tex::SIGN_FACE..=crate::block::tex::SIGN_FACE_LAST).contains(&l));
-        (faces.count(), layers.iter().filter(|&&l| l == crate::block::tex::PLANKS).count())
+        let mut faces = 0;
+        let mut planks = 0;
+        let mut meshes = Vec::new();
+        for b in g.instances.chunks(INSTANCE_FLOATS) {
+            let l = b[9] as u16;
+            if (crate::block::tex::SIGN_FACE..=crate::block::tex::SIGN_FACE_LAST).contains(&l) {
+                faces += 1;
+            }
+            if l == crate::block::tex::PLANKS {
+                planks += 1;
+            }
+            let id = (b[11] as u32) >> MESH_SHIFT;
+            if id != 0 {
+                meshes.push(id);
+            }
+        }
+        (faces, planks, meshes)
     };
-    let free = boxes(&mut g);
-    assert_eq!(free, (2, 3), "two face halves; a board on two posts");
+    let free = inspect(&mut g);
     g.sim.world.set_block(AT - IVec3::new(0, 0, 1), STONE);
-    assert_eq!(boxes(&mut g), (2, 1), "against a wall: the board alone");
+    let wall = inspect(&mut g);
+    assert_eq!((free.0, wall.0), (2, 2), "two face halves in both free-standing and wall-mounted states");
+    if let (Some(stand_m), Some(wall_m)) = (sculta::body(SIGN, 0), sculta::variant(SIGN, "wall", 0)) {
+        assert!(free.2.contains(&stand_m.id), "free-standing sign draws its authored two-post mesh");
+        assert!(wall.2.contains(&wall_m.id), "wall-mounted sign draws its authored flush wall mesh");
+        assert_ne!(stand_m.id, wall_m.id);
+    } else {
+        assert_eq!(free.1, 3, "two face halves; a board on two posts");
+        assert_eq!(wall.1, 1, "against a wall: the board alone");
+    }
 }
 
 #[test]

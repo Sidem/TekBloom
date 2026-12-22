@@ -65,6 +65,7 @@ export class ShadowPass {
   private readonly planes = new Float32Array(24);
   private readonly sample = new Float32Array(16 * CASCADES);
   private lastSway = 0;
+  private meshReady = false;
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly chunks: ChunkMeshes, private readonly boxes: BoxPipeline,
     private readonly batch: MultiDrawBatch) {
@@ -93,6 +94,10 @@ export class ShadowPass {
   /** Once a frame, before the scene: draws the cascades that need it and sets the shared sun light. `on` is the setting;
    *  `eye` is the camera's world position. Returns the draw calls made. */
   update(on: boolean, eye: Vec3, sky: Sky, fog: Fog, look: TerrainLook, beltScroll: readonly [number, number, number, number], linear = false): number {
+    if (this.meshReady !== this.boxes.meshReady) {
+      this.meshReady = this.boxes.meshReady;
+      for (const c of this.cascades) c.dirty = true;
+    }
     const want = on ? SIZE : 1;
     if (want !== this.size) {
       this.gl.deleteTexture(this.tex);
@@ -181,7 +186,7 @@ export class ShadowPass {
         ? drawLeavesCutout(this.batch, p, list, eye, at, shapedPages, (i + 1) as 1 | 2 | 3)[0]
         : drawChunks(this.batch, p, list, draws[k], eye, k === 1 ? shapedPages : cubePages)[0];
     });
-    calls += this.boxes.drawStatic(c.mat, this.planes, eye, sky, fog, beltScroll, this.boxDepth);
+    calls += this.boxes.drawStatic(c.mat, this.planes, eye, sky, fog, beltScroll, this.boxDepth, i + 1);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);

@@ -76,12 +76,16 @@ in float v_bud;
 #endif
 #ifdef BOXES
 in float v_haze; // 0 for a beacon: light, not a thing, so it casts no shadow
+uniform bool u_mesh; // opaque authored meshes use their material, not the texture's cutout alpha
 #endif
 void main() {
 #ifdef BOXES
   if (v_haze < 0.5) discard;
 #endif
 #ifdef CUTOUT
+#ifdef BOXES
+  if (u_mesh) return;
+#endif
   float a = texture(u_tex, v_uvl).a;
 #ifdef SHAPED
   if (v_card.x >= 0.0) {

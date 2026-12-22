@@ -2,7 +2,9 @@
 import {mk, box, cyl, repeat, read, join} from '../components.mjs';
 
 export const block = 'ASSEMBLER';
+export const label = 'Assembler';
 export const tiers = 5;
+export const budgetClass = 'common';
 
 export function body(t) {
   const p=mk[t], base=read('assembler');

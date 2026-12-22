@@ -1,10 +1,13 @@
 //! 3D item models for wall ladders and 1×2 flat doors (oak, iron, and all nine other woods) so hotbar
 //! icons, dropped items, and first-person held items look like real flat ladders and 1×2 doors.
 
-use crate::block::{self, tex, BED, IRON_DOOR, LADDER, OTHER_WOODS, WOOD_DOOR};
+use std::sync::OnceLock;
+
+use crate::block::{self, tex, BED, IRON_DOOR, LADDER, OTHER_WOODS, SIGN, WOOD_DOOR};
+use crate::factory::sculta;
 use crate::item::ItemId;
 
-use super::{part, Part};
+use super::{part, Form, Part};
 
 /// Flat wooden ladder: two upright side rails and four evenly spaced hardwood rungs.
 const LADDER_MODEL: [Part; 6] = [
@@ -87,11 +90,27 @@ const BED_MODEL: [Part; 12] = [
     part([0.0, -0.06, -0.17], [0.43, 0.045, 0.10], tex::LINEN),
 ];
 
+fn scaled_mesh(block: block::BlockId, span: f32) -> Option<Part> {
+    let m = sculta::body(block, 0)?;
+    let k = 1.0 / span;
+    let size = m.size.map(|s| s * k);
+    Some(Part {
+        center: [0.0, -0.5 + size[1] * 0.5, 0.0],
+        size,
+        yaw: 0.0,
+        tex: [tex::MAT_METAL, 0, tex::MAT_METAL],
+        form: Form::Mesh(m.id, 0.0),
+    })
+}
+
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
+    static BED_SCULTA: OnceLock<Option<[Part; 1]>> = OnceLock::new();
+    static SIGN_SCULTA: OnceLock<Option<[Part; 1]>> = OnceLock::new();
     let Some(b) = item.places() else { return &[] };
     match b {
         LADDER => &LADDER_MODEL,
-        BED => &BED_MODEL,
+        BED => BED_SCULTA.get_or_init(|| scaled_mesh(BED, 2.0).map(|p| [p])).as_ref().map_or(&BED_MODEL[..], |a| a),
+        SIGN => SIGN_SCULTA.get_or_init(|| scaled_mesh(SIGN, 2.0).map(|p| [p])).as_ref().map_or(&[], |a| a),
         WOOD_DOOR => &OAK_DOOR_MODEL,
         IRON_DOOR => &IRON_DOOR_MODEL,
         _ => match block::wood_block(b) {

@@ -45,6 +45,7 @@ mod render;
 mod research;
 mod ruins;
 mod save;
+mod scene_pass;
 mod seismic;
 mod signs;
 mod sites;

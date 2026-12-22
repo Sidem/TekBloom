@@ -1,11 +1,14 @@
 // Paints one item's icon onto a new canvas from the texture layers (one canvas per layer): the same box assembly as
-// the loose item (blocks keep their single box), fitted to fill the box by the engine's frame (`item_models::icon_frame`);
+// the loose item (blocks keep their single box; Sculta assets use the packed triangles in `icon-mesh.ts`),
+// fitted to fill the box by the engine's frame (`item_models::icon_frame`);
 // a plant-drawn block is its flat picture (`icon-sprite.ts`). Tier chip, food strip and left-hand mark on top. `Hud.itemIcon`
 // caches these for the game's panels; anything else that shows item icons (the local wiki) calls it too.
 
 import type { Game } from '../wasm/engine.js';
 import { paintFoodStrip, paintLeftMark, paintTierChip } from './icon-marks';
 import { paintBox, paintParts } from './icon-paint';
+import { paintMeshIcon } from './icon-mesh';
+export { prepareMeshIcons } from './icon-mesh';
 import { drawSprite } from './icon-sprite';
 
 export function paintItemIcon(game: Game, layers: HTMLCanvasElement[], item: number, px: number): HTMLCanvasElement {
@@ -22,7 +25,10 @@ export function paintItemIcon(game: Game, layers: HTMLCanvasElement[], item: num
   // The engine's fit scales each icon to its own bounds, so a thin tool fills the box as a block does.
   const view = { px, S: px * info[6], cx: info[7], cy: info[8] };
   const model = game.item_model(item);
-  if (model.length) paintParts(ctx, layers, view, model, game.item_model_floats());
+  if (model.length) {
+    if (!paintMeshIcon(ctx, layers, view, model, game.item_model_floats(), game.item_tier_colour(item)))
+      paintParts(ctx, layers, view, model, game.item_model_floats());
+  }
   else paintBox(ctx, layers, view, 0, 0, 0, info[3], info[4], info[5], 0, info[0], info[1]);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const tier = game.item_tier(item), mk = game.tier_numbers_shown() ? tier + 1 : undefined;

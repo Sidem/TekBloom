@@ -10,6 +10,8 @@
     "rubber": { "colour": "#242E2E" },
     "firebrick": { "colour": "#A64D30" },
     "glass": { "colour": "#295E69" },
+    "port_in": { "colour": "#2E9BFF" },
+    "port_out": { "colour": "#FF8C1A" },
     "tier": { "tier": true },
     "tier_lamp": { "tier": true, "glow": 0.6 },
     "status_lamp": { "status": true, "glow": 1 }

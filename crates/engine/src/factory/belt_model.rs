@@ -1,7 +1,7 @@
 //! Drawing a belt (presentation only): its frame (a scrolling top between two rails, the Mk studs, or its shape's or
 //! corner's model: `belt_shape.rs`, `belt_curve.rs`) and where each riding item's box sits, with the tray that
 //! carries it up a lift or down a drop. `Belt::model` (`belt.rs`) draws the frame and the items; the crosshair uses
-//! `frame` and `item_box`.
+//! `frame_hit` and `item_box`, preserving the original interaction hulls.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -13,7 +13,7 @@ use crate::math::Vec3;
 use super::belt::{ride_unit, Belt, BeltItem, BELT_HEIGHT, BELT_TIERS, ITEM_DETAIL_RANGE};
 use super::belt_shape::Shape;
 use super::links::{Link, Slot};
-use super::render::{mark_belt_scroll, push_box};
+use super::render::{mark_belt_scroll, push_box, push_mesh};
 use super::tier_mark;
 
 impl Belt {
@@ -45,23 +45,33 @@ impl Belt {
         pose.is_some()
     }
 
-    /// The belt without its items (also what the crosshair hits, `hitbox.rs`).
+    /// The belt without its items, including authored geometry for straight belt previews.
     pub(super) fn frame(&self, out: &mut Vec<f32>, rel: Vec3, _time: f64) {
         self.frame_static(out, rel);
         self.write_studs(out, rel);
     }
 
+    /// The original separate tread and rail hulls; a mesh's combined bounds would fill the open item path.
+    pub(super) fn frame_hit(&self, out: &mut Vec<f32>, rel: Vec3) {
+        self.frame_geometry(out, rel, false);
+        self.write_studs(out, rel);
+    }
+
     /// Static geometry of the belt frame (camera- and time-independent: belt tops carry the shader's scroll tag).
     pub(super) fn frame_static(&self, out: &mut Vec<f32>, rel: Vec3) {
+        self.frame_geometry(out, rel, true);
+    }
+
+    fn frame_geometry(&self, out: &mut Vec<f32>, rel: Vec3, authored: bool) {
         let base = rel - Vec3::new(0.0, 0.5, 0.0);
         let yaw = self.dir as f32 * FRAC_PI_2;
         let at = local(self.dir, base);
         if let (Shape::Flat | Shape::Entry | Shape::Exit, Some(side)) = (self.shape, self.curve_from) {
-            self.curve_model(out, base, side);
+            self.curve_model(out, base, side, authored);
             if self.shape.is_pass() {
                 // A turned underpass piece: the hood stands over the half items go under or come up in, along the line.
                 let line = self.pass_line();
-                self.shape_model(out, &local(line, base), line as f32 * FRAC_PI_2);
+                self.shape_model(out, &local(line, base), line as f32 * FRAC_PI_2, authored);
             }
             return;
         }
@@ -69,9 +79,24 @@ impl Belt {
             let top = [BELT_TIERS[self.tier as usize].top, tex::FRAME, tex::FRAME];
             push_box(out, at(0.0, BELT_HEIGHT * 0.5, 0.0), yaw, [0.84, BELT_HEIGHT, 1.0], 0.0, top, true);
             mark_belt_scroll(out, self.tier);
-            for side in [-0.46, 0.46] {
-                let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
-                push_box(out, at(side, 0.13, 0.0), yaw, [0.08, 0.26, 1.0], 0.0, rail, true);
+            let rails = authored
+                .then(|| match self.shape {
+                    Shape::Flat => super::sculta::body(crate::block::BELT, self.tier),
+                    Shape::Power => super::sculta::body(crate::block::POWER_BELT, self.tier),
+                    _ => None,
+                })
+                .flatten();
+            if let Some(mesh) = rails {
+                let [x, y, z] = mesh.centre.map(|v| v as f32);
+                push_mesh(out, at(x, y, z), yaw, 0.0, mesh.size, mesh.id, tex::MAT_METAL, u16::from(self.tier));
+            } else if !(authored
+                && self.shape.is_pass()
+                && super::sculta::body(crate::block::UNDERPASS_IN, self.tier).is_some())
+            {
+                for side in [-0.46, 0.46] {
+                    let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
+                    push_box(out, at(side, 0.13, 0.0), yaw, [0.08, 0.26, 1.0], 0.0, rail, true);
+                }
             }
             // Cross bars only where the belt ends: none between two belts that hand items on, so a run reads as one, and
             // none at a machine's or router's opening, so the belt runs straight in or out.
@@ -82,7 +107,7 @@ impl Belt {
                 }
             }
         }
-        self.shape_model(out, &at, yaw);
+        self.shape_model(out, &at, yaw, authored);
     }
 
     /// Whether this belt draws Mk studs when near the camera (1 in `BELT_EVERY` flat belts, or any underpass, lift or Power Belt).
@@ -122,7 +147,8 @@ impl Belt {
                 }
             }
             Shape::Entry | Shape::Exit => {
-                let z = if self.shape == Shape::Entry { -0.25 } else { 0.25 };
+                let offset = if self.curve_from.is_some() { 0.4 } else { 0.25 };
+                let z = if self.shape == Shape::Entry { -offset } else { offset };
                 let stud = [tier_mark::STUD, d, tier_mark::STUD];
                 for o in tier_mark::offsets(self.tier) {
                     push_box(out, at(o, 0.67 + d / 2.0, z), yaw, stud, 0.0, paint, false);
@@ -188,6 +214,22 @@ impl Belt {
         // A drop is drawn as a lift turned round (`shape_model`): its face, and its trays, are the other way.
         let back = if self.shape == Shape::Drop { -1.0 } else { 1.0 };
         let (depth, side) = (DEPTH * swing, SIDE * swing);
+        if let Some(mesh) = super::sculta::variant(crate::block::LIFT, "carrier", self.tier) {
+            let [x, _, z] = mesh.centre.map(|v| v as f32);
+            let centre = at(back * x, y + (side - FLOOR) * 0.5, back * (FACE + z * swing));
+            let turn = if back < 0.0 { yaw + std::f32::consts::PI } else { yaw };
+            push_mesh(
+                out,
+                centre,
+                turn,
+                0.0,
+                [mesh.size[0], side + FLOOR, mesh.size[2] * swing],
+                mesh.id,
+                tex::MAT_METAL,
+                u16::from(self.tier),
+            );
+            return;
+        }
         let z = |z: f32| back * (FACE + z);
         let frame = [tex::FRAME; 3];
         let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
@@ -200,8 +242,11 @@ impl Belt {
     }
 }
 
+#[cfg(test)]
+mod tests;
+
 /// Maps a belt's local coordinates (x right, y up, forward is -z) from `base` to offsets, the belt facing `dir`.
-fn local(dir: u8, base: Vec3) -> impl Fn(f32, f32, f32) -> Vec3 {
+pub(super) fn local(dir: u8, base: Vec3) -> impl Fn(f32, f32, f32) -> Vec3 {
     const DIR_SC: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
     let (s, c) = DIR_SC[dir as usize & 3];
     move |x, y, z| base + Vec3::new((c * x - s * z) as f64, y as f64, (s * x + c * z) as f64)

@@ -10,9 +10,9 @@
 use std::f32::consts::FRAC_PI_2;
 
 use super::Sign;
-use crate::block::{tex, SOLID};
+use crate::block::{tex, SIGN, SOLID};
 use crate::bytes::fnv1a;
-use crate::factory::{push_box, DIRS};
+use crate::factory::{push_box, push_mesh, sculta, DIRS};
 use crate::math::{sort_small_by_key, IVec3, Vec3};
 use crate::Game;
 
@@ -60,11 +60,20 @@ impl Game {
                 continue;
             }
             let yaw = s.dir as f32 * FRAC_PI_2;
-            push_box(&mut self.instances, centre, yaw, BOARD, 0.0, [tex::PLANKS; 3], true);
-            if !wall {
-                for side in [-1.0, 1.0] {
-                    let at = centre + right * (side * POST_OUT) + back * (BOARD[2] as f64 / 2.0 + POST[2] as f64 / 2.0);
-                    push_box(&mut self.instances, at, yaw, POST, 0.0, [tex::PLANKS; 3], true);
+            let authored = if wall { sculta::variant(SIGN, "wall", 0) } else { sculta::body(SIGN, 0) };
+            if let Some(m) = authored {
+                let (sy, cy) = f64::from(yaw).sin_cos();
+                let [x, y, z] = m.centre;
+                let at = centre + Vec3::new(cy * x - sy * z, y, sy * x + cy * z);
+                push_mesh(&mut self.instances, at, yaw, 0.0, m.size, m.id, tex::MAT_METAL, 0);
+            } else {
+                push_box(&mut self.instances, centre, yaw, BOARD, 0.0, [tex::PLANKS; 3], true);
+                if !wall {
+                    for side in [-1.0, 1.0] {
+                        let at =
+                            centre + right * (side * POST_OUT) + back * (BOARD[2] as f64 / 2.0 + POST[2] as f64 / 2.0);
+                        push_box(&mut self.instances, at, yaw, POST, 0.0, [tex::PLANKS; 3], true);
+                    }
                 }
             }
             let Some(slot) = self.sign_slots.iter().position(|&p| p == Some(s.pos)) else { continue };

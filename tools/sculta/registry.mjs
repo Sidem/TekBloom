@@ -1,7 +1,11 @@
 // Sculta asset registry. Every module in families/ is one family and needs no other registration:
 //   export const block = 'SMELTER';        // the block's const name in crates/engine/src/block (checked by rustc)
+//   export const label = 'Smelter';        // the block's display name, so the gallery can place it
 //   export const tiers = 5;                // any count; the engine uses the last one for higher tiers
+//   export const budgetClass = 'common';   // belt, item, common or rare (budgets.mjs)
 //   export function body(tier) {...}       // DSL source of the static model for that zero-based tier
+//   export const variants = {corner: bodyFn}; // optional alternative static bodies, mutually exclusive with body
+//   export const attachments = {carrier: {mesh: bodyFn, budgetClass: 'item'}}; // separately instanced geometry driven by existing runtime state
 //   export const parts = {dial: {mesh(tier) {...}, motion(tier) {...}}};  // optional animated parts, see MOTION
 //   export function anchors(tier) {...}    // optional points the engine uses, see ANCHOR
 // Coordinates are Sculta's (Z up, the machine's footprint centre at the origin); the build turns them into the
@@ -9,6 +13,7 @@
 // the next free id; `art:check` fails when a name has none. Ids of removed meshes stay reserved, never reused.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { budgets } from './budgets.mjs';
 
 const dir = new URL('./families/', import.meta.url);
 const idsFile = new URL('./ids.json', import.meta.url);
@@ -51,7 +56,19 @@ for (const f of files) {
   assert.match(name, /^[a-z][a-z0-9_]*$/, 'family file name: ' + f);
   assert.match(m.block ?? '', /^[A-Z][A-Z0-9_]*$/, f + ': export const block = the block const name');
   assert(Number.isInteger(m.tiers) && m.tiers >= 1, f + ': export const tiers >= 1');
+  assert(Object.hasOwn(budgets, m.budgetClass), f + ': export const budgetClass = belt, item, common or rare');
   assert.equal(typeof m.body, 'function', f + ': export function body(tier)');
+  assert.equal(typeof m.label, 'string', f + ': export const label, the block\'s display name');
+  assert(m.label.length > 0, f + ': label is empty');
+  for (const [variant, make] of Object.entries(m.variants ?? {})) {
+    assert.match(variant, /^[a-z][a-z0-9_]*$/, f + ': variant ' + variant);
+    assert(variant !== 'body' && !m.parts?.[variant] && typeof make === 'function', f + ': invalid variant ' + variant);
+  }
+  for (const [name, attachment] of Object.entries(m.attachments ?? {})) {
+    assert.match(name, /^[a-z][a-z0-9_]*$/, f + ': attachment ' + name);
+    assert(name !== 'body' && !m.parts?.[name] && !m.variants?.[name], f + ': duplicate attachment ' + name);
+    assert(typeof attachment.mesh === 'function' && Object.hasOwn(budgets,attachment.budgetClass), f + ': invalid attachment ' + name);
+  }
   for (const [part, p] of Object.entries(m.parts ?? {})) {
     assert.match(part, /^[a-z][a-z0-9_]*$/, f + ': part ' + part);
     assert(typeof p.mesh === 'function' && typeof p.motion === 'function', f + ': part ' + part + ' needs mesh(tier) and motion(tier)');
@@ -60,19 +77,21 @@ for (const f of files) {
   assert(!families.some((o) => o.block === m.block), f + ': another family already targets ' + m.block);
   const tiers = Array.from({ length: m.tiers }, (_, t) => t);
   families.push({
-    name, block: m.block, tiers: m.tiers,
-    makers: [['body', m.body, null], ...Object.entries(m.parts ?? {}).map(([part, p]) => [part, p.mesh, p.motion])],
+    name, block: m.block, label: m.label, tiers: m.tiers, budgetClass: m.budgetClass,
+    makers: [['body', m.body, null, false], ...Object.entries(m.variants ?? {}).map(([name, make]) => [name, make, null, true]),
+      ...Object.entries(m.parts ?? {}).map(([part, p]) => [part, p.mesh, p.motion, false]),
+      ...Object.entries(m.attachments ?? {}).map(([name, a])=>[name,a.mesh,null,true,a.budgetClass])],
     anchors: tiers.map((t) => anchors(m.anchors?.(t) ?? [], f + ' tier ' + t)),
   });
 }
 
 const ids = JSON.parse(fs.readFileSync(idsFile, 'utf8'));
 export const recipes = families.flatMap((f) =>
-  f.makers.flatMap(([part, make, move]) =>
+  f.makers.flatMap(([part, make, move, variant, attachmentBudget]) =>
     Array.from({ length: f.tiers }, (_, tier) => {
       const name = f.name + (part === 'body' ? '' : '-' + part) + '-mk' + (tier + 1);
       const motion_ = move && motion(move(tier), name);
-      return { name, family: f.name, block: f.block, part, tier, id: ids[name], source: make(tier), motion: motion_ };
+      return { name, family: f.name, block: f.block, part, tier, id: ids[name], source: make(tier), motion: motion_, variant, attachmentBudget };
     }),
   ),
 );

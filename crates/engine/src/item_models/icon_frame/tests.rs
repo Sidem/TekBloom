@@ -127,16 +127,22 @@ const LOOKALIKES: [crate::block::BlockId; 16] = {
 
 #[test]
 fn machines_drawn_after_real_things_have_outlines_of_their_own() {
-    let masks: Vec<(&str, Vec<bool>)> = LOOKALIKES
+    use crate::factory::sculta;
+    let masks: Vec<(crate::block::BlockId, &str, Vec<bool>)> = LOOKALIKES
         .iter()
-        .map(|&b| (item::def(ItemId::block(b)).unwrap().name, fitted_mask(ItemId::block(b))))
+        .map(|&b| (b, item::def(ItemId::block(b)).unwrap().name, fitted_mask(ItemId::block(b))))
         .collect();
     for &b in &LOOKALIKES {
         assert!(icon_boxes(ItemId::block(b)).len() > 1, "block {b} is still a plain cube");
     }
     let mut closest = (0.0, "", "");
-    for (i, (a, ma)) in masks.iter().enumerate() {
-        for (b, mb) in &masks[i + 1..] {
+    for (i, &(ba, a, ref ma)) in masks.iter().enumerate() {
+        for &(bb, b, ref mb) in &masks[i + 1..] {
+            // Authored Sculta meshes rasterize real triangles in the host (`icon-mesh.ts`); Rust only sees their AABB.
+            if let (Some(sa), Some(sb)) = (sculta::body(ba, 0), sculta::body(bb, 0)) {
+                assert_ne!(sa.id, sb.id, "{a} and {b} share the same Sculta mesh");
+                continue;
+            }
             let both = ma.iter().zip(mb).filter(|(x, y)| **x && **y).count();
             let either = ma.iter().zip(mb).filter(|(x, y)| **x || **y).count();
             let overlap = both as f32 / either as f32;

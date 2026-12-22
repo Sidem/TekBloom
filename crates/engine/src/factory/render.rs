@@ -89,8 +89,15 @@ pub fn push_mesh(out: &mut Vec<f32>, c: Vec3, yaw: f32, pitch: f32, size: [f32; 
     debug_assert!(tint < 32, "mesh tint is 5 bits");
     push_box(out, c, yaw, size, 0.0, [texture, tint, texture], false);
     let rec = out.len() - INSTANCE_FLOATS;
-    out[rec + MODE_LIGHT] = (out[rec + MODE_LIGHT] as u32 | id << MESH_SHIFT) as f32;
     out[rec + PITCH] = pitch;
+    mark_mesh(out, id);
+}
+
+/// Tags the last rigid record as an authored mesh, keeping its complete wrist/world transform.
+pub(crate) fn mark_mesh(out: &mut [f32], id: u32) {
+    debug_assert!((1..MESH_IDS).contains(&id));
+    let rec = out.len() - INSTANCE_FLOATS;
+    out[rec + MODE_LIGHT] = (out[rec + MODE_LIGHT] as u32 | id << MESH_SHIFT) as f32;
 }
 
 /// A straight piece of wire, line or net cord from `a` to `b` (camera-relative), `thick` across: a box turned and
@@ -119,6 +126,8 @@ pub enum Form {
     Box,
     Lean(f32),
     Round(Axis, f32),
+    /// Packed Sculta mesh ID and local pitch (the side layer carries its tint).
+    Mesh(u32, f32),
 }
 
 pub const UPRIGHT: Form = Form::Round(Axis::Up, 1.0);
@@ -230,6 +239,10 @@ pub fn shape_of(r: &[f32]) -> (Form, [f32; 3], f32, [f32; 3], [u16; 3]) {
     let centre = [r[0], r[1], r[2]];
     let tex = [r[8] as u16, r[9] as u16, r[10] as u16];
     let (yaw, pitch, size) = (r[3], r[PITCH], [r[4], r[5], r[6]]);
+    let mesh = r[MODE_LIGHT] as u32 >> MESH_SHIFT;
+    if mesh != 0 {
+        return (Form::Mesh(mesh, pitch), centre, yaw, size, tex);
+    }
     if r[MODE_LIGHT] as u32 & ROUND == 0 {
         let form = if pitch.abs() < 1e-4 { Form::Box } else { Form::Lean(pitch) };
         return (form, centre, yaw, size, tex);
@@ -266,6 +279,7 @@ pub fn push_shape(
             out[rec + PITCH] = pitch;
         }
         Form::Round(axis, taper) => push_round(out, center, yaw, axis, size, taper, tex, world_uv),
+        Form::Mesh(id, pitch) => push_mesh(out, center, yaw, pitch, size, id, tex[0], tex[1]),
     }
 }
 

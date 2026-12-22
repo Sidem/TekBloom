@@ -15,8 +15,8 @@ use crate::TICK_RATE;
 
 use super::buffer::Buffer;
 use super::panel::{Panel, ROLE_FUEL};
-use super::render::push_box;
-use super::{tier_mark, Factory, Kind, Machine};
+use super::render::{push_box, push_mesh};
+use super::{sculta, tier_mark, Factory, Kind, Machine};
 
 /// Camera-relative chimney mouth offset from cell centre and emitter scale (`factory/smoke.rs`).
 pub(super) const CHIMNEY_MOUTH: Vec3 = Vec3::new(-0.22, 0.82, -0.26);
@@ -179,12 +179,32 @@ impl Machine for Generator {
     /// A steam-engine look: an engine block with an upright flywheel on its flank that turns while it burns, a coal
     /// hopper, a tall chimney that smokes while it burns, and a status lamp.
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, time: f64) {
+        let spin = if self.running() { anim_angle(time * 5.0) } else { 0.0 };
+        let lamp = match (self.running(), self.fuel.total() > 0 || self.energy > 0) {
+            (true, _) => tex::LAMP_GREEN,
+            (false, true) => tex::FRAME,
+            (false, false) => tex::LAMP_RED,
+        };
+        tier_mark::ring(out, rel + Vec3::new(0.0, -0.41, 0.0), 0.0, [0.47, 0.47], self.tier);
+        if let Some(body) = sculta::body(GENERATOR, self.tier) {
+            let tint = u16::from(self.tier).min(7);
+            let [x, y, z] = body.centre;
+            push_mesh(out, rel + Vec3::new(x, y, z), 0.0, 0.0, body.size, body.id, tex::MAT_METAL, tint);
+            for part in sculta::parts(GENERATOR, self.tier) {
+                let (m, mo) = (part.mesh, part.motion);
+                let (sp, cp) = f64::from(spin).sin_cos();
+                let [cx, cy, cz] = m.centre;
+                let off = [cx, cp * cy - sp * cz, sp * cy + cp * cz];
+                let at = rel + Vec3::new(mo.pivot[0] + off[0], mo.pivot[1] + off[1], mo.pivot[2] + off[2]);
+                push_mesh(out, at, 0.0, spin, m.size, m.id, tex::MAT_METAL, tint);
+            }
+            push_box(out, rel + Vec3::new(0.12, 0.12, 0.28), 0.0, [0.12, 0.08, 0.12], 0.0, [lamp; 3], false);
+            return;
+        }
         let body = [tex::GENERATOR_TOP, tex::GENERATOR_SIDE, tex::FRAME];
         push_box(out, rel + Vec3::new(0.0, -0.41, 0.0), 0.0, [0.94, 0.17, 0.94], 0.0, [tex::FRAME; 3], false);
-        tier_mark::ring(out, rel + Vec3::new(0.0, -0.41, 0.0), 0.0, [0.47, 0.47], self.tier);
         push_box(out, rel + Vec3::new(-0.08, -0.12, 0.0), 0.0, [0.62, 0.42, 0.72], 0.0, body, false);
         // The flywheel stands in the y-z plane; its two spokes turn about x (the box pitch, slot 12).
-        let spin = if self.running() { anim_angle(time * 5.0) } else { 0.0 };
         // Different thicknesses, so the crossing spokes never share a face (it would flicker).
         for spoke in [[0.06, 0.62, 0.12], [0.05, 0.12, 0.62]] {
             push_box(out, rel + Vec3::new(0.32, 0.0, 0.05), 0.0, spoke, 0.0, [tex::IRON_PLATE; 3], false);
@@ -196,11 +216,6 @@ impl Machine for Generator {
         push_box(out, rel + Vec3::new(-0.2, 0.2, 0.2), 0.0, [0.34, 0.24, 0.3], 0.0, hopper, false);
         push_box(out, rel + Vec3::new(-0.22, 0.38, -0.26), 0.0, [0.18, 0.76, 0.18], 0.0, [tex::SOOT; 3], false);
         push_box(out, rel + Vec3::new(-0.22, 0.78, -0.26), 0.0, [0.24, 0.06, 0.24], 0.0, [tex::SOOT; 3], false);
-        let lamp = match (self.running(), self.fuel.total() > 0 || self.energy > 0) {
-            (true, _) => tex::LAMP_GREEN,
-            (false, true) => tex::FRAME,
-            (false, false) => tex::LAMP_RED,
-        };
         push_box(out, rel + Vec3::new(0.12, 0.12, 0.28), 0.0, [0.12, 0.08, 0.12], 0.0, [lamp; 3], false);
         if self.tier > 0 {
             let band = [tex::stripe(self.tier); 3];

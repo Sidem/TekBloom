@@ -22,8 +22,8 @@ use super::fibre::Data;
 use super::panel::{Panel, ROLE_INPUT};
 use super::power::{Power, FULL_SPEED, NOT_WIRED};
 use super::process::{needs_center, step_centers, Processor};
-use super::render::{mark_beacon_tinted, push_box, push_round, Axis};
-use super::{ticks, tier_mark, Factory, Kind, Machine};
+use super::render::{mark_beacon_tinted, push_box, push_mesh, push_round, Axis};
+use super::{sculta, ticks, tier_mark, Factory, Kind, Machine};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LabStatus {
@@ -356,10 +356,45 @@ impl Machine for Lab {
     /// four vertical ribs, hovering rotating cyan optical prism core inside, tapered observatory dome cap, sleek brass
     /// telemetry antenna mast, and a status lamp.
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, time: f64) {
+        let working = self.status == LabStatus::Working;
+        let bob = if working { 0.04 * anim_sin(time * 3.0) } else { 0.0 };
+        let spin = if working { (time * 1.8) as f32 } else { 0.0 };
+        let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::LAB_TOP; 3] };
+        let lamp = match self.status {
+            LabStatus::Working => tex::LAMP_GREEN,
+            LabStatus::NoPacks | LabStatus::AllTaken | LabStatus::NeedsCenter | LabStatus::NeedsAi => tex::LAMP_YELLOW,
+            LabStatus::NoResearch | LabStatus::NoPower => tex::LAMP_RED,
+            LabStatus::Off => tex::FRAME,
+        };
+        tier_mark::ring(out, rel + Vec3::new(0.0, -0.40, 0.0), 0.0, [0.47, 0.47], self.tier);
+        if let Some(body) = sculta::body(LAB, self.tier) {
+            let tint = u16::from(self.tier).min(7);
+            let [x, y, z] = body.centre;
+            push_mesh(out, rel + Vec3::new(x, y, z), 0.0, 0.0, body.size, body.id, tex::MAT_METAL, tint);
+            for part in sculta::parts(LAB, self.tier) {
+                let (m, mo) = (part.mesh, part.motion);
+                let angle = if working { (time * mo.rate) as f32 } else { 0.0 };
+                let (sa, ca) = f64::from(angle).sin_cos();
+                let [cx, cy, cz] = m.centre;
+                let at = rel
+                    + Vec3::new(
+                        mo.pivot[0] + ca * cx - sa * cz,
+                        mo.pivot[1] + cy + bob,
+                        mo.pivot[2] + sa * cx + ca * cz,
+                    );
+                push_mesh(out, at, angle, 0.0, m.size, m.id, tex::MAT_METAL, tint);
+            }
+            // Hovering & rotating cyan holographic research core inside the open observatory cage.
+            push_box(out, rel + Vec3::new(0.0, -0.04 + bob, 0.0), spin, [0.22, 0.22, 0.22], 0.0, core_tex, false);
+            if working {
+                mark_beacon_tinted(out, 0x4ae8f0);
+            }
+            push_box(out, rel + Vec3::new(0.32, 0.29, 0.32), 0.0, [0.12, 0.08, 0.12], 0.0, [lamp; 3], false);
+            return;
+        }
         let body = [tex::LAB_TOP, tex::LAB_SIDE, tex::FRAME];
         let brass = [tex::MAT_BRASS; 3];
         push_box(out, rel + Vec3::new(0.0, -0.38, 0.0), 0.0, [0.94, 0.24, 0.94], 0.0, body, false);
-        tier_mark::ring(out, rel + Vec3::new(0.0, -0.40, 0.0), 0.0, [0.47, 0.47], self.tier);
         // Cylindrical glass containment bell-jar & four slender perimeter framing ribs.
         push_round(
             out,
@@ -378,10 +413,6 @@ impl Machine for Lab {
         push_round(out, rel + Vec3::new(0.0, 0.28, 0.0), 0.0, Axis::Up, [0.76, 0.14, 0.76], 0.58, body, false);
         push_round(out, rel + Vec3::new(0.0, 0.37, 0.0), 0.0, Axis::Up, [0.34, 0.05, 0.34], 0.85, brass, false);
         // Hovering & rotating cyan holographic research core inside the glass bell-jar.
-        let working = self.status == LabStatus::Working;
-        let bob = if working { 0.04 * anim_sin(time * 3.0) } else { 0.0 };
-        let spin = if working { (time * 1.8) as f32 } else { 0.0 };
-        let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::LAB_TOP; 3] };
         push_box(out, rel + Vec3::new(0.0, -0.04 + bob, 0.0), spin, [0.24, 0.24, 0.24], 0.0, core_tex, false);
         if working {
             mark_beacon_tinted(out, 0x4ae8f0);
@@ -398,12 +429,6 @@ impl Machine for Lab {
             false,
         );
         push_round(out, rel + Vec3::new(-0.28, 0.65, -0.28), 0.0, Axis::Up, [0.16, 0.05, 0.16], 1.0, brass, false);
-        let lamp = match self.status {
-            LabStatus::Working => tex::LAMP_GREEN,
-            LabStatus::NoPacks | LabStatus::AllTaken | LabStatus::NeedsCenter | LabStatus::NeedsAi => tex::LAMP_YELLOW,
-            LabStatus::NoResearch | LabStatus::NoPower => tex::LAMP_RED,
-            LabStatus::Off => tex::FRAME,
-        };
         push_box(out, rel + Vec3::new(0.32, 0.29, 0.32), 0.0, [0.12, 0.08, 0.12], 0.0, [lamp; 3], false);
     }
 }

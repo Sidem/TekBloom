@@ -141,7 +141,7 @@ void main() {
   v_sun = sunLight(n, light) * (1.0 - glow);
   v_tint = mix(lightTint(light, u_skyLight), vec3(1.0), glow);
 #else
-  v_light = 0.0; v_sun = vec3(0.0); v_tint = vec3(0.0); v_haze = u_mesh ? 1.0 : 0.0; v_beacon = vec4(0.0);
+  v_light = 0.0; v_sun = vec3(0.0); v_tint = vec3(0.0); v_haze = kind >= 2u ? 0.0 : 1.0; v_beacon = vec4(0.0);
 #endif
   gl_Position = u_viewProj * vec4(v_rel, 1.0);
 }

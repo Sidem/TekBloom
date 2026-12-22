@@ -9,7 +9,14 @@ Tick an asset only when all four hold:
 3. It was reviewed in the gallery at play distance, idle and working, in all four rotations.
 4. It fits its triangle budget (needs SCULTA-DRAW) and `npm run art:check` passes.
 
-"pilot" marks a placed model already built in Sculta (2026-12-17) whose icon and held model are still the old boxes.
+"pilot" marks a placed model already built in Sculta. All 19 pilot tiers now use the same authored mesh IDs for
+inventory icons, held, dropped and close-up belt items (2026-12-18); the four lift and four underpass tiers
+also reuse their authored placed models. Full visual/GPU review is still pending.
+
+The ramp, lift and underpass fixes were approved in the live game by the user on 2026-12-18;
+their exhaustive four-heading/tier review and shared GPU gate remain open.
+The splitter, merger and ejector were approved in the live routing gallery on the same day;
+the filter was revised to be immediately distinguishable from the splitter and awaits user review.
 
 ## 0 · Foundation (pipeline work, see the plan)
 
@@ -17,44 +24,44 @@ Tick an asset only when all four hold:
 - [x] SCULTA-BIN: binary mesh pack loaded with the art, mesh ids up to 1023
 - [x] SCULTA-MAT: material slots (brand palette, tier colours, glow) instead of baked colours
 - [x] SCULTA-ANIM: animated parts and anchors as recipe data
-- [ ] SCULTA-DRAW: renderer scaling, ghosts, LOD and triangle budgets, measured
-- [ ] SCULTA-ICONS: icons and held, dropped and belt items from the same meshes
-- [ ] SCULTA-REVIEW: general gallery, contact sheets, incremental build
+- [ ] SCULTA-DRAW: renderer, ghosts, static shadows, LOD and provisional budgets implemented; GPU/visual gate pending ([verification](../../docs/SCULTA_DRAW_VERIFICATION.md))
+- [x] SCULTA-ICONS: icons and held, dropped and belt items from the same meshes (19 pilot tiers; verified in browser and engine)
+- [x] SCULTA-REVIEW: general gallery, contact sheets, incremental build
 - [ ] Retrofit the three pilots (Smelter, Assembler, Research Center) onto the foundation
 
 ## 1 · Belts and the starter line
 
-- [ ] Conveyor Belt (Mk1), Belt Mk2, Belt Mk3, Belt Mk4 · `factory/belt_model.rs` · budget-critical: about 4,600 belt cells in the bench save
-- [ ] Belt Ramp Up and Belt Ramp Down · `factory/belt_shape.rs`
-- [ ] Belt Lift Mk1–Mk4
-- [ ] Underpass Mk1–Mk4 (with Underpass Exit)
-- [ ] Splitter · `factory/router_model.rs`
-- [ ] Merger
-- [ ] Filter
-- [ ] Belt Ejector
-- [ ] Power Belt Mk1–Mk4
-- [ ] Burner Miner
-- [ ] Miner Mk1–Mk5 · `factory/miner_model.rs`
-- [ ] Storage Box Mk1–Mk5
-- [ ] Power Pole Mk1–Mk4 · `factory/pole.rs`
-- [ ] Power Cable
-- [ ] Coal Generator Mk1–Mk2
-- [ ] Research Lab Mk1–Mk4
+- [ ] Conveyor Belt (Mk1), Belt Mk2, Belt Mk3, Belt Mk4 · `factory/belt_model.rs` · straight folded rails (48 triangles/Mk) and mitered corner rail variant (28 triangles/Mk), existing moving tread/end stops/studs; shared straight-item model; corner gallery generated; full play-distance visual/GPU gate pending
+- [ ] Belt Ramp Up and Belt Ramp Down · shared reversible continuous slope chassis/rail mesh (48 triangles/Mk), pitched scrolling tread with the same UV crop as flat belts; original hit geometry retained; visual/GPU gate pending
+- [ ] Belt Lift Mk1–Mk4 · modular standalone/foot/middle/head frames (48–72 triangles/Mk) and item-driven carrier (32 triangles, inset lip to prevent z-fighting); placed/item mesh shared; visual/GPU gate pending
+- [ ] Underpass Mk1–Mk4 (with Underpass Exit) · open folded hood and exposed rails (72 triangles/Mk; recessed bent hood 36 plus the corner rail); curved item path clearance and matching ray hull tested; actual pair placement and tier/item models retained; visual/GPU gate pending
+- [ ] Splitter · shared Sculta routing gatehouse, folded shell and directional roof legends (364 triangles); real last-served chevron and item display; shared placed/item geometry; visual/GPU gate pending
+- [ ] Merger · shared routing shell with three flared intake hoods and converging legends (356 triangles); live last-served inlet; placed/item mesh shared; visual/GPU gate pending
+- [ ] Filter · distinct petrol cross-canopy, circular copper optical scanner, ivory supports and dedicated graphite outlet screens with configurable item signs/wildcard (624 triangles); placed/item mesh shared; visual/GPU gate pending
+- [ ] Belt Ejector · open inclined discharge trough (240 triangles), actual drop origin and status lamp retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Power Belt Mk1–Mk4 · folded conveyor rails matching `belt.mjs` with copper bus strips and right-rail copper tap post (276–468 triangles/Mk), top crown at `TAP_Y = 0.84` with clearance for the dynamic grid-coloured collar; original tread/end stops/left-rail studs and hit hull retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Burner Miner · open four-post foundry derrick, firebrick furnace housing with copper lintel frames, fuel hopper and iron smokestack aligned to `chimney_mouth`, plus reciprocating poppy-trimmed yoke and spinning 4-blade cooling rotor (1,676 triangles total); live helical drill, rising ore chunks, firebox glow and beacon retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Miner Mk1–Mk5 · `factory/miner_model.rs` · open four-post rotary derrick with Mk1 Foundry to Mk5 Bloom housings, reciprocating yoke and spinning cooling rotor (1,404–2,320 triangles/Mk), oriented cleanly across all 6 drill faces; live helical drill/bit, rising ore chunks, Mk studs and status beacon retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Storage Box Mk1–Mk5 · TekBloom supply crate to Bloom vault (532–840 triangles/Mk) with flush `y = +0.50` lid deck for stackability and dynamic lid labels, recessed base skid clearing near-camera Mk studs; placed/item mesh shared; visual/GPU gate pending
+- [ ] Power Pole Mk1–Mk4 · `factory/pole.rs` · 2-block-tall TekBloom utility mast with standing `body`, wall-mounted `wall` variant and directional `bracket` variant (544–872 triangles/Mk); wire seats at `INSULATOR_X/Y + POLE_RISE`, dynamic grid-colour ring/caps, near Mk collars and slender legacy hit hull retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Power Cable · octagonal petrol-and-copper junction hub plus modular 6-way conduit `arm` variant (112 triangles) with live grid-colour hub collar; placed/item mesh shared; visual/GPU gate pending
+- [ ] Coal Generator Mk1–Mk2 · steam boiler with circular hoops, coal hopper, iron smokestack aligned to `CHIMNEY_MOUTH` and spinning poppy-weighted spoked flywheel (952–1,044 triangles/Mk); live status lamp and near Mk studs retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Research Lab Mk1–Mk4 · open four-pillar observatory dome with telemetry mast(s) and hovering spinning poppy-tabbed optical gimbal (980–1,532 triangles/Mk); live glowing cyan core, near Mk studs and status lamp retained; placed/item mesh shared; visual/GPU gate pending
 - [ ] Smelter Mk1–Mk5 · pilot
-- [ ] Constructor Mk1–Mk5 · `process/press_view.rs`
+- [ ] Constructor Mk1–Mk5 · `process/press_view.rs` · open 2-post portal hydraulic press with flat through-track, Mk1 Foundry to Mk5 Bloom crown modules and spinning pressure-governor handwheel driven via `hybrid.rs` (592–1,072 triangles/Mk); live hydraulic ram, cyan work bar, gliding workpiece, status lamp and product display retained; placed/item mesh shared; visual/GPU gate pending
 - [ ] Assembler Mk1–Mk5 · pilot
-- [ ] Torch (wall torch and held)
-- [ ] Sign
-- [ ] Camp Stove
-- [ ] Bed
+- [ ] Torch (wall torch and held) · `fire_view/placed_torch.rs`, `item_models/fire.rs` · turned oiled-walnut torch with brass pommel, bound leather grip and wrought-iron fire-cup (`body`, 444 triangles), plus `floor_socket` (116 triangles) and wall `sconce` (192 triangles) variants; live glowing ember crown and hand/placed flames retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Sign · `signs/view.rs`, `item_models/fixtures.rs` · framed 2×1×1 TekBloom timber-and-petrol note board with standing two-post `body` (364 triangles) and flush `wall` variant (252 triangles); live dynamic `SIGN_FACE` text panels retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Camp Stove · `factory/process/stove.rs` · hearth-brick & cast-iron camp stove with copper firebox trim, stovepipe chimney aligned to flue smoke anchor, copper pot (`body`, 676 triangles) and simmering animated `lid` (108 triangles) driven via `hybrid.rs`; live ember grate lamp and cooktop product display retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Bed · `rest/bed_view.rs`, `item_models/fixtures.rs` · sculpted 2×1×1 frontier timber-and-wool bed with finial posts, plank headboard/footboard, cream mattress, linen pillow, folded cuff and terracotta quilt (`body`, 592 triangles; scales Z×0.5 for legacy 1×1 beds); placed/item mesh shared; visual/GPU gate pending
 
 ## 2 · Early industry, water and power
 
-- [ ] Blast Furnace Mk1–Mk5
-- [ ] Crusher
-- [ ] Ore Washer
-- [ ] Boiler · `process/steam_view.rs`
-- [ ] Steam Turbine
+- [ ] Blast Furnace Mk1–Mk5 · 2×2×3 cast-house base, hearth, tapered stack, copper bustle main with 4 tuyeres, inclined skip bridge aligned to `furnace_view::draw_blast`, Cowper hot-blast stove, twin bleeder stacks with smoke anchor and spinning pressure `governor` (1,536–1,944 triangles/Mk); live skip car, charging bell, glowing tuyeres and molten tap stream retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Crusher · Mk1–Mk3 jaw crusher with splayed feed hopper clearing `Drive::Jaw`, spoked side flywheels behind spinning brass crank arms, drive motor + V-belt and animated vibrating discharge `chute` (1,024–1,524 triangles/Mk); placed/item mesh shared; visual/GPU gate pending
+- [ ] Ore Washer · Mk1–Mk3 compact 1×1×1 ported hydro-scrubber tank recessed inside `±0.38` for all 4 ports, open water pool, left water riser & overhead rinse manifold, and spinning poppy-vaned wash `rotor` (944–1,336 triangles/Mk); placed/item mesh shared; visual/GPU gate pending
+- [ ] Boiler · `process/steam_view.rs` · 2×2×2 firebrick hearth with copper firebox lintel framing `Look::Fire`, horizontal petrol boiler drum with copper/steel hoops clearing the front sight glass, tapered smokestack with smoke anchor and spinning safety-valve `valve` wheel (1,612 triangles); coal chutes, water/steam fittings and water gauge retained; placed/item mesh shared; visual/GPU gate pending
+- [ ] Steam Turbine · 3×2×2 compound HP/LP ivory-and-petrol turbine casings, right steam admission towers with spinning poppy Watt `governor`, open central shaft bay clearing the live spinning 3-blade rotor, exhaust hood smoke anchor and left petrol-and-copper alternator clearing glowing excitation strips (2,056 triangles); placed/item mesh shared; visual/GPU gate pending
 - [ ] Pump Mk1–Mk3 · `factory/pipe_model.rs`
 - [ ] Pipe
 - [ ] Outlet

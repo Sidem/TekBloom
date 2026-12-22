@@ -5,10 +5,11 @@
 //! (`power_tools.rs`) and the core share one rule. The wall is chosen when the pole is placed and saved in the
 //! high bits of the pole's tier byte (`Pole::write_state`), so older saves read as before: no wall.
 
-use crate::block::tex;
+use crate::block::{tex, POLE};
 use crate::math::{IVec3, Vec3};
 
-use super::render::push_box;
+use super::render::{push_box, push_mesh};
+use super::sculta;
 
 const UP: IVec3 = IVec3::new(0, 1, 0);
 
@@ -33,8 +34,19 @@ pub fn is_held_up(mut solid: impl FnMut(IVec3) -> bool, pos: IVec3) -> bool {
 
 /// The mounting hardware of a pole on wall `wall` (1 to 4): a plate flat on the wall and two struts to the post.
 /// `rel` is the cell centre relative to the camera.
-pub fn mount_model(out: &mut Vec<f32>, rel: Vec3, wall: u8) {
+pub fn mount_model(out: &mut Vec<f32>, rel: Vec3, wall: u8, tier: u8, authored: bool) {
     let Some(&side) = SIDES.get(wall as usize - 1) else { return };
+    if authored {
+        if let Some(m) = sculta::variant(POLE, "bracket", tier) {
+            // Bracket is authored toward +X; box-glsl yaw sends local +X to (cos yaw, 0, sin yaw).
+            let yaw = f64::from(side.z).atan2(f64::from(side.x));
+            let (s, c) = yaw.sin_cos();
+            let [x, y, z] = m.centre;
+            let at = rel + Vec3::new(c * x - s * z, y, s * x + c * z);
+            push_mesh(out, at, yaw as f32, 0.0, m.size, m.id, tex::MAT_METAL, u16::from(tier).min(7));
+            return;
+        }
+    }
     let along_x = side.x != 0;
     let dir = Vec3::new(f64::from(side.x), 0.0, f64::from(side.z));
     let frame = [tex::FRAME; 3];

@@ -66,3 +66,22 @@ export function meshMaterials(names: string[], palette: Record<string, MeshMater
   });
   return table;
 }
+
+/** Bounds-centred cube in the pack's vertex format, carrying the original mesh's main material. */
+export function proxyCube(material: number): { vertices: ArrayBuffer; indices: Uint16Array } {
+  const vertices = new ArrayBuffer(24 * GPU_VERTEX), view = new DataView(vertices), indices = new Uint16Array(36);
+  const axes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (let face = 0; face < 6; face++) {
+    const n = axes[face], a = face >> 1, u = (a + (face % 2 ? 2 : 1)) % 3, v = (a + (face % 2 ? 1 : 2)) % 3;
+    for (let i = 0; i < 4; i++) {
+      const at = (face * 4 + i) * GPU_VERTEX;
+      view.setInt16(at + a * 2, n[a] * 16384, true);
+      view.setInt16(at + u * 2, i === 1 || i === 2 ? 16384 : -16384, true);
+      view.setInt16(at + v * 2, i >= 2 ? 16384 : -16384, true);
+      view.setInt16(at + 8 + a * 2, n[a] * 32767, true);
+      view.setUint8(at + 14, material);
+    }
+    for (let k = 0; k < 6; k++) indices[face * 6 + k] = face * 4 + [0, 1, 2, 0, 2, 3][k];
+  }
+  return { vertices, indices };
+}

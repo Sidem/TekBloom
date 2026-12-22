@@ -59,7 +59,16 @@ pub(super) fn dress(rig: &mut Rig, worn: &[ItemId; SLOTS], sk: &Skeleton, m: &Mo
 /// Places one box or tapered cylinder in `bone`-local space with full 3D bone rotation.
 fn part_on(rig: &mut Rig, bone: Bone, local: Vec3, rot: M3, size: [f32; 3], layer: u16, taper: Option<f32>) {
     let (yaw, roll, pitch) = euler(mul(bone.rot, rot));
-    rig.model_parts(&[HeldPart { center: bone.point(local), size, yaw, pitch, roll, tex: [layer; 3], taper }]);
+    rig.model_parts(&[HeldPart {
+        center: bone.point(local),
+        size,
+        yaw,
+        pitch,
+        roll,
+        tex: [layer; 3],
+        taper,
+        mesh: None,
+    }]);
 }
 
 /// The back: hauler pack, flight pack (hover pack or coal jetpack), and thrust flames, all on `CHEST`.

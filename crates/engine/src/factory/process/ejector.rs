@@ -69,7 +69,7 @@ const PARTS: [Part; 12] = {
     const DARK: Look = Look::Tex([tex::DRILL; 3]);
     let mouth = [0.0, MOUTH[1] as f32, -(MOUTH[0] as f32)];
     [
-        part([0.0, -0.42, 0.0], [0.88, 0.16, 0.88], Look::Band(tex::FRAME)),
+        part([0.0, -0.42, 0.0], [0.88, 0.16, 0.88], Look::Tex([tex::FRAME; 3])),
         part([0.0, -0.24, 0.18], [0.46, 0.20, 0.46], BODY),
         round_x([0.0, -0.22, 0.12], [0.62, 0.15, 0.15], Look::Tex([tex::MAT_BRASS, tex::STEEL, tex::MAT_BRASS])),
         round([0.0, 0.04, 0.28], [0.24, 0.36, 0.24], Look::Tex([tex::STEEL; 3])),
@@ -92,7 +92,7 @@ const PARTS: [Part; 12] = {
             turn: 0.0,
             form: Form::Round(Axis::Z, 1.0),
         },
-        part([0.24, -0.10, 0.18], [0.08, 0.09, 0.09], Look::Lamp),
+        part([0.383, -0.16, 0.10], [0.025, 0.09, 0.09], Look::Lamp),
     ]
 };
 

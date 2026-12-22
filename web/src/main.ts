@@ -88,6 +88,7 @@ import { VERSION } from './ui/patch-notes';
 import { RecorderPanel } from './ui/recorder';
 import { WorldsPanel } from './ui/worlds';
 import { WorldUpgrade } from './ui/world-upgrade';
+import { prepareMeshIcons } from './ui/item-icon';
 
 const MOUSE_SENSITIVITY = 0.0022; // radians per pixel at 100% (the comfort setting scales it)
 // Streaming work (generating and meshing chunks) gets what a 60 fps frame has left after `game.update`: at most
@@ -163,6 +164,7 @@ async function main(): Promise<void> {
   renderer.setColourPalette(new Float32Array(game.colour_palette()));
   renderer.setSeasonLayers(new Uint32Array(game.season_layers()));
   renderer.setWater(waterConstants(game));
+  await prepareMeshIcons();
   const hud = new Hud(game, texPixels, texSize);
   const tierPalette = wireTierPalette(game, renderer, hud, texPixels, texSize, document.getElementById('tier-palette')!);
   const comfort = new ComfortStore();

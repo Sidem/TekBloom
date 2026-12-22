@@ -14,10 +14,11 @@
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-use crate::block::tex;
+use crate::block::{tex, COAL_MINER, MINER};
 use crate::math::{anim_sin, Vec3};
 
-use super::render::{push_box, INSTANCE_FLOATS, ROUND};
+use super::render::{push_box, push_mesh, INSTANCE_FLOATS, PITCH, ROUND};
+use super::sculta::{self, Kind, Mesh};
 use super::tier_mark;
 
 /// Emitter scale for a coal miner's chimney (`factory/smoke.rs`).
@@ -125,6 +126,43 @@ impl Frame<'_> {
         self.out[i + 13] = roll;
         self.out[i + 14] = taper;
     }
+    /// Right-handed world basis `[bx, by, bz]` for a Sculta mesh authored upright (`+by` away from ore, `-by` into ore).
+    /// Swaps `u` and `w` when needed so `bx × by = bz` and both diagonals `(-0.26, -0.26)` and `(+0.29, +0.29)` stay invariant.
+    fn mesh_basis(&self) -> ([Vec3; 3], bool) {
+        let unit = |a: usize, s: f64| {
+            let mut d = [0.0; 3];
+            d[a] = s;
+            Vec3::new(d[0], d[1], d[2])
+        };
+        let (ua, wa) = self.across();
+        let (eu, ey, ew) = (unit(ua, 1.0), unit(self.axis, -self.sign), unit(wa, 1.0));
+        let swapped = (self.axis == 1) == (self.sign > 0.0);
+        let basis = if swapped { [ew, ey, eu] } else { [eu, ey, ew] };
+        (basis, swapped)
+    }
+
+    /// Places authored Sculta `mesh` at mesh-local `off` (`+y` away from ore) with optional `spin` around `+y`.
+    fn mesh(&mut self, mesh: Mesh, off: [f64; 3], spin: f32, tint: u16) {
+        let ([bx, by, bz], _) = self.mesh_basis();
+        let (sa, ca) = f64::from(spin).sin_cos();
+        let (sx, sy, sz) = (bx * ca + bz * sa, by, bz * ca - bx * sa);
+        let c = mesh.centre;
+        let at = self.at + bx * (off[0] + self.shake) + by * off[1] + bz * off[2] + sx * c[0] + sy * c[1] + sz * c[2];
+        let (yaw, pitch, roll) = frame_angles([sx, sy, sz]);
+        push_mesh(self.out, at, yaw, pitch, mesh.size, mesh.id, tex::MAT_METAL, tint);
+        let i = self.out.len() - INSTANCE_FLOATS;
+        self.out[i + PITCH + 1] = roll;
+    }
+}
+
+/// Solves `(yaw, pitch, roll)` for `box-glsl`'s `R_y(yaw) * R_z(roll) * R_x(pitch)`, handling gimbal lock at `|x.y| == 1`.
+fn frame_angles([x, y, z]: [Vec3; 3]) -> (f32, f32, f32) {
+    if x.y.abs() > 0.9999 {
+        let s = x.y.signum();
+        (0.0, y.z.atan2(-s * y.x) as f32, (s * std::f64::consts::FRAC_PI_2) as f32)
+    } else {
+        (x.z.atan2(x.x) as f32, (-z.y).atan2(y.y) as f32, x.y.clamp(-1.0, 1.0).asin() as f32)
+    }
 }
 
 pub(super) fn write(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
@@ -153,31 +191,53 @@ pub(super) fn write(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
     let brass = [tex::MAT_BRASS; 3];
     let drill = [tex::DRILL; 3];
 
-    // 1. Anchored base: four corner outrigger footings and perimeter tie beams framing an open borehole collar.
-    for (u, w) in [(-0.38, -0.38), (0.38, -0.38), (-0.38, 0.38), (0.38, 0.38)] {
-        f.put([u, 0.46, w], [0.22, 0.08, 0.22], None, frame, false);
-        f.put([u, 0.14, w], [0.10, 0.56, 0.10], None, frame, false);
-    }
-    for s in [-0.39, 0.39] {
-        f.put([0.0, 0.465, s], [0.54, 0.06, 0.12], None, gunmetal, false);
-        f.put([s, 0.465, 0.0], [0.12, 0.06, 0.54], None, gunmetal, false);
-    }
-    // Circular borehole casing ring with a dark drilled shaft throat recessed inside so the bit visibly enters rock.
-    f.round([0.0, 0.465, 0.0], 0.07, 0.48, 1.0, 0.0, gunmetal, false);
-    f.round([0.0, 0.461, 0.0], 0.07, 0.35, 1.0, 0.0, [tex::SOOT; 3], false);
+    let (block, tier) = if look.is_coal { (COAL_MINER, 0) } else { (MINER, look.tier) };
+    let tint = u16::from(tier).min(7);
+    let authored = sculta::body(block, tier);
+    let (_, swapped) = f.mesh_basis();
 
-    // 2. Twin hydraulic feed cylinders on opposite flanks driving the reciprocating drill carriage.
-    for u in [-0.34, 0.34] {
-        f.round([u, 0.02, 0.0], 0.30, 0.11, 1.0, 0.0, gunmetal, false);
-        f.round([u, -0.12, 0.0], 0.04, 0.13, 1.0, 0.0, brass, false);
-        f.round([u, 0.12 + stroke * 0.5, 0.0], 0.22 + stroke, 0.055, 1.0, 0.0, steel, false);
-    }
+    if let Some(body) = authored {
+        f.mesh(body, [0.0, 0.0, 0.0], 0.0, tint);
+        // Dark drilled shaft throat recessed inside the authored borehole casing ring.
+        f.round([0.0, 0.461, 0.0], 0.07, 0.35, 1.0, 0.0, [tex::SOOT; 3], false);
+        // Twin extending steel hydraulic piston rods aligned with the authored cylinder housings.
+        for s in [-0.34, 0.34] {
+            let pos = if swapped { [0.0, 0.12 + stroke * 0.5, s] } else { [s, 0.12 + stroke * 0.5, 0.0] };
+            f.round(pos, 0.22 + stroke, 0.055, 1.0, 0.0, steel, false);
+        }
+        // Authored reciprocating crosshead yoke + rotary chuck, and spinning drive lugs.
+        f.shake = shiver * 0.6;
+        if let Some(yoke) = sculta::parts(block, tier).find(|p| p.motion.kind == Kind::Slide) {
+            f.mesh(yoke.mesh, [0.0, yoke.motion.pivot[1] - f64::from(stroke), 0.0], 0.0, tint);
+        }
+        f.put([0.0, 0.10 + stroke, 0.0], [0.28, 0.035, 0.05], Some(spin), steel, false);
+    } else {
+        // 1. Anchored base: four corner outrigger footings and perimeter tie beams framing an open borehole collar.
+        for (u, w) in [(-0.38, -0.38), (0.38, -0.38), (-0.38, 0.38), (0.38, 0.38)] {
+            f.put([u, 0.46, w], [0.22, 0.08, 0.22], None, frame, false);
+            f.put([u, 0.14, w], [0.10, 0.56, 0.10], None, frame, false);
+        }
+        for s in [-0.39, 0.39] {
+            f.put([0.0, 0.465, s], [0.54, 0.06, 0.12], None, gunmetal, false);
+            f.put([s, 0.465, 0.0], [0.12, 0.06, 0.54], None, gunmetal, false);
+        }
+        // Circular borehole casing ring with a dark drilled shaft throat recessed inside so the bit visibly enters rock.
+        f.round([0.0, 0.465, 0.0], 0.07, 0.48, 1.0, 0.0, gunmetal, false);
+        f.round([0.0, 0.461, 0.0], 0.07, 0.35, 1.0, 0.0, [tex::SOOT; 3], false);
 
-    // 3. Reciprocating crosshead yoke, heavy brass rotary chuck and spinning drive lugs.
-    f.shake = shiver * 0.6;
-    f.put([0.0, 0.06 + stroke, 0.0], [0.72, 0.07, 0.14], None, gunmetal, false);
-    f.round([0.0, 0.07 + stroke, 0.0], 0.11, 0.24, 1.0, 0.0, brass, false);
-    f.put([0.0, 0.10 + stroke, 0.0], [0.28, 0.035, 0.05], Some(spin), steel, false);
+        // 2. Twin hydraulic feed cylinders on opposite flanks driving the reciprocating drill carriage.
+        for u in [-0.34, 0.34] {
+            f.round([u, 0.02, 0.0], 0.30, 0.11, 1.0, 0.0, gunmetal, false);
+            f.round([u, -0.12, 0.0], 0.04, 0.13, 1.0, 0.0, brass, false);
+            f.round([u, 0.12 + stroke * 0.5, 0.0], 0.22 + stroke, 0.055, 1.0, 0.0, steel, false);
+        }
+
+        // 3. Reciprocating crosshead yoke, heavy brass rotary chuck and spinning drive lugs.
+        f.shake = shiver * 0.6;
+        f.put([0.0, 0.06 + stroke, 0.0], [0.72, 0.07, 0.14], None, gunmetal, false);
+        f.round([0.0, 0.07 + stroke, 0.0], 0.11, 0.24, 1.0, 0.0, brass, false);
+        f.put([0.0, 0.10 + stroke, 0.0], [0.28, 0.035, 0.05], Some(spin), steel, false);
+    }
 
     // 4. Cylindrical helical drill shaft, tapered conical rock-cutting head, carbide teeth and auger flights.
     f.round([0.0, 0.18 + stroke * 0.7, 0.0], 0.56, 0.13, 1.0, scroll, drill, true);
@@ -238,14 +298,16 @@ pub(super) fn write(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
     }
 
     // 6. Upper motor housing, tier collar, cooling rotor, 360° status beacon and (for coal) firebox + round chimney.
-    f.shake = shiver;
-    let collar = if look.is_coal {
-        [tex::FRAME, tex::SOOT, tex::FRAME]
-    } else {
-        [tex::FRAME, tex::stripe(look.tier), tex::FRAME]
-    };
-    f.put([0.0, -0.165, 0.0], [0.84, 0.05, 0.84], None, collar, false);
-    f.put([0.0, -0.325, 0.0], [0.76, 0.27, 0.76], None, [tex::MINER_TOP, look.side, tex::FRAME], false);
+    f.shake = if authored.is_some() { 0.0 } else { shiver };
+    if authored.is_none() {
+        let collar = if look.is_coal {
+            [tex::FRAME, tex::SOOT, tex::FRAME]
+        } else {
+            [tex::FRAME, tex::stripe(look.tier), tex::FRAME]
+        };
+        f.put([0.0, -0.165, 0.0], [0.84, 0.05, 0.84], None, collar, false);
+        f.put([0.0, -0.325, 0.0], [0.76, 0.27, 0.76], None, [tex::MINER_TOP, look.side, tex::FRAME], false);
+    }
 
     if !look.is_coal {
         // Near-camera Mk studs on the motor housing faces turned towards the viewer.
@@ -269,22 +331,34 @@ pub(super) fn write(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
             }
         }
     } else {
-        // Coal miner firebox windows (glowing flame while burning, dark soot when idle) and cylindrical smokestack.
+        // Coal miner firebox windows (glowing flame while burning, dark soot when idle) and legacy smokestack fallback.
         let fire = if look.running { [tex::PLUME_FLAME; 3] } else { [tex::SOOT; 3] };
         for s in [-0.392, 0.392] {
-            f.put([0.0, -0.31, s], [0.28, 0.11, 0.024], None, fire, false);
+            if authored.is_some() && swapped {
+                f.put([s, -0.31, 0.0], [0.024, 0.11, 0.28], None, fire, false);
+            } else {
+                f.put([0.0, -0.31, s], [0.28, 0.11, 0.024], None, fire, false);
+            }
         }
-        f.round([-0.26, -0.68, -0.26], 0.44, 0.16, 1.0, 0.0, [tex::SOOT; 3], false);
-        f.round([-0.26, -0.92, -0.26], 0.05, 0.22, 0.85, 0.0, gunmetal, false);
+        if authored.is_none() {
+            f.round([-0.26, -0.68, -0.26], 0.44, 0.16, 1.0, 0.0, [tex::SOOT; 3], false);
+            f.round([-0.26, -0.92, -0.26], 0.05, 0.22, 0.85, 0.0, gunmetal, false);
+        }
     }
 
-    // Overhead circular cooling rotor shroud, spinning 4-blade fan and brass center hub.
-    f.round([0.0, -0.472, 0.0], 0.024, 0.46, 1.0, 0.0, gunmetal, false);
-    f.put([0.0, -0.494, 0.0], [0.38, 0.016, 0.055], Some(fan), steel, false);
-    f.put([0.0, -0.503, 0.0], [0.38, 0.016, 0.055], Some(fan + FRAC_PI_2), steel, false);
-    f.round([0.0, -0.492, 0.0], 0.056, 0.11, 0.8, 0.0, brass, false);
+    // Overhead circular cooling rotor: authored 4-blade rotor when available, else procedural fallback.
+    if let Some(rotor) = authored.and_then(|_| sculta::parts(block, tier).find(|p| p.motion.kind == Kind::Spin)) {
+        f.mesh(rotor.mesh, rotor.motion.pivot, fan, tint);
+    } else {
+        f.round([0.0, -0.472, 0.0], 0.024, 0.46, 1.0, 0.0, gunmetal, false);
+        f.put([0.0, -0.494, 0.0], [0.38, 0.016, 0.055], Some(fan), steel, false);
+        f.put([0.0, -0.503, 0.0], [0.38, 0.016, 0.055], Some(fan + FRAC_PI_2), steel, false);
+        f.round([0.0, -0.492, 0.0], 0.056, 0.11, 0.8, 0.0, brass, false);
+    }
 
     // High-visibility cylindrical status beacon readable from all four sides.
-    f.round([0.29, -0.475, 0.29], 0.03, 0.13, 1.0, 0.0, frame, false);
+    if authored.is_none() {
+        f.round([0.29, -0.475, 0.29], 0.03, 0.13, 1.0, 0.0, frame, false);
+    }
     f.round([0.29, -0.515, 0.29], 0.05, 0.10, 0.85, 0.0, [look.lamp; 3], false);
 }

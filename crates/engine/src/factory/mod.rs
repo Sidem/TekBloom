@@ -68,6 +68,7 @@ mod render;
 mod rotate;
 mod router;
 mod router_model;
+pub(crate) mod sculta;
 mod sensor;
 mod setup;
 pub mod signal;
@@ -173,6 +174,7 @@ pub use rail::{
 };
 #[cfg(test)]
 pub use render::copy_near;
+pub(crate) use render::mark_mesh;
 #[cfg(test)]
 pub use render::split_round;
 pub use render::{

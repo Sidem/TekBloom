@@ -18,7 +18,7 @@ impl Factory {
         let mut out = Vec::new();
         let here = Vec3::ZERO;
         match *self.at.get(&cell)? {
-            Slot::Belt(i) => self.belts[i as usize].frame(&mut out, here, 0.0),
+            Slot::Belt(i) => self.belts[i as usize].frame_hit(&mut out, here),
             Slot::Router(_) => super::router_model::hull(&mut out, here),
             Slot::Pole(i) => {
                 let pole = &self.poles[i as usize];
@@ -28,7 +28,7 @@ impl Factory {
                 if pole.is_long() {
                     return None; // a tower: its whole footprint counts
                 }
-                pole.model(&mut out, here, 0.0);
+                pole.hit_model(&mut out, here);
             }
             Slot::Pipe(i) => self.pipework[i as usize].model(&mut out, here, 0.0),
             Slot::Sensor(i) => self.sensors[i as usize].model(&mut out, here, 0.0),
@@ -53,7 +53,7 @@ impl Factory {
         let below = self.pole_below(cell)?;
         let Some(&Slot::Pole(i)) = self.at.get(&below) else { return None };
         let mut out = Vec::new();
-        self.poles[i as usize].model(&mut out, Vec3::new(0.0, -1.0, 0.0), 0.0);
+        self.poles[i as usize].hit_model(&mut out, Vec3::new(0.0, -1.0, 0.0));
         Boxes::from_instances(&out)
     }
 }

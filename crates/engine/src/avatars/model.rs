@@ -12,7 +12,7 @@ use super::skeleton::{
 };
 use super::tool_hold::{self, Pose, Stroke};
 use super::worn::{self, Outfit};
-use crate::factory::{make_round, push_box, Axis, INSTANCE_FLOATS};
+use crate::factory::{make_round, mark_mesh, push_box, Axis, INSTANCE_FLOATS};
 use crate::item::{self, ItemId};
 use crate::math::Vec3;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
@@ -465,7 +465,9 @@ impl Rig<'_> {
             let i = self.out.len() - INSTANCE_FLOATS;
             self.out[i + 8..i + 11].copy_from_slice(&p.tex.map(f32::from));
             self.out[i + 3] += p.yaw as f32;
-            if let Some(taper) = p.taper {
+            if let Some(id) = p.mesh {
+                mark_mesh(self.out, id);
+            } else if let Some(taper) = p.taper {
                 make_round(self.out, Axis::Up, taper);
             }
         }

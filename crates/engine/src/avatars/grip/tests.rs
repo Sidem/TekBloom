@@ -158,3 +158,21 @@ fn a_held_item_turns_with_the_wrist_as_one_body() {
         }
     }
 }
+
+#[test]
+fn authored_mesh_ids_and_tints_survive_wrist_rotation() {
+    use crate::factory::{sculta, tiers};
+    for family in tiers::FAMILIES {
+        for (tier, &item) in family.items.iter().enumerate() {
+            let Some(body) = sculta::body(family.block, tier as u8) else { continue };
+            let held = held_parts(item, Vec3::ZERO, 0.4, -0.3, 1.0, true, &Pose::default());
+            assert!(held
+                .iter()
+                .any(|p| p.mesh == Some(body.id) && p.tex[1] & 7 == u16::from(family.colour(tier as u8))));
+            assert_eq!(
+                held.iter().filter(|p| p.mesh.is_some()).count(),
+                model(item).iter().filter(|p| p.mesh.is_some()).count()
+            );
+        }
+    }
+}

@@ -20,18 +20,18 @@
 //! variant (append, it is saved by index), its block in `Shape::of`, its path in `item_at`, its model, and its
 //! output in `relink`.
 
-use std::f32::consts::FRAC_PI_2;
+mod model;
 
 use rustc_hash::FxHashMap;
 
-use crate::block::{tex, BlockId, LIFT, POWER_BELT, RAMP_DOWN, RAMP_UP, UNDERPASS_IN, UNDERPASS_OUT};
-use crate::math::{IVec3, Vec3};
+use crate::block::{BlockId, LIFT, POWER_BELT, RAMP_DOWN, RAMP_UP, UNDERPASS_IN, UNDERPASS_OUT};
+use crate::math::IVec3;
 
-use super::belt::{Belt, BELT_HEIGHT, BELT_TIERS};
+use super::belt::Belt;
 use super::belt_curve::BEND_STRAIGHT;
 use super::lift_join::router_sends;
 use super::links::Slot;
-use super::render::{mark_belt_scroll, push_box, INSTANCE_FLOATS, PITCH};
+
 use super::router::Router;
 use super::DIRS;
 
@@ -277,108 +277,13 @@ impl Belt {
 
     /// Whether an item at `p` is in sight (not under an underpass hood).
     pub fn shows(&self, p: f32) -> bool {
+        // Bent mouths are recessed to the underground edge so the swept item
+        // clears the gate posts. Hide/reveal at that mouth, not mid-corner.
+        let edge = if self.curve_from.is_some() { 0.75 } else { 0.5 };
         match self.shape {
-            Shape::Entry => p <= 0.5,
-            Shape::Exit => p >= 0.5,
+            Shape::Entry => p <= edge,
+            Shape::Exit => p >= 1.0 - edge,
             _ => true,
-        }
-    }
-
-    /// The static parts of the model that differ from a flat belt (tier studs live in `Belt::write_studs`).
-    /// `at` maps local coordinates (forward is -z, y up from the cell bottom) to offset-relative ones.
-    pub(super) fn shape_model(&self, out: &mut Vec<f32>, at: &dyn Fn(f32, f32, f32) -> Vec3, yaw: f32) {
-        let top = BELT_TIERS[self.tier as usize].top;
-        let belt = [top, tex::FRAME, tex::FRAME];
-        // Rails and frames wear the tier stripe on their sides.
-        let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
-        match self.shape {
-            Shape::Flat => {}
-            Shape::Power => super::belt_power::draw_terminal(out, at, yaw),
-            Shape::Up | Shape::Down => {
-                // Three steps, each topped with belt, rising towards the high end.
-                for i in 0..3 {
-                    let rise = if self.shape == Shape::Up { i as f32 } else { 2.0 - i as f32 };
-                    let h = (rise + 0.5) / 3.0 + BELT_HEIGHT;
-                    let z = (1.0 - i as f32) / 3.0;
-                    push_box(out, at(0.0, h * 0.5, z), yaw, [0.9, h, 1.0 / 3.0], 0.0, belt, true);
-                    mark_belt_scroll(out, self.tier);
-                    for x in [-0.46, 0.46] {
-                        push_box(out, at(x, h - 0.06, z), yaw, [0.07, 0.14, 1.0 / 3.0], 0.0, rail, false);
-                    }
-                }
-            }
-            Shape::Lift => self.lift_model(out, at, yaw, belt, rail),
-            // A drop stands where a lift facing the other way would (its parts mirrored), but its boxes keep the
-            // drop's own heading so the belts' arrows and scroll point the way items go: on, then down, then out.
-            Shape::Drop => {
-                let back = |x: f32, y: f32, z: f32| at(-x, y, -z);
-                self.lift_model(out, &back, yaw, belt, rail);
-            }
-            Shape::Entry | Shape::Exit => {
-                let z = if self.shape == Shape::Entry { -0.25 } else { 0.25 };
-                for x in [-0.42, 0.42] {
-                    push_box(out, at(x, 0.32, z), yaw, [0.14, 0.64, 0.5], 0.0, rail, false);
-                }
-                push_box(out, at(0.0, 0.62, z), yaw, [0.96, 0.1, 0.5], 0.0, [tex::COPPER_INGOT; 3], false);
-            }
-        }
-    }
-
-    /// A lift: one belt that comes in along the floor from the back (the bottom lift), climbs the front spine
-    /// (every lift, a full cell high so a stack reads as one belt) and turns forward over the top (the top lift),
-    /// level with the belt one ahead and one up, which it overhangs into the cell above by `BELT_HEIGHT`.
-    /// Open between stacked lifts: only the top one has a frame ring.
-    fn lift_model(
-        &self,
-        out: &mut Vec<f32>,
-        at: &dyn Fn(f32, f32, f32) -> Vec3,
-        yaw: f32,
-        belt: [u16; 3],
-        rail: [u16; 3],
-    ) {
-        const FACE: f32 = -0.18; // the climbing belt's face (items rise at the centre, just behind it)
-        const BELT_T: f32 = 0.06;
-        const SPINE_FRONT: f32 = -0.44;
-        let frame = [tex::FRAME; 3];
-        // The spine and the belt climbing it. The belt is a box stood on end (pitched so its top faces back and
-        // its forward scroll runs upwards): every piece is a full cell high, so stacked pieces scroll in phase.
-        let spine_back = FACE - BELT_T;
-        let spine = [0.92, 1.0, spine_back - SPINE_FRONT];
-        push_box(out, at(0.0, 0.5, (spine_back + SPINE_FRONT) * 0.5), yaw, spine, 0.0, rail, true);
-        push_box(out, at(0.0, 0.5, FACE - BELT_T * 0.5), yaw, [0.84, BELT_T, 1.0], 0.0, belt, true);
-        mark_belt_scroll(out, self.tier);
-        let rec = out.len() - INSTANCE_FLOATS;
-        // Stood on end: a lift's arrows run up its face, a drop's down (tipped the other way).
-        out[rec + PITCH] = if self.shape == Shape::Drop { -FRAC_PI_2 } else { FRAC_PI_2 };
-        for x in [-0.42, 0.42] {
-            push_box(out, at(x, 0.5, 0.42), yaw, [0.08, 1.0, 0.08], 0.0, frame, true);
-        }
-        // A flat belt span with its rails at height `y`, from `back` to `front` (local z).
-        let span = |out: &mut Vec<f32>, y: f32, back: f32, front: f32| {
-            let (z, len) = ((back + front) * 0.5, back - front);
-            push_box(out, at(0.0, y + BELT_HEIGHT * 0.5, z), yaw, [0.84, BELT_HEIGHT, len], 0.0, belt, true);
-            mark_belt_scroll(out, self.tier);
-            for x in [-0.46, 0.46] {
-                push_box(out, at(x, y + 0.13, z), yaw, [0.08, 0.26, len], 0.0, rail, true);
-            }
-        };
-        if !self.lift_below {
-            // The way in: a belt from the back edge into the foot of the climb, with a flat belt's back bar unless a
-            // belt feeds it.
-            span(out, 0.0, 0.5, FACE - 0.02);
-            // (A drop's floor belt is its way out: no end bar.)
-            if !self.fed_by_belt && self.shape == Shape::Lift {
-                push_box(out, at(0.0, 0.2, 0.45), yaw, [0.83, 0.07, 0.08], 0.0, [tex::DRILL; 3], false);
-            }
-        }
-        if !self.lift_above {
-            // The way out: over the top of the spine to the front edge, where the next belt starts.
-            span(out, 1.0, FACE + 0.01, -0.5);
-            push_box(out, at(0.0, 0.96, 0.42), yaw, [0.84, 0.08, 0.08], 0.0, frame, true);
-            let (z, len) = ((0.42 + spine_back) * 0.5, 0.42 - spine_back);
-            for x in [-0.42, 0.42] {
-                push_box(out, at(x, 0.96, z), yaw, [0.08, 0.08, len], 0.0, frame, true);
-            }
         }
     }
 }

@@ -114,6 +114,9 @@ pub(in crate::factory) fn draw_item(
         let size = part.size.map(|x| x * k);
         match (stand, part.form) {
             (false, form) => push_shape(out, form, place(v), turn + part.yaw, size, part.tex, false),
+            (true, Form::Mesh(id, pitch)) => {
+                push_shape(out, Form::Mesh(id, pitch + FRAC_PI_2), place(v), turn + part.yaw, size, part.tex, false);
+            }
             (true, Form::Box | Form::Lean(_)) => {
                 push_box(out, place(v), turn + part.yaw, size, 0.0, part.tex, false);
                 let n = out.len();

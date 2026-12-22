@@ -131,21 +131,29 @@ fn the_cog_is_round_and_stays_inside_its_cell() {
 #[test]
 fn every_power_pole_is_a_post_with_a_crossarm_inside_its_cell_and_a_tier_wears_its_stripe() {
     use crate::block::{LONG_POLE, POLE};
+    use crate::factory::sculta;
     use crate::item::{POLE_MK2, POLE_MK3, POLE_MK4};
-    let poles = [ItemId::block(POLE), POLE_MK2, POLE_MK3, POLE_MK4, ItemId::block(LONG_POLE)];
-    for item in poles {
+    let tiered = [ItemId::block(POLE), POLE_MK2, POLE_MK3, POLE_MK4];
+    for (tier, item) in tiered.into_iter().enumerate() {
         let model = parts(item);
-        assert!(model.len() >= 8, "{item:?} is still a striped cube");
+        let body = sculta::body(POLE, tier as u8).expect("authored power pole");
+        assert!(
+            model.iter().any(|p| matches!(p.form, Form::Mesh(id, _) if id == body.id) && p.tex[1] & 7 == tier as u16),
+            "{item:?} missing authored pole mesh for tier {tier}"
+        );
         for p in model {
             assert!(p.size.iter().all(|&s| s > 0.0) && p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
             let reach = icon_frame::outline_points(p).iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
             assert!(reach <= 0.501, "{item:?} leaves its cell");
         }
     }
-    let band = |item| parts(item)[2].tex[0];
-    assert_ne!(band(ItemId::block(POLE)), band(POLE_MK2));
-    assert_ne!(band(POLE_MK2), band(POLE_MK3));
-    assert_ne!(band(POLE_MK3), band(POLE_MK4));
+    let long = parts(ItemId::block(LONG_POLE));
+    assert!(long.len() >= 8, "LONG_POLE is still a striped cube");
+    for p in long {
+        assert!(p.size.iter().all(|&s| s > 0.0) && p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
+        let reach = icon_frame::outline_points(p).iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
+        assert!(reach <= 0.501, "LONG_POLE leaves its cell");
+    }
 }
 
 #[test]
@@ -244,14 +252,14 @@ fn every_belt_family_icon_is_a_model_inside_its_cell() {
     assert_eq!(items.len(), 20);
     for item in items {
         let model = parts(item);
-        assert!(model.len() >= 4, "{item:?} is still a cube");
+        // An authored mesh may hold many watertight components in a single record.
+        assert!(model.len() >= 4 || model.iter().any(|p| matches!(p.form, Form::Mesh(..))), "{item:?} is still a cube");
         for p in model {
             assert!(p.size.iter().all(|&s| s > 0.0) && p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
-            // A part turned an odd number of quarters lies across: its x and z sizes swap.
-            let odd = (p.yaw / std::f32::consts::FRAC_PI_2).round() as i32 % 2 != 0;
-            let size = if odd { [p.size[2], p.size[1], p.size[0]] } else { p.size };
-            for (c, s) in p.center.iter().zip(size) {
-                assert!(c.abs() + s * 0.5 <= 0.501, "{item:?} leaves its cell");
+            // Authored lift items include genuinely pitched tread parts. Test the actual
+            // rotated outline rather than treating those vertical treads as horizontal boxes.
+            for corner in super::icon_frame::outline_points(p) {
+                assert!(corner.iter().all(|c| c.abs() <= 0.501), "{item:?} leaves its cell: {corner:?}");
             }
         }
     }
@@ -264,20 +272,25 @@ fn a_belt_model_is_as_low_as_the_placed_belt_and_wears_its_tier() {
     use crate::factory::{BELT_HEIGHT, BELT_TIERS};
     for tier in 0..4u8 {
         let model = parts(item_of(BELT, tier).unwrap());
-        let slab = &model[1];
+        let slab = model.iter().find(|p| p.form == Form::Box && p.tex[0] == BELT_TIERS[usize::from(tier)].top).unwrap();
         assert_eq!(slab.tex[0], BELT_TIERS[usize::from(tier)].top, "the top is the tier's belt");
         assert!(
-            (slab.center[1] + slab.size[1] * 0.5 - (-0.5 + BELT_HEIGHT)).abs() < 1e-4,
-            "as high as the placed belt"
+            (slab.size[1] / slab.size[2] - BELT_HEIGHT).abs() < 1e-4,
+            "the placed belt's proportions survive uniform fit (the studs are just wider than a block)"
         );
+        assert!((slab.center[1] - slab.size[1] * 0.5 + 0.5).abs() < 1e-4, "the tread rests on the item floor");
         assert!(model.iter().all(|p| p.center[1] + p.size[1] * 0.5 <= -0.5 + 0.3), "a belt is flat");
-        assert!(model.iter().any(|p| p.tex[1] == tex::belt_rail(tier)), "the rails wear the belt's rail");
+        let rail = crate::factory::sculta::body(BELT, tier).unwrap();
+        assert!(
+            model.iter().any(|p| p.form == Form::Mesh(rail.id, 0.0) && p.tex[1] == u16::from(tier)),
+            "the rails use the tier's authored mesh and tint"
+        );
         assert_eq!(tex::belt_rail(tier) == tex::BELT_RAIL_1, tier == 0, "Mk1 its own rail, the rest the tier stripe");
     }
 }
 
 #[test]
-fn belts_lifts_underpasses_and_ejectors_have_different_silhouettes_and_a_belt_is_flat() {
+fn belt_family_icon_bounds_remain_distinct_and_a_belt_is_flat() {
     use crate::block::{BELT, BELT_EJECTOR, LIFT, UNDERPASS_IN};
     let shape = |b| silhouette(ItemId::block(b));
     let (belt, lift, pass, eject) = (shape(BELT), shape(LIFT), shape(UNDERPASS_IN), shape(BELT_EJECTOR));
@@ -295,10 +308,26 @@ fn belts_lifts_underpasses_and_ejectors_have_different_silhouettes_and_a_belt_is
         ("belt and underpass", &belt, &pass),
         ("belt and ejector", &belt, &eject),
         ("lift and underpass", &lift, &pass),
-        ("lift and ejector", &lift, &eject),
-        ("underpass and ejector", &pass, &eject),
+        // This helper projects bounding boxes, not the triangles inside a mesh. The
+        // ejector's large empty space above the inclined chute is checked against
+        // the actual lift and underpass triangles in art:verify (verify-routers.mjs).
     ] {
         assert!(iou(a, b) < 0.8, "{name} look alike: {:.2}", iou(a, b));
+    }
+}
+
+#[test]
+fn single_tier_routing_items_keep_the_placed_mesh_in_their_loose_model() {
+    use crate::block::{BELT_EJECTOR, FILTER, MERGER, SPLITTER};
+    use crate::factory::{sculta, INSTANCE_FLOATS, MESH_SHIFT};
+    use crate::math::Vec3;
+    for block in [SPLITTER, MERGER, FILTER, BELT_EJECTOR] {
+        let item = ItemId::block(block);
+        let mesh = sculta::body(block, 0).unwrap();
+        assert_eq!(parts(item).iter().filter(|p| matches!(p.form, Form::Mesh(id, _) if id == mesh.id)).count(), 1);
+        let mut out = Vec::new();
+        assert!(crate::entities::push_item_model(&mut out, item, Vec3::ZERO, 0.7, 0.25));
+        assert_eq!(out.chunks_exact(INSTANCE_FLOATS).filter(|r| (r[11] as u32) >> MESH_SHIFT == mesh.id).count(), 1);
     }
 }
 
@@ -361,4 +390,47 @@ fn iron_steel_and_aluminium_ingots_and_plates_have_distinct_models_and_silhouett
         "aluminium plate has a cylindrical rolled sheet coil"
     );
     assert!(parts(STEEL_INGOT).len() >= 5 && parts(ALUMINIUM_INGOT).len() >= 5 && parts(IRON_INGOT).len() >= 5);
+}
+
+#[test]
+fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
+    use crate::factory::{sculta, tiers, INSTANCE_FLOATS, MESH_SHIFT};
+    use crate::math::Vec3;
+    for family in tiers::FAMILIES {
+        for (tier, &item) in family.items.iter().enumerate() {
+            let tier = tier as u8;
+            let Some(body) = sculta::body(family.block, tier) else { continue };
+            let expected = std::iter::once(body.id)
+                .chain(
+                    sculta::parts(family.block, tier)
+                        .flat_map(|moving| std::iter::repeat_n(moving.mesh.id, moving.motion.copies as usize)),
+                )
+                .collect::<Vec<_>>();
+            let model = parts(item);
+            let ids: Vec<_> =
+                model.iter().filter_map(|p| if let Form::Mesh(id, _) = p.form { Some(id) } else { None }).collect();
+            for id in &expected {
+                assert_eq!(
+                    ids.iter().filter(|x| *x == id).count(),
+                    expected.iter().filter(|x| *x == id).count(),
+                    "{item:?} mesh {id}"
+                );
+            }
+            assert_eq!(ids.len(), expected.len());
+            assert!(model
+                .iter()
+                .filter(|p| matches!(p.form, Form::Mesh(..)))
+                .all(|p| p.tex[1] & 7 == u16::from(family.colour(tier))));
+            let mut out = Vec::new();
+            assert!(crate::entities::push_item_model(&mut out, item, Vec3::ZERO, 0.7, 0.25));
+            let emitted: Vec<_> = out
+                .chunks_exact(INSTANCE_FLOATS)
+                .filter_map(|r| {
+                    let id = (r[11] as u32) >> MESH_SHIFT;
+                    (id != 0).then_some(id)
+                })
+                .collect();
+            assert_eq!(emitted, ids, "loose and belt model must retain authored IDs");
+        }
+    }
 }

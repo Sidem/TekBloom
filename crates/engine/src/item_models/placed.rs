@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use super::icon_frame::outline_points;
 use super::Part;
 use crate::block::{self, BlockId};
-use crate::factory::{shape_of, Factory, FACES, INSTANCE_FLOATS};
+use crate::factory::{sculta, shape_of, tiers, Factory, FACES, INSTANCE_FLOATS};
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 use crate::world::World;
@@ -69,32 +69,53 @@ pub(super) fn is_building() -> bool {
     BUILDING.get()
 }
 
-/// The parts of a machine in `PLACED`, else none.
+/// Authored factory machine models keep their exact tier, even when a legacy model would share Mk1's icon.
+pub(super) fn authored(item: ItemId) -> Option<(BlockId, u8)> {
+    let (block, tier) = tiers::placed_by(item).or_else(|| item.places().map(|b| (b, 0)))?;
+    crate::factory::machine(block)?;
+    sculta::body(block, tier)?;
+    Some((block, tier))
+}
+
+/// The parts of a placed machine, authored or legacy, else none.
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     static BUILT: OnceLock<Vec<(ItemId, Vec<Part>)>> = OnceLock::new();
     let Some(block) = item.places() else { return &[] };
-    if BUILDING.get() || !PLACED.iter().any(|p| p.block == block) {
+    let authored_model = authored(item);
+    if BUILDING.get() || (authored_model.is_none() && !PLACED.iter().any(|p| p.block == block)) {
         return &[];
     }
     let built = BUILT.get_or_init(|| {
         BUILDING.set(true);
         let world = &mut World::with_generator(WorldGen::new(0), 2);
-        let all = PLACED.iter().map(|p| (ItemId::block(p.block), model(world, p))).collect();
+        let mut all: Vec<_> = PLACED
+            .iter()
+            .filter(|p| sculta::body(p.block, 0).is_none())
+            .map(|p| (ItemId::block(p.block), model(world, p, 0)))
+            .collect();
+        for id in 0..crate::item::ITEM_COUNT as u16 {
+            let item = ItemId(id);
+            let Some((block, tier)) = authored(item) else { continue };
+            let fallback = Placed { block, facing: 0, joined: 0 };
+            let p = PLACED.iter().find(|p| p.block == block).unwrap_or(&fallback);
+            all.push((item, model(world, p, tier)));
+        }
         BUILDING.set(false);
         all
     });
-    built.iter().find(|(i, _)| *i == ItemId::block(block)).map_or(&[], |(_, parts)| parts.as_slice())
+    let key = if authored_model.is_some() { item } else { ItemId::block(block) };
+    built.iter().find(|(i, _)| *i == key).map_or(&[], |(_, parts)| parts.as_slice())
 }
 
 /// One machine's parts: placed, drawn from its centre, fitted to the item cube.
-fn model(world: &mut World, p: &Placed) -> Vec<Part> {
+fn model(world: &mut World, p: &Placed, tier: u8) -> Vec<Part> {
     let mut f = Factory::default();
     let pos = IVec3::new(0, 64, 0);
     let below = |q: IVec3| q - IVec3::new(0, 1, 0);
-    f.place(world, p.block, pos, p.facing, below(pos), 0);
+    f.place(world, p.block, pos, p.facing, below(pos), tier);
     let around: Vec<IVec3> = (0..6).filter(|&k| p.joined & 1 << k != 0).map(|k| pos + FACES[k]).collect();
     for &q in &around {
-        f.place(world, p.block, q, p.facing, below(q), 0);
+        f.place(world, p.block, q, p.facing, below(q), tier);
     }
     f.relink();
     let mut out = Vec::new();

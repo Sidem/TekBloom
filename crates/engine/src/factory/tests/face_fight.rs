@@ -59,8 +59,11 @@ pub fn face_fight(boxes: &[f32]) -> Option<(usize, usize)> {
     None
 }
 
-/// An instance's faces and wall in world axes, or none if it is turned off the axes or tapered.
+/// An instance's faces and wall in world axes, or none if it is an authored mesh, turned off the axes or tapered.
 fn shape(r: &[f32]) -> Option<(Vec<Face>, Option<Wall>)> {
+    if (r[MODE] as u32) >> crate::factory::render::MESH_SHIFT != 0 {
+        return None;
+    }
     let (yaw, pitch) = (r[3], r[PITCH]);
     if r[ROLL].abs() > 1e-4 || (r[TAPER] - 1.0).abs() > 1e-4 {
         return None;

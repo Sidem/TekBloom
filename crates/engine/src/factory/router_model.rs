@@ -1,20 +1,15 @@
-//! How the belt routers look (presentation; `router.rs` owns what they do). One family, a gatehouse taller than the
-//! items riding past it: a low floor plate, four corner posts and a roof in the kind's top (`tex::SPLITTER_TOP`,
-//! `FILTER_TOP`, `MERGER_TOP`: an arrow per port the way items move, cyan in and gold out, as on machines' port
-//! hatches), and on each side an opening for the belt under a plain header. An outlet's header stands upright, an
-//! inlet's is a hood leaned out like a funnel, and a lit band along the roof's edge above each opening is the port's
-//! colour (`port_marks.rs`: blue in, orange out). So a splitter shows one blue side and three orange, a merger three
-//! blue and one orange, from any side, at belt-view distance and at night.
+//! Sculta routing gatehouses (`tools/sculta/router-components.mjs`): four open ports beneath an ivory lid,
+//! with directional legends, flared intakes and a low transfer deck. Live port bands, the last-served chevron,
+//! filter signs and the held item are presentation overlays; `router.rs` still owns the item routing.
 //! - Over the side the last item went by (splitter, filter: the outlet served; merger: the inlet taken from) a solid lit
 //!   chevron points the way it moved, so round robin is a light walking round the roof. The held item sits inside,
 //!   seen through the openings.
-//! - The filter's hood is copper with an amber scanner lamp under it, and each outlet header carries what that outlet
-//!   takes: its picked items in turn (one at a time, `ICON_SECONDS` each), or the lit white wildcard star where
+//! - The filter has a dark cross-shaped scanner canopy, copper intake and ivory outlet housings. Each dark outlet
+//!   display carries its picked items in turn (one at a time, `ICON_SECONDS` each), or the lit white wildcard star where
 //!   everything else goes. An outlet that takes nothing carries nothing.
 //!
-//! Beyond `ITEM_DETAIL_RANGE` only the posts, headers and roof are drawn. Hit boxes (`hitbox.rs`) come from [`hull`].
-//! Sizes keep faces apart (`tests/face_fight.rs`). To give a new router kind a look: its ports in `ports`, its extras in
-//! `draw`; the icons (`item_models/belts.rs`) copy these sizes.
+//! Beyond `ITEM_DETAIL_RANGE` only the authored shell and bands are drawn. Hit boxes come from [`hull`];
+//! icons and loose items reuse the placed mesh. Overlay dimensions match the authored geometry.
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3};
 
@@ -26,7 +21,7 @@ use crate::math::Vec3;
 use super::belt::{ride_unit, ITEM_DETAIL_RANGE};
 use super::filter_rules::FilterRules;
 use super::port_marks::{arrow_look, chevron, Flow};
-use super::render::{mark_beacon_tinted, push_box, push_shape, Form};
+use super::render::{mark_beacon_tinted, push_box, push_mesh, push_shape, Form};
 use super::router::{Router, RouterKind};
 use super::DIRS;
 
@@ -34,15 +29,9 @@ use super::DIRS;
 const PLATE: [f32; 3] = [0.9, 0.14, 0.9];
 /// How far the posts and headers stand from the middle (their centres).
 const EDGE: f32 = 0.4;
-/// A corner post: across, high (from just off the floor, so its foot shares no plane with the plate's), deep.
-const POST: [f32; 3] = [0.12, 0.86, 0.12];
-const POST_FLOOR: f32 = 0.01;
-/// A header over an opening: across, high, thick; its foot's height (the opening below is taller than a riding item).
+/// A header over an opening: across, high, thick; its foot matches the mesh's clearance.
 const HEADER: [f32; 3] = [0.72, 0.28, 0.06];
 const HEADER_FOOT: f32 = 0.58;
-/// An inlet's hood leans its top out by this much (radians), and its centre stands this much further out.
-const HOOD_LEAN: f32 = 0.42;
-const HOOD_OUT: f32 = 0.02;
 /// The roof: across, thick; its foot is the headers' top.
 const ROOF: [f32; 3] = [0.94, 0.06, 0.94];
 const ROOF_FOOT: f32 = HEADER_FOOT + HEADER[1];
@@ -50,6 +39,11 @@ const ROOF_FOOT: f32 = HEADER_FOOT + HEADER[1];
 /// across, high, thick; its centre stands just off the roof's side.
 const BAND: [f32; 3] = [0.7, 0.03, 0.02];
 const BAND_OUT: f32 = ROOF[2] / 2.0 + BAND[2] / 2.0 + 0.002;
+/// The sorter has a lower cross-shaped canopy beneath its central scanner lens.
+const FILTER_CANOPY_TOP: f32 = 0.86;
+const FILTER_BAND: [f32; 3] = [0.50, 0.03, 0.02];
+const FILTER_DISPLAY_HEIGHT: f32 = 0.696;
+const FILTER_DISPLAY_FACE: f64 = 0.472;
 /// A roof chevron's size, and how far from the middle its tip sits (an inlet's points in, so its tip is nearer).
 const CHEVRON_SCALE: f32 = 0.6;
 const CHEVRON_OUT: f32 = 0.36;
@@ -89,27 +83,22 @@ pub fn draw_static(r: &Router, out: &mut Vec<f32>, rel: Vec3) {
     let [front, left, right] = r.out_dirs();
     let sides = [front, left, right, (front + 2) % 4];
     let body = f32::from(r.dir) * FRAC_PI_2;
-    let top = [tex::SPLITTER_TOP, tex::FILTER_TOP, tex::MERGER_TOP][r.kind as usize];
     let up = |h: f32| rel + Vec3::new(0.0, f64::from(h - 0.5), 0.0);
-    for (sx, sz) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-        let at = up(POST_FLOOR + POST[1] / 2.0) + Vec3::new(sx, 0.0, sz) * f64::from(EDGE);
-        push_box(out, at, 0.0, POST, 0.0, [tex::FRAME, tex::stripe(0), tex::FRAME], false);
-    }
-    push_box(out, up(ROOF_FOOT + ROOF[1] / 2.0), body, ROOF, 0.0, [top, tex::FRAME, tex::FRAME], false);
+    let mesh = super::sculta::body(r.kind.block(), 0).expect("authored routing body");
+    let [x, y, z] = mesh.centre;
+    let (s, c) = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)][r.dir as usize];
+    let at = rel + Vec3::new(c * x - s * z, y, s * x + c * z);
+    push_mesh(out, at, body, 0.0, mesh.size, mesh.id, tex::MAT_METAL, 0);
     for (&side, port) in sides.iter().zip(ports(r.kind)) {
         let away = DIRS[side as usize].as_vec3();
-        let header = up(HEADER_FOOT + HEADER[1] / 2.0) + away * f64::from(EDGE);
-        let band = up(ROOF_FOOT + ROOF[1] / 2.0) + away * f64::from(BAND_OUT);
-        push_box(out, band, yaw(side), BAND, 0.0, [tex::FRAME; 3], false);
+        let (height, size) = if r.kind == RouterKind::Filter {
+            (FILTER_CANOPY_TOP - 0.03, FILTER_BAND)
+        } else {
+            (ROOF_FOOT + ROOF[1] / 2.0, BAND)
+        };
+        let band = up(height) + away * f64::from(BAND_OUT);
+        push_box(out, band, yaw(side), size, 0.0, [tex::FRAME; 3], false);
         mark_beacon_tinted(out, arrow_look(if port == Port::In { Flow::In } else { Flow::Out }));
-        match port {
-            Port::Out => push_box(out, header, yaw(side), HEADER, 0.0, [tex::FRAME; 3], false),
-            Port::In => {
-                let look = [if r.kind == RouterKind::Filter { tex::COPPER_INGOT } else { tex::FRAME }; 3];
-                let hood = header + away * f64::from(HOOD_OUT);
-                push_shape(out, Form::Lean(HOOD_LEAN), hood, yaw(side), HEADER, look, false);
-            }
-        }
     }
 }
 
@@ -126,10 +115,10 @@ pub fn draw_dynamic(r: &Router, out: &mut Vec<f32>, rel: Vec3, time: f64) {
     let served = served_side(r, sides);
     for (k, (&side, port)) in sides.iter().zip(ports(r.kind)).enumerate() {
         let away = DIRS[side as usize].as_vec3();
-        let header = up(HEADER_FOOT + HEADER[1] / 2.0) + away * f64::from(EDGE);
         match port {
             Port::Out if r.kind == RouterKind::Filter && k < 3 => {
-                sign(out, &r.rules, k, header + away * f64::from(HEADER[2] / 2.0), side, time);
+                let display = up(FILTER_DISPLAY_HEIGHT) + away * FILTER_DISPLAY_FACE;
+                sign(out, &r.rules, k, display, side, time);
             }
             Port::In if r.kind == RouterKind::Filter => {
                 let lamp = up(HEADER_FOOT - 0.03) + away * f64::from(EDGE - 0.04);
@@ -138,16 +127,16 @@ pub fn draw_dynamic(r: &Router, out: &mut Vec<f32>, rel: Vec3, time: f64) {
             }
             _ => {}
         }
-        if side == served {
+        if Some(side) == served {
             let (flow, along, tip) = match port {
                 Port::In => (Flow::In, (side + 2) % 4, CHEVRON_IN),
                 Port::Out => (Flow::Out, side, CHEVRON_OUT),
             };
-            let at = up(ROOF_FOOT + ROOF[1] + 0.025) + away * f64::from(tip);
+            let top = if r.kind == RouterKind::Filter { FILTER_CANOPY_TOP } else { ROOF_FOOT + ROOF[1] };
+            let at = up(top + 0.025) + away * f64::from(tip);
             chevron(out, at, along, CHEVRON_SCALE, arrow_look(flow));
         }
     }
-    push_box(out, up(PLATE[1] / 2.0), body, PLATE, 0.0, [tex::IRON_PLATE, tex::FRAME, tex::FRAME], false);
     if let Some(def) = item::def(r.held).filter(|_| r.held != ItemId::NONE) {
         let unit = ride_unit(r.held);
         let at = up(PLATE[1] + def.size[1] * unit / 2.0);
@@ -170,12 +159,15 @@ fn yaw(side: u8) -> f32 {
 }
 
 /// The side the last item went by: an outlet of a splitter or filter, an inlet of a merger.
-fn served_side(r: &Router, sides: [u8; 4]) -> u8 {
-    match r.kind {
+fn served_side(r: &Router, sides: [u8; 4]) -> Option<u8> {
+    if r.last >= 3 {
+        return None;
+    }
+    Some(match r.kind {
         // `ins` is behind, left, right; `sides` is front, left, right, behind.
         RouterKind::Merger => [sides[3], sides[1], sides[2]][r.last as usize % 3],
         _ => sides[r.last as usize % 3],
-    }
+    })
 }
 
 /// What outlet `k` (front, left, right) of a filter takes, on the outer face of its header (centred at `face`, on

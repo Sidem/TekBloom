@@ -43,18 +43,48 @@ Each step is one task, one session or two, finished green with `npm run check` a
    product display, smoke and flame sources, lamps, the hand grip and item slots. Done when the pilots' governor, scan
    head and petals run from data and `hybrid.rs` has no per-machine code. Shipped: spin, slide (a bob is a vertical
    slide) and hinge on the working clock, and smoke anchors. A progress driver and the other anchor kinds arrive with
-   their first user (the grip with SCULTA-ICONS), each one variant in `sculta/mod.rs` and its use in `hybrid.rs`.
+   their first user (SCULTA-ICONS uses the bounds-based grasp for machines), each one variant in `sculta/mod.rs` and its use in `hybrid.rs`.
 5. **SCULTA-DRAW, renderer scaling.** One instance buffer per mesh id across chunks, no per-frame allocation, meshes
    in the ghost and red ghost passes and in shadows, and a distance LOD (an authored low recipe or the box proxy).
    Set budgets per class (belt pieces, items on belts, common machines, rare machines) from measurements with
    `scripts/bench-flight.mjs` and `frame-bench.mjs` on the bench save. Done when a factory of pilots and Sculta belts
    stays inside the frame budget and "a standing scene remeshes nothing" still holds.
+   Implementation and remaining verification (2026-12-18): [SCULTA_DRAW_VERIFICATION.md](SCULTA_DRAW_VERIFICATION.md).
+   The straight belt pilot (four tiers) is authored and wired into placement/preview, with 48 triangles per rail
+   assembly. On the play-test world they are slightly cheaper than the old rail boxes (GPU 6.96 ms against
+   7.12, half the draws). The gallery look review is still open, so the ceilings stay provisional.
+   Corner rails now use a data-driven alternative body (28 triangles per tier, one mesh for both hands);
+   the original tread scroll and separated hit geometry are unchanged. The belt corner gallery exercises
+   every combination of tier, heading, bend and idle/stocked state. The same rail language now extends to
+   reversible ramps, modular lift/drop columns with item-driven authored trays, and open straight/bent
+   underpass hoods. A combined belt-shape gallery is generated with `npm run art:gallery -- --belt-shapes`.
+    The splitter, merger, filter and ejector now share the routing-family design: petrol and ivory
+    gatehouses with directional roof legends, a distinct cross-shaped optical filter with three
+    sorting displays and actual filter signs/last-served indicators, and an
+    open ejector chute aligned with the real item discharge. The gallery (`--routers`) exercises
+    all directions, idle and live stock-to-stock routing. Power Belt Mk1–Mk4, Burner Miner,
+    Miner Mk1–Mk5 and Storage Box Mk1–Mk5 have authored Sculta families and a `--starter` gallery +
+    verification pass; Power Pole Mk1–Mk4, Power Cable, Coal Generator Mk1–Mk2, Research Lab Mk1–Mk4
+    and Constructor Mk1–Mk5 now have authored families and a `--starter-power` gallery + verification
+    pass; Torch, Sign, Camp Stove and Bed complete section 1 with a `--camp` gallery + verification
+    pass. Section 2 begins with Blast Furnace Mk1–Mk5, Crusher Mk1–Mk3, Ore Washer Mk1–Mk3, Boiler
+    and Steam Turbine (`--industry` gallery + verification pass).
 6. **SCULTA-ICONS, one model everywhere.** Icons, held items, dropped items and items on belts come from the mesh:
    either the icon painter draws meshes, or the build bakes an icon atlas from Sculta's iso view export. Grip comes
    from the hand anchor or the mesh bounds (`avatars/grasp.rs`). Done when the held Smelter matches the placed one.
+   Implementation (2026-12-18): placed-model capture retains every authored mesh ID, tier tint and parked pitch;
+   a depth-tested icon miniature reads the same binary pack and runtime palette. Held items use bounds-based
+   grasp; loose and close-up belt items emit the same IDs. Far belt items retain their simple LOD.
+   Live inventory review covers the 19 authored tiers; `art:verify` tests the real item and instance records.
+   Standalone authored items (rather than placeable machines) will need their own registry entries when introduced.
 7. **SCULTA-REVIEW, review tooling.** `gallery.mjs` takes any family list and lays out every tier idle and working
    in four rotations; the build writes a contact sheet per family; `art:build` skips recipes whose source hash is
-   unchanged; a test keeps every mesh inside its footprint and hit box. Then **SCULTA-PILOTS** moves the three pilots
+   unchanged; a test keeps every mesh inside its footprint and hit box. Landed as
+   `npm run art:gallery -- --families belt,smelter` (a research center, or `--research`, uses a research world).
+   The build skips a recipe whose source, motion, anchors and palette stamp are unchanged and writes
+   `artifacts/sculta/<family>-sheet.png`. The containment test allows 0.02 past the footprint edge and one block
+   above it, because the old smelter chimney already rose that far. Straight belt rails are placed from the cell
+   floor, and their corners have to sit in the original rail hit hull. Then **SCULTA-PILOTS** moves the three pilots
    onto all of the above.
 
 ## Redesign order

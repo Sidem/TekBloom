@@ -1,6 +1,6 @@
 # TekBloom — Living Industry asset pipeline
 
-## Reviewing the 15 machines
+## Reviewing the 15 machines and conveyor pilot
 
 Import `TekBloom-Mk-Research.ocworld` in the launcher. Five rows show Mk1 through
 Mk5, front to back (z=0,-6,-12,-18,-24); left smelters (x=-5), center assemblers
@@ -11,14 +11,61 @@ when inputs run out or output fills; reload for a fresh run or restock/remove
 products manually. `TekBloom-Mk-Gallery.ocworld` is the flyable creative counterpart
 (research is complete by definition, so its shutters rest).
 
+Both galleries also have the four straight conveyor Mks on the right, at
+x=12,16,20,24 and z=0,-6,-12,-18. Every row has all four orientations;
+the first two lanes carry iron ingots from storage, the other two are empty.
+The folded straight rails and mitered outer corner rail are authored in Sculta,
+while the scrolling rubber tread, end stops and Mk studs retain their existing
+render paths. The ramp, lift and underpass family also use authored casings;
+Power Belts remain procedural until their review. One symmetric corner rail serves both bend hands;
+its static variant is selected from the actual belt shape. Icons and carried
+unplaced belts use the straight model.
+`npm run art:gallery -- --corners` writes `TekBloom-Belt-Corners.ocworld`
+with 64 corners (four tiers, both hands, four headings, stocked/empty lanes).
+Generate this along with the two Mk galleries before `npm run art:verify`.
+Run `npm run art:gallery -- --belt-shapes` for `TekBloom-Belt-Shapes.ocworld`:
+224 stations spanning Mk1–Mk4, all four headings, rising/falling ramps, lifts/drops
+(stocked three-piece columns and idle single lifts), straight/left/right underpass
+pairs, and real storage-to-storage transport, plus a three-machine entrance showcase.
+The rows progress from ramps to lifts
+to underpasses toward negative Z; Mk and heading progress toward positive X.
+The verification also checks the actual static and item-driven mesh records in this save.
+`npm run art:gallery -- --routers` writes `TekBloom-Routers.ocworld`: 36 routing stations
+including one working and one idle example of each of the four headings per router/ejector,
+plus a four-station entrance display. The splitter feeds all three outputs, the merger combines
+three distinct feeds, the filter separates iron/copper from steel, and the ejector throws real items.
+The front splitter and filter are side by side for easy visual comparison. `art:verify` checks
+the placed and item meshes, rotation records, packed ejector silhouette, and filter/splitter appearance.
+`npm run art:gallery -- --starter` writes `TekBloom-Starter.ocworld`: Power Belt Mk1–Mk4 in all
+four headings (wired with live grid collars and stocked), Burner Miner and Miner Mk1–Mk5 (working
+on real Iron Ore deposits and idle), and Storage Box Mk1–Mk5 (stocked with lid labels, empty, and stacked).
+`npm run art:gallery -- --starter-power` writes `TekBloom-Starter-Power.ocworld`: Power Pole Mk1–Mk4
+(standing and wall-mounted), Power Cable (run and stub), Coal Generator Mk1–Mk2 (supplying real load
+and idle), Research Lab Mk1–Mk4 (actively researching and idle), and Constructor Mk1–Mk5 (all four
+headings, working and idle).
+`npm run art:gallery -- --camp` writes `TekBloom-Camp.ocworld`: Torch (floor socket and all four wall
+sconces), Sign (standing and wall-mounted in all four headings), Camp Stove (cooking with simmering pot
+lid and smoke vs idle, all four headings), and Bed (all four headings).
+`npm run art:gallery -- --industry` writes `TekBloom-Industry.ocworld`: Blast Furnace Mk1–Mk5,
+Crusher Mk1–Mk3, Ore Washer Mk1–Mk3 (piped to real pumped water), and a live Boiler + Steam Turbine
+steam plant powering live loads, all in working/idle states and all four headings.
+For a belt-focused spawn view, use `node tools/sculta/gallery.mjs --belts` and
+import `TekBloom-Belt-Gallery.ocworld` from `artifacts/sculta/`.
+`npm run art:gallery -- --families belt,smelter` writes
+`TekBloom-Family-belt-smelter-Research.ocworld`: each named family, every tier,
+idle and working, all four rotations. A list that includes `research_center`
+uses a research world so the shutters are not already finished.
+
 ## Agent authoring commands
 
 | Command | Purpose |
 |---|---|
 | `npm run art:setup` | Install the exact stable Sculta tool pinned in version.json under ignored .sculta/npm |
 | `npm run art:mcp` | Optional stdio MCP bridge to the installed Sculta; configure your agent to run node tools/sculta/mcp.mjs from root |
-| `npm run art:build` | Evaluate strict DSL and export 30 GLBs, PNGs, generated DSL and game assets |
-| `npm run art:check` | Re-evaluate and require byte-identical generated geometry/metadata |
+| `npm run art:build` | Evaluate strict DSL and export GLBs, PNGs, generated DSL and game assets. Skips a recipe whose source hash is unchanged, and writes `artifacts/sculta/<family>-sheet.png` (tiers across, body then parts) |
+| `npm run art:check` | Re-evaluate every recipe (no skip) and require byte-identical generated geometry/metadata |
+| `npm run art:gallery -- --families belt,smelter` | One gallery for those families: every tier, idle and working, four rotations |
+| `npm run art:gallery -- --routers` | Live splitter, merger, filter and ejector gallery |
 | `npm run art:update` | Resolve latest stable release, install it, update the version pin |
 | `npm run art:gallery` | Generate active normal-world gallery after WASM build |
 | `npm run art:gallery:creative` | Generate creative counterpart |
@@ -38,8 +85,10 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 ## Author once, parameterize tiers
 
 - `families/<family>.mjs`: one file per asset family, found automatically. It exports
-  `block` (the block's const name in `crates/engine/src/block`), `tiers` (any count),
-  `body(tier)`, optional animated `parts` (a mesh and a motion per tier: spin, slide or hinge about a pivot, driven
+  `block` (the block's const name in `crates/engine/src/block`), `tiers` (any count), `budgetClass` (`belt`, `item`, `common`, `rare`),
+  `body(tier)`, optional mutually exclusive static `variants` (e.g. a belt corner), optional
+  separately budgeted `attachments` (e.g. a lift tray, placed only by existing item progress),
+  optional animated `parts` (a mesh and a motion per tier: spin, slide or hinge about a pivot, driven
   by the clock while the machine works) and optional `anchors(tier)` (e.g. a smoke mouth); `registry.mjs` documents
   the fields. Author in Sculta coordinates (Z up); the build turns everything into the game frame.
   Hand-authored Mk1 shells sit beside it as `families/*.sculta`.
@@ -53,18 +102,24 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 - `build.mjs`: strict Sculta -> GLB validation -> deduplicated vertices, written by
   `pack.mjs` into the binary pack `web/src/art/hybrid-meshes.bin` (16-bit positions
   and normals, a material index per vertex and the material names; the layout is in its header comment), plus the
-  generated Rust lookup `factory/process/sculta/meshes.rs` (block, part, tier -> mesh
+  generated Rust lookup `factory/sculta/meshes.rs` (block, part, tier -> mesh
   id and bounds). The game fetches the pack beside its other art
   (`render/mesh-pack.ts`); it is not part of the JS bundle. Mesh ids run 1..1023.
-  Keep opacity, finite values, watertight parts, and <=3000 triangles per mesh.
+  Keep opacity, finite values, watertight parts, and <=3000 triangles per mesh. `budgets.mjs` also checks the total
+  triangles per tier, including every animated copy; these class limits are provisional until measured on Sculta belts.
+  `coplanar.mjs` runs automatically during `art:build` and `art:check` (and `web/test/sculta-coplanar.test.mjs`) to
+  reject any same-facing cross-material coplanar face overlap within `2.5 mm` (`0.0025` blocks), both inside each mesh
+  and between a static body and its resting animated parts, preventing depth-buffer z-fighting on all future assets.
 - `factory/process/hybrid.rs`: any processor whose block has a Sculta body draws it
   in place of its textured casing, at its tier, moves its parts by their motions and
   smokes from its anchors (no code per machine; a new motion or anchor kind goes in
   `sculta/mod.rs` and `hybrid.rs`).
   Existing robot arms, molten casting, sparks, gyro, status lights and port mouths remain.
 - Game model, collisions, recipe, world/save format, and upgrade mechanics remain
-  authoritative. Keep icons/held models on the existing fallback until an icon
-  review is approved. Verify silhouettes at all four rotations and play distance.
+  authoritative. Authored placed-item models are captured at their exact tier in `item_models/placed.rs`.
+  The icon painter (`ui/icon-mesh.ts`), wrist transforms and dropped/belt items all use these same mesh IDs
+  and the parked parts. Non-authored assets retain their existing models; distant riding items retain their LOD.
+  Verify silhouettes at all four rotations and play distance.
 
 | Mk | Silhouette and motion language |
 |---|---|

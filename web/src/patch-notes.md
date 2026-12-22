@@ -4,6 +4,14 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-22 · v0.23.3 · Redesigned 3D machines, belts and starter gear
+- Redesigned all starter logistics and production machines in TekBloom's colours: straight, corner and sloped belts, belt lifts and drops, straight and curved underpasses, power belts, splitters, mergers, filters and belt ejectors.
+- Redesigned the Burner Miner, Miner Mk1–Mk5, Storage Box Mk1–Mk5, Power Pole Mk1–Mk4 (standing and wall-mounted), Power Cable, Coal Generator Mk1–Mk2, Research Lab Mk1–Mk4, Constructor Mk1–Mk5, Torch, Sign, Camp Stove and Bed, each with live animated parts driven by actual machine status.
+- Redesigned the first wave of early-industry machines: Blast Furnace Mk1–Mk5, Crusher Mk1–Mk3, Ore Washer Mk1–Mk3, Boiler and Steam Turbine.
+- Redesigned machines, belts and fixtures now keep their exact 3D look everywhere — in inventory icons, in your hand, on the ground, on nearby belts and in placement ghosts.
+- Filters stand out clearly from splitters with a dark cross-shaped canopy, circular copper scanner and dedicated item display panels even while idle.
+- Fixed overlapping faces on the new 3D models so surfaces no longer flicker at play distance.
+
 ## 2026-12-22 · v0.23.2 · Playtest fixes
 - A machine with one oak log waiting no longer refuses other trees' logs, so Wood Ash from a mixed belt keeps running. The logs take the kind that was there first.
 - Coloured concrete no longer shows up as a locked recipe. It's painted on with the Paint Sprayer, and a search for it now finds that.

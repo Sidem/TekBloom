@@ -75,7 +75,7 @@ pub struct Router {
     /// Round robin: the output (splitter, filter) or input (merger) to try first.
     pub turn: u8,
     /// Which output (splitter, filter) or input (merger) the last item went by: presentation only, never saved or
-    /// read by the core (the model swings its paddle there).
+    /// read by the core (the model lights its chevron there); 3 until an item has passed.
     pub last: u8,
 }
 
@@ -93,7 +93,7 @@ impl Router {
             outs: [None; 3],
             ins: [None; 3],
             turn: 0,
-            last: 0,
+            last: 3,
         }
     }
 

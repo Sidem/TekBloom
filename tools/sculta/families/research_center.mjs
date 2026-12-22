@@ -3,7 +3,9 @@
 import {mk, box, cyl, pipe, repeat, read, join} from '../components.mjs';
 
 export const block = 'RESEARCH_CENTER';
+export const label = 'Research Center';
 export const tiers = 5;
+export const budgetClass = 'rare';
 
 export function body(t) {
   const p=mk[t], base=read('research_center');

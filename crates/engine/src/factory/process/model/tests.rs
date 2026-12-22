@@ -177,7 +177,7 @@ fn no_part_covers_the_studs() {
 /// clear above the body at every Mk (the Assembler's Mk2+ bodies used to poke into it), and never floats needlessly.
 #[test]
 fn the_product_display_stands_above_every_mk_of_a_sculta_body() {
-    use super::super::sculta::body;
+    use crate::factory::sculta::body;
     let sculpted: Vec<&ProcessSpec> = SPECS.iter().filter(|s| body(s.block, 0).is_some()).collect();
     assert!(sculpted.iter().any(|s| s.block == crate::block::ASSEMBLER));
     for spec in sculpted {
@@ -248,7 +248,7 @@ fn hi(p: &Part, k: usize) -> f32 {
 fn flat_across(p: &Part, axis: usize) -> bool {
     match p.form {
         Form::Box => true,
-        Form::Lean(_) => false,
+        Form::Lean(_) | Form::Mesh(..) => false,
         Form::Round(along, _) => axis == [Axis::X, Axis::Up, Axis::Z].iter().position(|&a| a == along).unwrap(),
     }
 }

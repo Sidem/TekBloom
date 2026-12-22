@@ -22,7 +22,7 @@ export function paintParts(ctx: CanvasRenderingContext2D, layers: HTMLCanvasElem
     const p = Array.from({ length: stride }, (_, k) => model[i + k]);
     if (roundBody(p)) paintRound(ctx, layers, view, p);
     else if (p[10] === 4) paintLeaned(ctx, layers, view, p);
-    else paintBox(ctx, layers, view, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]);
+    else paintBox(ctx, layers, view, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[10] > 5 ? p[7] : p[8]);
   }
 }
 

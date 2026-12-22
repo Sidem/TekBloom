@@ -5,17 +5,27 @@
 //! apart (`long_accent`) because the grid's colour is the factory's, not the pole's. All points are relative to the
 //! footprint's centre, y from -2 (the ground) to 2.
 
-use crate::block::tex;
+use crate::block::{tex, POLE};
 use crate::math::Vec3;
 
 use super::pole::{Pole, INSULATOR_X, INSULATOR_Y, LONG_FOOTPRINT, POLE_RISE};
 use super::pole_mount::mount_model;
-use super::render::{push_box, push_round, Axis};
-use super::tier_mark;
+use super::render::{push_box, push_mesh, push_round, Axis};
+use super::{sculta, tier_mark};
 
 impl Pole {
+    /// Slender legacy hit hull for crosshair picking (`hitbox.rs`): never turns a slender pole into a solid AABB.
+    pub(super) fn hit_model(&self, out: &mut Vec<f32>, rel: Vec3) {
+        self.write_static_geometry(out, rel, false);
+        self.write_dynamic(out, rel);
+    }
+
     /// Camera-independent pole geometry (post, base/mount, stripe, crossarm, insulators, or long-distance tower).
     pub(super) fn write_static(&self, out: &mut Vec<f32>, rel: Vec3) {
+        self.write_static_geometry(out, rel, true);
+    }
+
+    fn write_static_geometry(&self, out: &mut Vec<f32>, rel: Vec3, authored: bool) {
         if self.is_cable() {
             return;
         }
@@ -25,10 +35,23 @@ impl Pole {
         if self.is_breaker() {
             return breaker_static(out, rel);
         }
+        if authored {
+            let mesh =
+                if self.wall == 0 { sculta::body(POLE, self.tier) } else { sculta::variant(POLE, "wall", self.tier) };
+            if let Some(m) = mesh {
+                let [x, y, z] = m.centre;
+                let tint = u16::from(self.tier).min(7);
+                push_mesh(out, rel + Vec3::new(x, y, z), 0.0, 0.0, m.size, m.id, tex::MAT_METAL, tint);
+                if self.wall != 0 {
+                    mount_model(out, rel, self.wall, self.tier, true);
+                }
+                return;
+            }
+        }
         if self.wall == 0 {
             push_box(out, rel + Vec3::new(0.0, -0.42, 0.0), 0.0, [0.38, 0.15, 0.38], 0.0, [tex::FRAME; 3], false);
         } else {
-            mount_model(out, rel, self.wall);
+            mount_model(out, rel, self.wall, self.tier, false);
         }
         let post = 0.85 + POLE_RISE as f32;
         let frame = [tex::FRAME; 3];
