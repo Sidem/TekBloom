@@ -72,6 +72,24 @@ pub const PERSONAL_DRONE_RECIPE: Recipe = Recipe {
             craft, then crafts it. It tops up the stack in your hand as it runs low. Never wears out.",
 };
 
+pub const PERSONAL_DRONE_MK2_RECIPE: Recipe = Recipe {
+    output: PERSONAL_DRONE_MK2,
+    group: Group::Tools,
+    count: 1,
+    inputs: &[(PERSONAL_DRONE, 1), (VIOLET_KIT, 4)],
+    blurb: "The personal drone, reaching 192 blocks from you instead of 64. The best drone in your pack is the one \
+            that flies.",
+};
+
+pub const PERSONAL_DRONE_MK3_RECIPE: Recipe = Recipe {
+    output: PERSONAL_DRONE_MK3,
+    group: Group::Tools,
+    count: 1,
+    inputs: &[(PERSONAL_DRONE_MK2, 1), (GOLD_KIT, 4)],
+    blurb: "The personal drone, reaching 512 blocks from you. A far trip takes it as long as the way is: about \
+            half a minute there and as long back.",
+};
+
 pub const PLANNER_RECIPE: Recipe = Recipe {
     output: PLANNER,
     group: Group::Tools,

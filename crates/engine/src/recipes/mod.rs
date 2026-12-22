@@ -48,6 +48,7 @@ mod scrap;
 mod solar;
 mod thumper;
 mod tiers;
+mod tiers_late;
 mod timing;
 mod tooling;
 mod towns;
@@ -85,6 +86,7 @@ pub use rows::*;
 use solar::*;
 use thumper::{THUMPER_MK2_RECIPE, THUMPER_MK3_RECIPE, THUMPER_RECIPE};
 use tiers::*;
+use tiers_late::*;
 #[cfg(test)]
 use timing::{BASE_TICKS, MAX_TICKS};
 use tooling::*;
@@ -332,6 +334,22 @@ pub const RECIPES: &[Recipe] = &[
     LOGIC_BENCH_RECIPE,
     BED_RECIPE,
     STOVE_RECIPE,
+    CRUSHER_MK2_RECIPE,
+    CRUSHER_MK3_RECIPE,
+    WASHER_MK2_RECIPE,
+    WASHER_MK3_RECIPE,
+    ARC_FURNACE_MK2_RECIPE,
+    ARC_FURNACE_MK3_RECIPE,
+    ELECTROLYTIC_CELL_MK2_RECIPE,
+    ELECTROLYTIC_CELL_MK3_RECIPE,
+    REFINERY_MK2_RECIPE,
+    REFINERY_MK3_RECIPE,
+    CRACKER_MK2_RECIPE,
+    CRACKER_MK3_RECIPE,
+    CHEMICAL_PLANT_MK2_RECIPE,
+    CHEMICAL_PLANT_MK3_RECIPE,
+    PERSONAL_DRONE_MK2_RECIPE,
+    PERSONAL_DRONE_MK3_RECIPE,
 ];
 
 /// The item that is block `id`, to keep the tables short.

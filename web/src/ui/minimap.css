@@ -55,3 +55,28 @@
   color: #fff;
   text-shadow: 0 1px 2px #000;
 }
+
+/* While the map is off: a button in its corner, with a folded-map picture and the key. */
+.mm-restore {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.mm-restore-icon {
+  width: 18px;
+  height: 14px;
+  background: currentColor;
+  clip-path: polygon(0 14%, 33% 0, 66% 14%, 100% 0, 100% 86%, 66% 100%, 33% 86%, 0 100%);
+}

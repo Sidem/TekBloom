@@ -16,12 +16,15 @@ mod tests;
 pub const LINE_THICK: f32 = 0.025;
 /// How thick a plain wire is across.
 const WIRE_THICK: f32 = 0.035;
+/// A line sags this share of its span, but never deeper than `MAX_SAG`: a long-distance span would reach the ground.
+const SAG: f64 = 0.04;
+const MAX_SAG: f64 = 1.0;
 
 /// The point a share `t` (0..1) of the way along the line from `a` to `b`: the straight line dropped by a parabola
-/// whose depth is a twenty-fifth of the span. Drawing and the props under wires (`wire_props.rs`) share it.
+/// whose depth grows with the span up to `MAX_SAG`. Drawing and the props under wires (`wire_props.rs`) share it.
 pub fn sag_point(a: Vec3, b: Vec3, t: f64) -> Vec3 {
     let d = b - a;
-    let sag = 0.04 * (d.x * d.x + d.y * d.y + d.z * d.z).sqrt();
+    let sag = (SAG * (d.x * d.x + d.y * d.y + d.z * d.z).sqrt()).min(MAX_SAG);
     a + d * t - Vec3::new(0.0, sag * 4.0 * t * (1.0 - t), 0.0)
 }
 

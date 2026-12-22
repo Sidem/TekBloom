@@ -27,6 +27,7 @@
 mod tests;
 
 use crate::factory::upgrades;
+use crate::helpers::drone::DRONES;
 use crate::inventory::{Inventory, Stack, INVENTORY_SLOTS};
 use crate::item::{
     ItemId, CRAFT_GLOVES, EXO_FRAME, HAULER_PACK, HAULER_PACK_MK2, HAULER_PACK_MK3, HAULER_PACK_MK4, HAULER_PACK_MK5,
@@ -197,16 +198,23 @@ pub const GEAR: [Gear; 22] = [
 
 /// The gear that comes in tiers, Mk1 first, for the tier chip on its icon (GEAR-ICONS): packs, gloves, belts and the
 /// scanner. Machines' tiers are `factory::tiers::FAMILIES`.
-pub const LADDERS: [&[ItemId]; 4] = [
+pub const LADDERS: [&[ItemId]; 5] = [
     &PACKS,
     &GLOVES_TIERS,
     &[TOOL_BELT, TOOL_BELT_MK2, TOOL_BELT_MK3, TOOL_BELT_MK4, TOOL_BELT_MK5],
     &[SCANNER, SCANNER_MK2],
+    &DRONES,
 ];
 
 /// The tier (0 is Mk1) of a piece of gear in [`LADDERS`].
 pub fn ladder_tier(item: ItemId) -> Option<u8> {
     LADDERS.iter().find_map(|l| l.iter().position(|&i| i == item)).map(|t| t as u8)
+}
+
+/// The kit colour of a piece of gear in [`LADDERS`] (`factory::upgrades::KITS`): its tier, except that the personal
+/// drone came with violet science, so its Mk2 is the violet kit's and its Mk3 the gold's.
+pub fn ladder_colour(item: ItemId) -> Option<u8> {
+    ladder_tier(item).map(|t| if t > 0 && DRONES.contains(&item) { t + 2 } else { t })
 }
 
 pub fn gear(item: ItemId) -> Option<&'static Gear> {

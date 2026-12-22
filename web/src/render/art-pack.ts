@@ -4,6 +4,9 @@
 // holds each texel's self-light (glow). The six looks of the natural layers (engine `block/looks.rs`, tools/art
 // `looks.py`) ship apart as lossy slices with their own table; their glow follows the others' in `pack_glow.png`.
 // To add layers, extend `tools/art/registry.py` and rebuild the pack.
+//
+// A download that fails is tried again; if the pack still can't be read, the player is told (`report`), since the
+// engine's own textures would otherwise just look wrong.
 
 import glowUrl from '../art/pack_glow.png?url';
 import table from '../art/pack.json';
@@ -18,6 +21,9 @@ const sliceUrls = slices(import.meta.glob<string>('../art/pack_[0-9]*.webp', { q
 const looksUrls = slices(import.meta.glob<string>('../art/pack_looks_[0-9]*.webp', { query: '?url', import: 'default', eager: true }));
 /** Rows read back from the GPU at a time: any WebGL2 device accepts a texture this tall. */
 const CHUNK_ROWS = 1024;
+/** Attempts at each of the pack's files, and the wait before the second (the third waits twice as long). */
+const TRIES = 3;
+const RETRY_MS = 600;
 
 export interface ArtTextures {
   size: number;
@@ -26,9 +32,26 @@ export interface ArtTextures {
   glow: Uint8Array;
 }
 
+/** Fetches `url` and reads it with `read`; a failed or broken download is tried again, past the browser's cache. */
+async function load<T>(url: string, read: (response: Response) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, attempt > 1 ? { cache: 'reload' } : undefined);
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+      return await read(response);
+    } catch (error) {
+      if (attempt === TRIES) throw error;
+      await new Promise((done) => setTimeout(done, RETRY_MS * attempt));
+    }
+  }
+}
+
+/** The browser tampers with canvas readback, so the pack can't be decoded here. */
+class ReadbackBlocked extends Error {}
+
 /** Decodes an 8-bit, non-interlaced PNG of colour type 6 (RGBA) or 0 (grey) into raw texels. */
 async function decodePng(url: string): Promise<{ width: number; height: number; data: Uint8Array }> {
-  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  const bytes = new Uint8Array(await load(url, (response) => response.arrayBuffer()));
   const view = new DataView(bytes.buffer);
   let width = 0, height = 0, channels = 4;
   const idat: Uint8Array[] = [];
@@ -112,13 +135,15 @@ async function decodeWebpStack(urls: string[], rows: number): Promise<Uint8Array
   const frame = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  if (!(await readbackIsExact(gl, raw))) throw new Error('the browser alters canvas readback');
+  if (!(await readbackIsExact(gl, raw))) throw new ReadbackBlocked('the browser alters canvas readback');
   let row = 0;
-  const downloads = urls.map((url) => fetch(url).then((response) => response.blob())); // all slices download at once
+  // All slices download and decode side by side; only the readback below takes turns.
+  const decoded = await Promise.all(urls.map((url) => load(url, async (response) => {
+    const blob = await response.blob();
+    return { blob, slice: await createImageBitmap(blob, raw) };
+  })));
   const maxRows = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
-  for (const download of downloads) {
-    const blob = await download;
-    const slice = await createImageBitmap(blob, raw);
+  for (const { blob, slice } of decoded) {
     // A slice the GPU takes whole goes up in one piece. Otherwise chunks are cut from the blob, never from `slice`:
     // Firefox ignores the vertical offset when cropping an ImageBitmap, so every chunk came out as the slice's first rows.
     const whole = slice.height <= maxRows;
@@ -137,8 +162,13 @@ async function decodeWebpStack(urls: string[], rows: number): Promise<Uint8Array
   return out;
 }
 
-/** Loads the pack and merges it over the engine's layers; null when the pack can't be read (the engine's own are used). */
-export async function composeTextures(engine: Uint8Array, engineSize: number, layers: number): Promise<ArtTextures | null> {
+/**
+ * Loads the pack and merges it over the engine's layers; null when the pack can't be read (the engine's own are used,
+ * and `report` gets a line for the player saying so).
+ */
+export async function composeTextures(
+  engine: Uint8Array, engineSize: number, layers: number, report: (warning: string) => void,
+): Promise<ArtTextures | null> {
   try {
     // One stack: the pack's layers, then the looks', the order of the glow's rows too.
     const [art, grey] = await Promise.all([
@@ -168,6 +198,9 @@ export async function composeTextures(engine: Uint8Array, engineSize: number, la
     return { size: ART_SIZE, pixels, glow };
   } catch (error) {
     console.warn('art pack not used, the engine textures are shown instead:', error);
+    report(error instanceof ReadbackBlocked
+      ? 'Your browser blocks reading images (fingerprint protection), so simpler textures are shown.'
+      : "The detailed textures didn't load, so simpler ones are shown. Reload the page to try again.");
     return null;
   }
 }

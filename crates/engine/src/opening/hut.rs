@@ -180,7 +180,8 @@ impl Sim {
         let seed = self.world.generator().seed();
         let mut edits = Vec::new();
         let kind = kind_of_sapling(CHERRY_SAPLING);
-        grow_young(kind, foot - IVec3::new(0, 1, 0), seed, seed, |p, id, replace| edits.push((p, id, replace)));
+        let (under, version) = (foot - IVec3::new(0, 1, 0), self.world.generator().layers().cover);
+        grow_young(kind, under, seed, seed, version, |p, id, replace| edits.push((p, id, replace)));
         for (p, id, replace) in edits {
             if replace || self.world.block_anywhere_or_generate(p) == block::AIR {
                 self.world.set_block_anywhere(p, id);

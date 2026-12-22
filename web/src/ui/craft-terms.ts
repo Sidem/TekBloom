@@ -61,6 +61,11 @@ const ROWS: [string, string][] = [
   ['space|rocket|orbit|satellite|launch', 'launch site'],
   ['kit|kits|upgrade|upgrades|tier|mk|improve', 'kit|upgrader'],
   ['logic|switch|sensor|automation|control|threshold', 'sensor|filter'],
+  // Dyed concrete is sprayed on in place, so a search for it finds the sprayer and plain concrete.
+  [
+    'paint|colour|color|coloured|colored|dye|red|green|black|white|yellow|blue|orange|purple|cyan|lime|pink|sky|grey|brown|maroon|navy|concrete',
+    'paint sprayer|concrete',
+  ],
 ];
 
 const TABLE = ROWS.map(([words, items]) => ({ words: words.split('|'), items: items.split('|') }));

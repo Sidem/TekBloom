@@ -57,6 +57,7 @@ pub mod power_mix;
 mod preview;
 mod process;
 mod provenance;
+mod pump_tiers;
 mod pumping;
 mod quarry;
 mod quest_queries;

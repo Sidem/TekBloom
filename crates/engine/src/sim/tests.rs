@@ -94,7 +94,7 @@ const B: PlayerId = PlayerId(1);
 // Save 126: early-game quests bitmask (`Sim::quests`, 8 bytes; updated for playtest quest progression: opening Q0–Q1 + small-grid Q2–Q3).
 // Save 127: power dispatch order and priorities, per-player pickup skip lists, appended (dropping both writes gives
 // the previous 10_173_364_153_492_105_621).
-const GOLDEN_HASH: u64 = 939_980_191_726_407_519;
+const GOLDEN_HASH: u64 = 13_554_184_534_424_124_543;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {
@@ -233,6 +233,8 @@ fn same_actions_give_the_same_state_every_tick() {
         assert_eq!(a.state_hash(), b.state_hash(), "tick {t}");
     }
     assert_ne!(a.state_hash(), start);
+    // Generator version 17 (branching trees) moved it from 939_980_191_726_407_519: only the version in the save bytes
+    // (growing version 16's trees under version 17 gives the same new value).
     // Save version 104 ends the core with the ghosts' setups (leaving those bytes out gives 13_068_970_641_466_994_402 again).
     // Recorded with generator version 11 (versions 6 and 11 moved the outcrop this script mines) and save version 79
     // (the core ends with the LED colours' count, and the research table has the LED Lamps tech 88; nothing else in

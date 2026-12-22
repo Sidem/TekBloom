@@ -4,6 +4,7 @@
 
 use wasm_bindgen::prelude::*;
 
+use crate::colour::is_legacy_concrete_item;
 use crate::item::{ItemId, ITEM_COUNT};
 use crate::item_guide::{jobs, ratios, uses, ways, Way};
 use crate::Game;
@@ -50,7 +51,9 @@ impl Game {
     /// Every item the guide has something to say about (a way to get it or a use), in id order.
     pub fn guide_items(&self) -> Vec<u16> {
         let gen = self.sim.world.generator();
-        let known = |i: &ItemId| i.is_valid() && (!ways(gen, *i).is_empty() || !uses(*i).is_empty());
+        let known = |i: &ItemId| {
+            i.is_valid() && !is_legacy_concrete_item(*i) && (!ways(gen, *i).is_empty() || !uses(*i).is_empty())
+        };
         (1..ITEM_COUNT as u16).map(ItemId).filter(known).map(|i| i.0).collect()
     }
 }

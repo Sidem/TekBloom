@@ -35,7 +35,11 @@ pub const REFINERY_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::ByInput,
     buffers: [1, 0, 1],
     side: 3,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 150 }],
+    tiers: &[
+        ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 150 },
+        ProcessTier { energy: Energy::Electric, speed: 2000, fuel: 0, power: 300 },
+        ProcessTier { energy: Energy::Electric, speed: 3000, fuel: 0, power: 450 },
+    ],
     footprint: Footprint {
         size: [3, 3, 4],
         ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT, Port { side: Side::Left, role: Role::Water, cell: Which::Nth(1) }],
@@ -54,7 +58,11 @@ pub const CRACKER_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::ByInput,
     buffers: [1, 0, 1],
     side: 1,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 90 }],
+    tiers: &[
+        ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 90 },
+        ProcessTier { energy: Energy::Electric, speed: 2000, fuel: 0, power: 180 },
+        ProcessTier { energy: Energy::Electric, speed: 3000, fuel: 0, power: 270 },
+    ],
     footprint: Footprint {
         size: [2, 2, 3],
         ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT, Port { side: Side::Left, role: Role::Water, cell: Which::Nth(0) }],
@@ -75,7 +83,11 @@ pub const PLANT_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::Chosen,
     buffers: [3, 0, 1],
     side: 1,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 120 }],
+    tiers: &[
+        ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 120 },
+        ProcessTier { energy: Energy::Electric, speed: 2000, fuel: 0, power: 240 },
+        ProcessTier { energy: Energy::Electric, speed: 3000, fuel: 0, power: 360 },
+    ],
     footprint: Footprint {
         size: [3, 2, 3],
         ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT, Port { side: Side::Left, role: Role::Water, cell: Which::Nth(0) }],

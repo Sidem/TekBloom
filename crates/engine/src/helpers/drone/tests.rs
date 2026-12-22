@@ -91,10 +91,43 @@ fn a_big_fetch_flies_several_trips_and_says_when_it_brought_all_there_was() {
     assert_eq!(pack(&sim, COPPER_WIRE), stack * (CARGO_STACKS + 2));
 }
 
+/// Each Mk reaches its own distance, the best one in the pack counts, and a farther trip takes as much longer.
+#[test]
+fn a_better_drone_reaches_farther_and_flies_as_long_as_the_way_is() {
+    let mut totals = Vec::new();
+    for (tier, &drone_item) in DRONES.iter().enumerate() {
+        let mut sim = sim_with_drone();
+        sim.apply(P, Action::Give { item: drone_item, count: 1 });
+        let inside = place(&mut sim, STORAGE, IVec3::new(REACH[tier] - 4, 0, 0));
+        let beyond = place(&mut sim, STORAGE, IVec3::new(0, 0, REACH[tier] + 4));
+        sim.factory.stock(inside, IRON_PLATE, 5);
+        sim.factory.stock(beyond, IRON_PLATE, 5);
+        order(&mut sim, Job::Fetch { item: IRON_PLATE, count: 10, slot: ANY_SLOT });
+        sim.step();
+        let trip = drone(&sim).trip.clone().expect("flying");
+        assert_eq!(trip.stops.iter().map(|s| s.at).collect::<Vec<_>>(), vec![inside], "Mk{}", tier + 1);
+        totals.push(trip.total);
+        // The trip survives a save mid-flight.
+        let mut w = ByteWriter::default();
+        drone(&sim).write_state(&mut w);
+        let back = Drone::read_state(&mut ByteReader::new(&w.bytes)).expect("reads back");
+        assert_eq!(&back, drone(&sim));
+        for _ in 0..trip.total {
+            sim.step();
+        }
+        assert_eq!(pack(&sim, IRON_PLATE), 5);
+    }
+    // There and back at `SPEED`, plus the hover over the box.
+    for (tier, total) in totals.into_iter().enumerate() {
+        let flight = f64::from(2 * (REACH[tier] - 4)) / SPEED * f64::from(TICK_RATE);
+        assert!((f64::from(total) - flight - f64::from(DWELL)).abs() <= 2.0, "Mk{}: {total} ticks", tier + 1);
+    }
+}
+
 #[test]
 fn it_says_why_when_it_cannot_fetch() {
     let mut sim = sim_with_drone();
-    let b = place(&mut sim, STORAGE, IVec3::new(RANGE + 4, 0, 0));
+    let b = place(&mut sim, STORAGE, IVec3::new(REACH[0] + 4, 0, 0));
     sim.factory.stock(b, IRON_PLATE, 10);
     order(&mut sim, Job::Fetch { item: IRON_PLATE, count: 10, slot: ANY_SLOT });
     assert_eq!(until_idle(&mut sim), vec![Note::NoneInReach], "out of reach");

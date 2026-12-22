@@ -85,6 +85,7 @@ mod tower;
 mod upgrader;
 mod view;
 mod washer;
+mod water;
 mod weather_station;
 mod work;
 
@@ -415,6 +416,9 @@ impl Machine for Processor {
         text += &self.reservoir_line(f);
         text += &self.sky_line(f);
         text += &self.pods_line(f);
+        if let Some(&net) = self.steam.nets.first().filter(|_| !f.dirty) {
+            text = format!("{text}\n{}", f.water_bar(net));
+        }
         let source = !matches!(self.energy(), Energy::Burner | Energy::Electric | Energy::Recipe | Energy::Boiler);
         match steam::grid_line(self, f).filter(|_| source && !f.dirty) {
             Some(grid) => format!("{text}\n{grid}"),

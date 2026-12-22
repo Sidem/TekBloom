@@ -158,7 +158,7 @@ impl Game {
     pub fn item_tier_colour(&self, item: u16) -> u32 {
         let item = ItemId(item);
         let machine = tiers::placed_by(item).map(|(block, tier)| tiers::family(block).map_or(tier, |f| f.colour(tier)));
-        machine.or_else(|| equipment::ladder_tier(item)).map_or(0, |c| self.tier_colour(c))
+        machine.or_else(|| equipment::ladder_colour(item)).map_or(0, |c| self.tier_colour(c))
     }
 
     /// Every tier ladder (machine families, then gear), each as its length and then its items Mk1 first: the pairs the

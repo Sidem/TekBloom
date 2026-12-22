@@ -49,6 +49,7 @@ mod water;
 pub use event::SimEvent;
 #[cfg(test)]
 pub(crate) use felling::before_felling;
+pub(crate) use felling::take as take_tree;
 pub use felling::{mark_of, trunk, work_needed, Fallen, Felling, Trunk, LOW, SWING_SECONDS};
 pub use fire::Fire;
 pub(crate) use saplings::SAPLING_CHANCE;

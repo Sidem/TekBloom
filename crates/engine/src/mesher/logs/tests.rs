@@ -531,7 +531,7 @@ fn every_tree_species_grows_without_cut_log_caps() {
                 }
             }
             let h = height_of(kind, seed.wrapping_mul(0x9E37_79B1));
-            grow(kind, IVec3::new(16, 3, 16), h, seed, |p, b, _| {
+            grow(kind, IVec3::new(16, 3, 16), h, seed, crate::worldgen::WORLDGEN_VERSION, |p, b, _| {
                 if (0..32).contains(&p.x) && (0..32).contains(&p.z) && (0..64).contains(&p.y) {
                     cols[(p.y / 32) as usize].set(p.x as usize, (p.y % 32) as usize, p.z as usize, b);
                 }
@@ -591,7 +591,7 @@ fn palm_trunks_have_no_open_seams_above_ground_and_meet_across_chunk_borders() {
             }
         }
         let h = height_of(PALM, seed.wrapping_mul(0x9E37_79B1));
-        grow(PALM, IVec3::new(16, 3, 16), h, seed, |p, b, _| {
+        grow(PALM, IVec3::new(16, 3, 16), h, seed, crate::worldgen::WORLDGEN_VERSION, |p, b, _| {
             if (0..32).contains(&p.x) && (0..32).contains(&p.z) && (0..32).contains(&p.y) {
                 c.set(p.x as usize, p.y as usize, p.z as usize, b);
             }
@@ -646,4 +646,120 @@ fn palm_trunks_have_no_open_seams_above_ground_and_meet_across_chunk_borders() {
     }
     assert!(!combined.is_empty());
     assert!(closed(&combined), "leaning palm trunk has an open seam across the chunk border");
+}
+
+/// The branch skeleton as it is drawn: every node (lowest corner, middle, radius) and every join between two nodes,
+/// for one grown tree standing alone on stone.
+struct Skeleton {
+    nodes: std::collections::HashSet<[i32; 3]>,
+    joins: Vec<([i32; 3], [i32; 3])>,
+}
+
+impl Skeleton {
+    /// Separate pieces of wood, by union-find over the joins.
+    fn pieces(&self) -> usize {
+        let mut up: HashMap<[i32; 3], [i32; 3]> = self.nodes.iter().map(|&k| (k, k)).collect();
+        fn root(up: &mut HashMap<[i32; 3], [i32; 3]>, mut k: [i32; 3]) -> [i32; 3] {
+            while up[&k] != k {
+                let next = up[&up[&k]];
+                up.insert(k, next);
+                k = next;
+            }
+            k
+        }
+        let mut pieces = self.nodes.len();
+        for &(a, b) in &self.joins {
+            let (a, b) = (root(&mut up, a), root(&mut up, b));
+            if a != b {
+                up.insert(a, b);
+                pieces -= 1;
+            }
+        }
+        pieces
+    }
+
+    /// Independent loops: a forest has `nodes - pieces` joins and no more.
+    fn loops(&self) -> usize {
+        self.joins.len() + self.pieces() - self.nodes.len()
+    }
+}
+
+/// `height` None: as a planted sapling grows it.
+fn skeleton(kind: usize, height: Option<i32>, seed: u32) -> Skeleton {
+    use crate::math::IVec3;
+    use crate::worldgen::{grow, grow_young, WORLDGEN_VERSION};
+    let mut cols: [Chunk; 2] = [Chunk::uniform(AIR), Chunk::uniform(AIR)];
+    for y in 0..=3 {
+        for z in 0..32 {
+            for x in 0..32 {
+                cols[0].set(x, y, z, STONE);
+            }
+        }
+    }
+    let ground = IVec3::new(16, 3, 16);
+    let put = |p: IVec3, b: BlockId, replace: bool| {
+        let (x, y, z) = (p.x as usize, p.y as usize, p.z as usize);
+        if replace || cols[y / 32].get(x, y % 32, z) == AIR {
+            cols[y / 32].set(x, y % 32, z, b);
+        }
+    };
+    match height {
+        Some(h) => grow(kind, ground, h, seed, WORLDGEN_VERSION, put),
+        None => grow_young(kind, ground, seed, seed, WORLDGEN_VERSION, put),
+    }
+    let mut s = Skeleton { nodes: std::collections::HashSet::new(), joins: Vec::new() };
+    let air = Chunk::uniform(AIR);
+    for cy in 0..2 {
+        let mut refs = [&air; 27];
+        refs[neighbor_index(0, 0, 0)] = &cols[cy];
+        refs[neighbor_index(0, if cy == 0 { 1 } else { -1 }, 0)] = &cols[1 - cy];
+        let mut g = crate::mesher::tree_grid::TreeGrid::default();
+        g.fill(&refs);
+        let (mut nodes, mut near) = (super::node::Nodes::default(), Vec::new());
+        let up = cy as i32 * 32;
+        for y in 0..32 {
+            for z in 0..32 {
+                for x in 0..32 {
+                    if !crate::block::is_log(g.at(x, y, z)) {
+                        continue;
+                    }
+                    let n = nodes.of(&g, [x, y, z]);
+                    if n.corner != [x, y, z] {
+                        continue;
+                    }
+                    let key = [x, y + up, z];
+                    s.nodes.insert(key);
+                    super::node::joins(&g, &n, &mut nodes, &mut near);
+                    for o in &near {
+                        let other = [o.corner[0], o.corner[1] + up, o.corner[2]];
+                        // A wide trunk may be squared differently from another of its cells: keep the node it names.
+                        s.nodes.insert(other);
+                        // Each join once, from its lower-keyed end.
+                        if (key[1], key[2], key[0]) < (other[1], other[2], other[0]) {
+                            s.joins.push((key, other));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    s
+}
+
+/// A grown tree's drawn wood is a tree: one piece (a bamboo clump: one a culm) and no loop anywhere in it, for every
+/// species, mature and sapling-grown, across seeds.
+#[test]
+fn a_grown_trees_drawn_wood_is_a_tree_with_no_loops() {
+    use crate::worldgen::{height_of, KINDS};
+    for (kind, k) in KINDS.iter().enumerate() {
+        for seed in 1..=60u32 {
+            let h = height_of(kind, seed.wrapping_mul(0x9E37_79B1));
+            for (s, what) in [(skeleton(kind, Some(h), seed), "mature"), (skeleton(kind, None, seed), "young")] {
+                assert_eq!(s.loops(), 0, "kind {kind} seed {seed} {what}");
+                if k.log != crate::block::BAMBOO {
+                    assert_eq!(s.pieces(), 1, "kind {kind} seed {seed} {what}: loose wood");
+                }
+            }
+        }
+    }
 }

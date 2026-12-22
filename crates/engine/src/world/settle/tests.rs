@@ -142,3 +142,28 @@ fn meshing_a_chunk_passes_on_a_waiting_edit_first() {
     let water = w.events.iter().any(|e| matches!(e, Event::Mesh(m) if m.pos == c && m.liquid_quads > 0));
     assert!(water, "the mesh shows the water the block holds");
 }
+
+/// A block broken by hand beside water stays drawn until the water is in, then shows as water at once: no frame has a
+/// pocket of air there. Where no water comes, the hole shows after the usual wait.
+#[test]
+fn a_block_dug_beside_water_is_never_drawn_as_a_pocket_of_air() {
+    let (mut w, p) = world();
+    let c = chunk_of(p);
+    w.set_block_anywhere(p, DIRT);
+    w.set_block_anywhere(p + IVec3::new(1, 0, 0), WATER);
+    w.advance_clock(1.0);
+    drain(&mut w);
+
+    assert!(w.set_block_anywhere(p, AIR), "dug");
+    assert_eq!(meshed(&mut w, c), 0, "the meshes still show the block");
+    w.events.clear();
+    assert!(w.set_block_anywhere_later(p, WATER), "the water flows in");
+    assert!(w.events.iter().any(|e| matches!(e, Event::Mesh(m) if m.pos == c)), "drawn at once");
+    assert_eq!(w.settling_count(), 0);
+
+    w.set_block_anywhere(p, DIRT);
+    drain(&mut w);
+    assert!(w.set_block_anywhere(p, AIR), "dug, and the water stays out");
+    w.advance_clock(1.0);
+    assert!(meshed(&mut w, c) > 0, "the hole shows");
+}

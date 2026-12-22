@@ -20,8 +20,8 @@ use crate::world::{chunk_of, World};
 const MIN_RUN: f64 = 2.5;
 /// Ground this near either end (the poles' own cells and footings) doesn't count.
 const END_CLEAR: f64 = 1.0;
-/// How far under the wire's centre a block counts as touching it.
-const CLEARANCE: f64 = 0.15;
+/// How far over the ground a wire keeps: a block this near under it counts as touching.
+const CLEARANCE: f64 = 0.6;
 /// How many times a span is split at most (up to 2^n - 1 props).
 const MAX_DEPTH: u32 = 5;
 /// The furthest a hill is climbed from where the wire meets it, to find its surface.

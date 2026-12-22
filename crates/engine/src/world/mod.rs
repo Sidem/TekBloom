@@ -31,7 +31,7 @@ use std::collections::VecDeque;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::block::{BlockId, AIR, BEDROCK, LIQUID, SOLID, STONE};
+use crate::block::{BlockId, AIR, BEDROCK, SOLID, STONE};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::chunk::{Chunk, CHUNK_MASK, CHUNK_SHIFT, CHUNK_SIZE};
 use crate::light::Lighting;
@@ -350,9 +350,7 @@ impl World {
         }
         entry.chunk.set(x, y, z, b);
         entry.chunk.modified = true;
-        if !remesh_now && old_shape == 0 && (LIQUID[old as usize] || LIQUID[b as usize]) {
-            self.settle_edit(p, old);
-        } else {
+        if !self.defer_edit(p, old, old_shape, b, remesh_now) {
             self.invalidate_shaped(p, old, old_shape, b, 0, remesh_now);
         }
         true

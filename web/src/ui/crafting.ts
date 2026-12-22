@@ -196,7 +196,12 @@ export class BuildMenu {
         this.onCraft();
         return;
       }
-      if (tile.state !== 'ready') this.openGuide(out);
+      // Shift asks for a batch: when the boxes in reach give more of it than the pack does, the drone fetches.
+      const reach = e.shiftKey && tile.state !== 'locked' ? g.drone_craft_max(r, BULK_CRAFT) : 0;
+      if (reach > g.craftable_times(r)) {
+        g.drone_craft(r, reach);
+        this.onCraft();
+      } else if (tile.state !== 'ready') this.openGuide(out);
       else if (g.craft(r, e.shiftKey ? BULK_CRAFT : 1) > 0) this.onCraft();
     });
     root.addEventListener('contextmenu', (e) => {

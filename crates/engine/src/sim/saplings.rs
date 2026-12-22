@@ -45,7 +45,9 @@ impl Sim {
         let ground = pos - IVec3::new(0, 1, 0);
         let mut edits = Vec::new();
         let roll = self.rng.next_u32();
-        grow_young(kind_of_sapling(sapling), ground, roll, self.world.generator().seed(), |p, id, replace| {
+        // Saplings grow the trees of their world's generator, so an old world's stay as they were.
+        let (seed, version) = (self.world.generator().seed(), self.world.generator().layers().cover);
+        grow_young(kind_of_sapling(sapling), ground, roll, seed, version, |p, id, replace| {
             edits.push((p, id, replace))
         });
         let mut room = self.can_plant(pos);

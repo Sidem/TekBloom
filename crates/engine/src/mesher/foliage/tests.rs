@@ -282,7 +282,7 @@ fn palm_fronds_connect_to_trunk_crown_and_stay_within_packing_bounds() {
         }
         let mut top_log = IVec3::new(16, 0, 16);
         let h = height_of(PALM, seed.wrapping_mul(0x9E37_79B1));
-        grow(PALM, IVec3::new(16, 3, 16), h, seed, |p, b, _| {
+        grow(PALM, IVec3::new(16, 3, 16), h, seed, crate::worldgen::WORLDGEN_VERSION, |p, b, _| {
             if (0..32).contains(&p.x) && (0..32).contains(&p.z) && (0..32).contains(&p.y) {
                 c.set(p.x as usize, p.y as usize, p.z as usize, b);
                 if b == PALM_LOG && p.y > top_log.y {
@@ -328,7 +328,7 @@ fn palm_fronds_connect_to_trunk_crown_and_stay_within_packing_bounds() {
     let mut put = |p: IVec3, b: BlockId, _| {
         blocks.insert((p.x, p.y, p.z), b);
     };
-    grow(PALM, IVec3::new(-1, 3, 16), 8, 7, &mut put);
+    grow(PALM, IVec3::new(-1, 3, 16), 8, 7, crate::worldgen::WORLDGEN_VERSION, &mut put);
     let w = world(|x, y, z| blocks.get(&(x, y, z)).copied().unwrap_or(if y == 3 { SAND } else { AIR }));
     for cx in [-1, 0] {
         let out = mesh(&mut Mesher::new(), &w, [cx, 0, 0]);
@@ -433,7 +433,7 @@ fn far_palm_crown_uses_fewer_quads_and_stays_in_bounds() {
     let mut put = |p: IVec3, b: BlockId, _| {
         blocks.insert((p.x, p.y, p.z), b);
     };
-    grow(PALM, IVec3::new(16, 3, 16), 8, 7, &mut put);
+    grow(PALM, IVec3::new(16, 3, 16), 8, 7, crate::worldgen::WORLDGEN_VERSION, &mut put);
     let w = world(|x, y, z| blocks.get(&(x, y, z)).copied().unwrap_or(if y == 3 { SAND } else { AIR }));
     let out = mesh(&mut Mesher::new(), &w, [0, 0, 0]);
     let (near_n, far_list) = (cards(&out).len(), far_cards(&out));

@@ -72,7 +72,9 @@ use crate::Game;
 /// 127 = the generator dispatch order and priorities (`factory/dispatch.rs`), then each player's pickup filter
 /// (`pickup.rs`), end the core (older saves draw in the old fixed order and pick up everything).
 /// 128 = underpass partner coordinates; old positional pairs are linked and old stock converted to pairs.
-pub const SAVE_VERSION: u32 = 128;
+/// 129 = the processing machines from crusher to chemical plant and the personal drone have Mk2 and Mk3 (same bytes;
+/// older builds can't read the new items).
+pub const SAVE_VERSION: u32 = 129;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

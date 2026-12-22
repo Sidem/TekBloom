@@ -18,7 +18,7 @@ use crate::block::{
 };
 use crate::factory::{Factory, Kind};
 use crate::inventory::Inventory;
-use crate::item::{CARGO_DRONE, HOVER_PACK, IRON_INGOT, JETPACK, PERSONAL_DRONE, PLANNER};
+use crate::item::{CARGO_DRONE, HOVER_PACK, IRON_INGOT, JETPACK, PLANNER};
 use crate::lessons::SIDE_BIT;
 use crate::math::IVec3;
 use crate::research::{TechState, TECHS};
@@ -166,7 +166,7 @@ pub const HINTS: &[Hint] = &[
         text: "Fly and fetch: research *Jetpack*, wear it in the Jetpack slot ([Shift]-click it in the inventory) \
                and hold jump in the air: it burns a coal per 10 seconds from your pack. A *Personal Drone* in your pack fetches the item in your \
                hand from the nearest box within 32 blocks when you press [Y].",
-        done: |inv, _, _| inv.count(JETPACK) > 0 || inv.has_jetpack() || inv.count(PERSONAL_DRONE) > 0,
+        done: |inv, _, _| inv.count(JETPACK) > 0 || inv.has_jetpack() || crate::helpers::drone::reach(inv).is_some(),
     },
     Hint {
         text: "Move the ground: research Earthworks and craft the *Planner*. Right-click one corner block and then the \

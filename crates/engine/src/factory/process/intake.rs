@@ -2,8 +2,10 @@
 //! and putting items where they belong (fuel, input or output buffer).
 
 use crate::block::is_sapling;
+use crate::inventory::Stack;
 use crate::item::{stack_size, ItemId, EMPTY_BARREL};
 use crate::recipes::recycling::millicoins;
+use crate::recipes::{MachineRecipe, MACHINE_RECIPES};
 use crate::wood;
 
 use super::{Energy, Pick, Processor};
@@ -107,18 +109,45 @@ impl Processor {
             | Pick::Depot
             | Pick::Eject => false,
         };
-        // One item fills at most one input slot (a stack), so a belt of one input can't crowd out the others.
-        let cap = match self.spec.pick {
-            Pick::Chosen | Pick::ByInput => {
-                stack_size(item).saturating_sub(self.input.count_like(wood::standard(item)))
-            }
-            _ => u32::MAX,
-        };
-        if wanted {
-            self.input.space_for(item).min(cap)
-        } else {
-            0
+        if !wanted {
+            return 0;
         }
+        match self.spec.pick {
+            // One item fills at most one input slot (a stack), so a belt of one input can't crowd out the others.
+            Pick::Chosen | Pick::ByInput => self.kind_taken(item, unlocked).map_or(0, |kind| {
+                let cap = stack_size(item).saturating_sub(self.input.count_like(wood::standard(item)));
+                self.input.space_for(kind).min(cap)
+            }),
+            _ => self.input.space_for(item),
+        }
+    }
+
+    /// The item `item` goes into the input as, or `None` while it has to wait. The input holds one wood of a form
+    /// at a time (and coal or charcoal): while that stack is short of a batch, another wood joins it and becomes its
+    /// wood, so mixed logs never jam a two-log recipe. With a batch held, the other wood waits.
+    fn kind_taken(&self, item: ItemId, unlocked: &[bool]) -> Option<ItemId> {
+        let like = wood::standard(item);
+        let other = |s: &&Stack| !s.is_empty() && s.item != item && wood::standard(s.item) == like;
+        match self.input.slots.iter().find(other) {
+            Some(held) if self.input.count(item) == 0 => {
+                (self.input.count_like(like) < self.batch_need(item, unlocked)).then_some(held.item)
+            }
+            _ => Some(item),
+        }
+    }
+
+    /// The fewest of `item` (or of one that stands in for it) a batch takes: the chosen recipe's, else the smallest
+    /// among the unlocked recipes that use it.
+    fn batch_need(&self, item: ItemId, unlocked: &[bool]) -> u32 {
+        let uses = |r: &MachineRecipe| r.inputs.iter().find(|x| wood::like(item, x.0)).map(|x| x.1);
+        let need = match self.spec.pick {
+            Pick::Chosen => self.chosen().and_then(uses),
+            _ => (MACHINE_RECIPES.iter().enumerate())
+                .filter(|&(i, r)| self.spec.categories.contains(&r.category) && unlocked.get(i) == Some(&true))
+                .filter_map(|(_, r)| uses(r))
+                .min(),
+        };
+        need.unwrap_or(0)
     }
 
     /// Hands the stack in panel slot `i` (inputs, then fuel, then outputs and byproducts: `Processor::panel`) to
@@ -156,13 +185,20 @@ impl Processor {
                 if crate::farm::is_fertiliser(item) { &mut self.input.slots[2..] } else { &mut self.input.slots[..2] };
             return put - crate::inventory::add_to_slots(slots, item, put);
         }
+        if put == 0 {
+            return 0;
+        }
+        let kind = match self.spec.pick {
+            Pick::Chosen | Pick::ByInput if !self.is_fuel(item) => self.kind_taken(item, unlocked).unwrap_or(item),
+            _ => item,
+        };
         let buf = match () {
             _ if self.is_fuel(item) => &mut self.fuel,
             _ if self.takes_pod(item) || self.for_perk(item) => &mut self.input,
             _ if self.spec.pick.stores() => &mut self.out,
             _ => &mut self.input,
         };
-        buf.add(item, put);
+        buf.add(kind, put);
         put
     }
 }

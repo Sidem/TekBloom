@@ -1,0 +1,56 @@
+/* Inventory screen on narrow windows: overrides of inventory.css, imported right after it (inventory.ts). */
+
+/* One column: the screen scrolls, and the build menu gets a height of its own to page in. */
+@media (max-width: 900px) {
+  .inv-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    /* Every section keeps its full height: an auto row would squeeze the slots under the build menu. */
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+  }
+
+  .inv-with-box .inv-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inv-body > .inv-right,
+  .inv-body > .inv-build {
+    height: 520px;
+  }
+}
+
+@media (max-width: 640px) {
+  .inv-backdrop {
+    padding: 8px;
+  }
+
+  .inv-body {
+    padding: 12px;
+  }
+
+  /* Slots shrink to fit the screen instead of overflowing it. */
+  .inv-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .inv-box-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .inv-pack {
+    min-height: 0;
+  }
+
+  .inv-slot {
+    width: auto;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .inv-slot canvas {
+    width: 26px;
+    height: 26px;
+  }
+}

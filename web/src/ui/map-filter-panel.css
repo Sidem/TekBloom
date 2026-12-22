@@ -9,20 +9,32 @@
   font-size: 15px;
 }
 
-.mf-name {
+.mf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin: 8px 0 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+}
+
+.mf-name {
   color: var(--muted);
   font: 600 12px var(--font);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.mf-all {
+  padding: 2px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: 12px var(--font);
   cursor: pointer;
 }
 
-.mf-name:hover {
-  color: var(--text);
+.mf-all:hover {
+  background: var(--accent-soft);
 }
 
 .mf-row {

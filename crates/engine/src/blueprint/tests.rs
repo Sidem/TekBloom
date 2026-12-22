@@ -268,6 +268,10 @@ fn prompted_game() -> (crate::Game, IVec3) {
     crate::tests::run_until_ready(&mut g);
     g.sim.factory.research.finish("Assembly");
     let base = g.body().eye().floor() + IVec3::new(3, 3, 3);
+    // Open air to build in, whatever grows round the spawn.
+    for (x, y, z) in (-2..=12).flat_map(|x| (-2..=4).flat_map(move |y| (-2..=18).map(move |z| (x, y, z)))) {
+        g.sim.world.set_block_anywhere_later(base + IVec3::new(x, y, z), crate::block::AIR);
+    }
     for i in 0..3 {
         build(&mut g.sim, SMELTER, base + IVec3::new(4 * i, 0, 0), 1);
         g.run_ticks(1);

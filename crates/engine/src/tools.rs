@@ -14,8 +14,8 @@
 use crate::block::{self, sound, BlockId};
 use crate::item::{
     ItemId, BLADERANG, CORE_DRILL, FLAMETHROWER, HOVER_PACK, IRON_AXE, IRON_PICKAXE, IRON_SHOVEL, JETPACK, LINE_HOOK,
-    PAINT_SPRAYER, PERSONAL_DRONE, PLANNER, SCANNER, SCANNER_MK2, STEEL_AXE, STEEL_PICKAXE, STEEL_SHOVEL, STONE_AXE,
-    STONE_PICKAXE, STONE_SHOVEL, TELESCOPE,
+    PAINT_SPRAYER, PERSONAL_DRONE, PERSONAL_DRONE_MK2, PERSONAL_DRONE_MK3, PLANNER, SCANNER, SCANNER_MK2, STEEL_AXE,
+    STEEL_PICKAXE, STEEL_SHOVEL, STONE_AXE, STONE_PICKAXE, STONE_SHOVEL, TELESCOPE,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -60,7 +60,7 @@ pub struct ToolDef {
     pub tier: &'static Tier,
 }
 
-pub const TOOLS: [ToolDef; 21] = [
+pub const TOOLS: [ToolDef; 23] = [
     ToolDef { item: STONE_PICKAXE, kind: ToolKind::Pickaxe, tier: &STONE_TIER },
     ToolDef { item: STONE_AXE, kind: ToolKind::Axe, tier: &STONE_TIER },
     ToolDef { item: STONE_SHOVEL, kind: ToolKind::Shovel, tier: &STONE_TIER },
@@ -82,6 +82,8 @@ pub const TOOLS: [ToolDef; 21] = [
     ToolDef { item: FLAMETHROWER, kind: ToolKind::Flamethrower, tier: &DEVICE_TIER },
     ToolDef { item: PAINT_SPRAYER, kind: ToolKind::PaintSprayer, tier: &DEVICE_TIER },
     ToolDef { item: LINE_HOOK, kind: ToolKind::LineHook, tier: &DEVICE_TIER },
+    ToolDef { item: PERSONAL_DRONE_MK2, kind: ToolKind::PersonalDrone, tier: &DEVICE_TIER },
+    ToolDef { item: PERSONAL_DRONE_MK3, kind: ToolKind::PersonalDrone, tier: &DEVICE_TIER },
 ];
 
 /// Which prospecting device `item` is, if any.

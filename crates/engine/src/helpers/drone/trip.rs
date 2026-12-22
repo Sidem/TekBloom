@@ -7,12 +7,12 @@
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::factory::Factory;
 use crate::inventory::{Inventory, Stack, HOTBAR_SLOTS};
-use crate::item::{self, ItemId, PERSONAL_DRONE};
+use crate::item::{self, ItemId};
 use crate::math::IVec3;
 use crate::sim::{PlayerId, SimEvent};
 use crate::TICK_RATE;
 
-use super::{read_slot, Drone, Job, Note, ANY_SLOT, CARGO_STACKS, DWELL, RANGE, RESERVE_SLOT, SPEED};
+use super::{reach, read_slot, Drone, Job, Note, ANY_SLOT, CARGO_STACKS, DRONES, DWELL, RESERVE_SLOT, SPEED};
 
 /// Most stops one trip may hold in a save.
 const MAX_STOPS: usize = 64;
@@ -148,6 +148,7 @@ pub(super) fn plan(
     let mut p = Planner {
         factory,
         home,
+        reach: reach(inv)?,
         meal_box: hunger.meal_box,
         reserve: hunger.reserve,
         cargo: CARGO_STACKS,
@@ -194,6 +195,8 @@ enum Left {
 struct Planner<'a> {
     factory: &'a Factory,
     home: IVec3,
+    /// How far from home the drone in the pack reaches.
+    reach: i32,
     meal_box: Option<IVec3>,
     reserve: Stack,
     /// Stacks the trip can still carry.
@@ -230,7 +233,7 @@ impl Planner<'_> {
             return Left::Done;
         }
         let mut got = 0;
-        for s in self.factory.stock_near(self.home, item, RANGE) {
+        for s in self.factory.stock_near(self.home, item, self.reach) {
             if slot == RESERVE_SLOT && self.meal_box != Some(s.pos) {
                 continue;
             }
@@ -281,7 +284,7 @@ impl Planner<'_> {
             return Left::Done;
         }
         let mut put = 0;
-        for h in self.factory.homes_near(self.home, item, RANGE) {
+        for h in self.factory.homes_near(self.home, item, self.reach) {
             // Room once this trip's earlier stops there are in; an empty box takes one new kind a trip, a catch-all any.
             let at = h.at;
             let planned = self.stops.iter().filter(|s| s.at == at).map(|s| Stack { item: s.item, count: s.count });
@@ -331,8 +334,9 @@ impl Planner<'_> {
 /// The first item outside the hotbar (not in `skip`, not the drone) that already has a box with room in reach of
 /// `home`: what a put-away takes next.
 pub fn next_to_put_away(factory: &Factory, home: IVec3, inv: &Inventory, skip: &[ItemId]) -> Option<ItemId> {
+    let range = reach(inv)?;
     inv.open().iter().skip(HOTBAR_SLOTS).map(|s| s.item).find(|&i| {
-        i != ItemId::NONE && i != PERSONAL_DRONE && !skip.contains(&i) && factory.has_home_near(home, i, RANGE)
+        i != ItemId::NONE && !DRONES.contains(&i) && !skip.contains(&i) && factory.has_home_near(home, i, range)
     })
 }
 

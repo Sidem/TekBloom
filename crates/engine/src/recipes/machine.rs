@@ -20,7 +20,7 @@ use super::gas::GAS_MACHINES;
 use super::glass::{STAINED_GLASS, STAINED_GLASS_RAW};
 use super::machine_later::{CELLS, LATER};
 use super::orbit::ORBIT;
-use super::refit::{REFIT, REFIT_LATER, REFIT_LIFT, REFIT_POWER_BELT, REFIT_SEISMIC};
+use super::refit::{REFIT, REFIT_LATER, REFIT_LIFT, REFIT_POWER_BELT, REFIT_PROCESS, REFIT_SEISMIC};
 use super::rows::*;
 use super::scrap::SCRAP;
 use crate::block::*;
@@ -108,7 +108,8 @@ use Category::{Arc, Assembly, Blasting, Crushing, Electrolysis, Pressing, Smelti
 /// that every tier has one). The ruins' salvage row (`scrap.rs`) follows, then the decor set's rows (`decor.rs`),
 /// then upgrader rows for families tiered later (`REFIT_LATER`, full), then the Pigments tech's (`dye.rs`), stained glass,
 /// gas, the thumper's upgrades, raw stained glass and clay (`clay.rs`), lift and power-belt upgrades, food
-/// (`farm.rs`), the acid battery (`CELLS`, `machine_later.rs`) and the Fish House (`FISH_MACHINES`, `farm.rs`).
+/// (`farm.rs`), the acid battery (`CELLS`, `machine_later.rs`), the Fish House (`FISH_MACHINES`, `farm.rs`),
+/// cooking and the processing machines' upgrades (`REFIT_PROCESS`).
 pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
     MachineRecipe,
     {
@@ -132,6 +133,7 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
             + CELLS.len()
             + FISH_MACHINES.len()
             + COOKING_RECIPES.len()
+            + REFIT_PROCESS.len()
     },
 >(&[
     MAIN,
@@ -154,6 +156,7 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
     CELLS,
     FISH_MACHINES,
     COOKING_RECIPES,
+    REFIT_PROCESS,
 ]);
 
 const MAIN: &[MachineRecipe] = &[

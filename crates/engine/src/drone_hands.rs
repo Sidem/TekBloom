@@ -10,9 +10,9 @@
 use crate::action::Action;
 use crate::crafting::fetches_for;
 use crate::factory::stock::Stocked;
-use crate::helpers::drone::{next_to_put_away, DroneOrder, Job, Note, ANY_SLOT, RANGE};
+use crate::helpers::drone::{next_to_put_away, reach, DroneOrder, Job, Note, ANY_SLOT};
 use crate::inventory::Stack;
-use crate::item::{self, ItemId, PERSONAL_DRONE};
+use crate::item::{self, ItemId};
 use crate::math::IVec3;
 use crate::{Game, TICK_RATE};
 
@@ -44,9 +44,7 @@ impl Game {
     /// Once a tick: keep the drone's home near the player and restock the hand stack.
     pub(crate) fn update_drone_hands(&mut self) {
         let Some(p) = self.sim.player(self.local) else { return };
-        if p.inventory.count(PERSONAL_DRONE) == 0 {
-            return;
-        }
+        let Some(range) = reach(&p.inventory) else { return };
         let at = self.drone_home();
         let d = at - p.helpers.drone.home;
         let far = d.x.abs().max(d.y.abs()).max(d.z.abs()) > FOLLOW_STEP;
@@ -66,7 +64,7 @@ impl Game {
             && held.count < last.count
             && (last.count - held.count < stack / 2 || stack <= 2);
         let low = used && held.count <= stack / 4 && p.helpers.drone.incoming(last.item) == 0;
-        let restock = self.drone_hands.restock && low && self.sim.factory.stock_count(at, last.item, RANGE) > 0;
+        let restock = self.drone_hands.restock && low && self.sim.factory.stock_count(at, last.item, range) > 0;
         if restock {
             self.order(Job::Fetch { item: last.item, count: stack - held.count, slot: hand });
         } else if follow {
@@ -86,6 +84,11 @@ impl Game {
         self.act(Action::Drone { order: DroneOrder::Cancel(index), at });
     }
 
+    /// How far the local player's drone reaches; 0 with none.
+    pub(crate) fn drone_reach(&self) -> i32 {
+        reach(self.inventory()).unwrap_or(0)
+    }
+
     /// The player's cell: the drone's home.
     pub(crate) fn drone_home(&self) -> IVec3 {
         self.body().pos.floor()
@@ -95,7 +98,9 @@ impl Game {
     pub(crate) fn drone_noted(&mut self, note: Note, item: ItemId) {
         let name = if item == ItemId::NONE { "" } else { item::name(item) };
         let text = match note {
-            Note::NoneInReach => format!("Drone: no {name} in any box or machine within {RANGE} blocks"),
+            Note::NoneInReach => {
+                format!("Drone: no {name} in any box or machine within {} blocks", self.drone_reach())
+            }
             Note::OnlySome => format!("Drone: bringing all the {name} in reach"),
             Note::NoRoom => {
                 format!("Drone: no box for {name} (it fills only boxes off belt lines): place an empty box, or label one Misc")
@@ -115,7 +120,7 @@ impl Game {
                 return text.clone();
             }
         }
-        let Some(p) = self.sim.player(self.local).filter(|p| p.inventory.count(PERSONAL_DRONE) > 0) else {
+        let Some(p) = self.sim.player(self.local).filter(|p| reach(&p.inventory).is_some()) else {
             return String::new();
         };
         let drone = &p.helpers.drone;
@@ -144,7 +149,7 @@ impl Game {
 
     /// Everything within the drone's reach of the player: (item, in boxes, in machines).
     pub(crate) fn stock_in_reach(&self) -> Vec<Stocked> {
-        self.sim.factory.stock_totals(self.drone_home(), RANGE)
+        self.sim.factory.stock_totals(self.drone_home(), self.drone_reach())
     }
 
     /// How many kinds a put-away would take from the pack now.
@@ -215,11 +220,17 @@ impl Game {
         rows
     }
 
+    /// The most crafts of `recipe` (up to `cap`) the pack and the stock in reach give together; 0 when none.
+    pub(crate) fn drone_craft_reach(&self, recipe: u16, cap: u32) -> u32 {
+        (1..=cap).rev().find(|&n| self.drone_craft_fetches_for(recipe, n).is_some()).unwrap_or(0)
+    }
+
     /// What the drone would fetch so that `times` of `recipe` can be crafted, or None when it can't be gathered.
     pub(crate) fn drone_craft_fetches_for(&self, recipe: u16, times: u32) -> Option<Vec<(ItemId, u32)>> {
         let p = self.sim.player(self.local)?;
         let at = self.drone_home();
-        let stock = |item| self.sim.factory.stock_count(at, item, RANGE);
+        let range = self.drone_reach();
+        let stock = |item| self.sim.factory.stock_count(at, item, range);
         let half = self.sim.settlements.gear_works();
         fetches_for(&p.inventory, &self.sim.factory.research, half, recipe, times, &stock)
     }

@@ -63,3 +63,15 @@ fn every_wire_over_random_rolling_ground_clears_it_once_propped() {
     }
     assert!(propped > 30, "the cases exercise props: {propped} of 300");
 }
+
+/// The longest long-distance span there is hangs well clear of flat ground: its sag does not grow without end.
+#[test]
+fn the_longest_tower_span_stays_high_over_flat_ground() {
+    let far = factory::LONG_STATS.link;
+    let end = |x: i32, towards: i32| {
+        factory::ghost_hang(IVec3::new(x, 10, 0), factory::LONG_TIER, 0, IVec3::new(towards, 10, 0).as_vec3())
+    };
+    let (a, b) = (end(0, far), end(far, 0));
+    let lowest = (0..=100).map(|i| sag_point(a, b, f64::from(i) / 100.0).y - 10.0).fold(f64::INFINITY, f64::min);
+    assert!(lowest >= 1.0, "a {far} block span comes down to {lowest} above the ground");
+}

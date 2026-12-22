@@ -148,7 +148,11 @@ pub(super) const CRUSHER_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::ByInput,
     buffers: [1, 0, 1],
     side: 0,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 30 }],
+    tiers: &[
+        ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 30 },
+        ProcessTier { energy: Energy::Electric, speed: 2000, fuel: 0, power: 60 },
+        ProcessTier { energy: Energy::Electric, speed: 3000, fuel: 0, power: 90 },
+    ],
     footprint: SINGLE,
     verb: "Crushing",
     products: "crushed ore",
@@ -183,7 +187,11 @@ pub(super) const ARC_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::Chosen,
     buffers: [2, 0, 1],
     side: 0,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 120 }],
+    tiers: &[
+        ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 120 },
+        ProcessTier { energy: Energy::Electric, speed: 2000, fuel: 0, power: 240 },
+        ProcessTier { energy: Energy::Electric, speed: 3000, fuel: 0, power: 360 },
+    ],
     footprint: Footprint {
         size: [2, 2, 2],
         ports: &[inlet(Side::Back), inlet(Side::Left), inlet(Side::Right), OUT_FRONT],
@@ -202,7 +210,11 @@ pub(super) const CELL_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::Chosen,
     buffers: [2, 0, 1],
     side: 1,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 300 }],
+    tiers: &[
+        ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 300 },
+        ProcessTier { energy: Energy::Electric, speed: 2000, fuel: 0, power: 600 },
+        ProcessTier { energy: Energy::Electric, speed: 3000, fuel: 0, power: 900 },
+    ],
     footprint: Footprint {
         size: [3, 2, 2],
         ports: &[

@@ -26,7 +26,11 @@ pub const WASHER_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::ByInput,
     buffers: [1, 0, 1],
     side: 1,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 60 }],
+    tiers: &[
+        ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 60 },
+        ProcessTier { energy: Energy::Electric, speed: 2000, fuel: 0, power: 120 },
+        ProcessTier { energy: Energy::Electric, speed: 3000, fuel: 0, power: 180 },
+    ],
     footprint: Footprint {
         size: [1, 1, 1],
         ports: &[
@@ -51,7 +55,7 @@ const BODY: [u16; 3] = [tex::WASHER_TOP, tex::WASHER_SIDE, tex::FRAME];
 /// cradling a perforated stainless trommel drum, a vertical water riser from the left pipe coupling into an overhead
 /// spray bar, a status lamp, and the top product display.
 const WASHER_PARTS: [Part; 11] = [
-    part([0.0, -0.46, 0.0], [0.92, 0.08, 0.92], Look::Band(tex::FRAME)),
+    part([0.0, -0.44, 0.0], [0.92, 0.12, 0.92], Look::Band(tex::FRAME)),
     part([0.0, -0.22, 0.0], [0.76, 0.40, 0.76], Look::Tex(BODY)),
     part([0.0, -0.01, 0.0], [0.64, 0.02, 0.64], Look::Tex([tex::WATER; 3])),
     part([-0.27, 0.14, 0.0], [0.06, 0.28, 0.42], Look::Tex([tex::FRAME, tex::MAT_BRASS, tex::FRAME])),

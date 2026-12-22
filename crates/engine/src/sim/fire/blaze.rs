@@ -1,25 +1,19 @@
 //! Burning grown trees (`Blaze`): one record per tree, keyed by `felling::Trunk::foot`.
 //!
 //! Two stages: `Crown` burns for `CROWN_TICKS` then removes this tree's leaves (leaving neighbouring trees' supported
-//! leaves intact); `Trunk` smoulders for `TRUNK_TICKS` then removes its logs and drops `charcoal_for(logs)` at its
-//! foot. Every `SPREAD_STEP`, if `heat > 0`, samples `SPREAD_SAMPLES` points via `hash3(foot, tick)` (never `Sim.rng`)
+//! leaves intact); `Trunk` smoulders for `TRUNK_TICKS` then removes its logs, and any leaf no log holds by then, and
+//! drops `charcoal_for(logs)` at its foot. What burns is what felling would bring down (`felling/tree.rs`). Every `SPREAD_STEP`, if `heat > 0`, samples `SPREAD_SAMPLES` points via `hash3(foot, tick)` (never `Sim.rng`)
 //! and lights adjacent trees with `heat - 1`. Water at the foot extinguishes a blaze; water between trees blocks spread.
-
-use std::collections::HashSet;
 
 use super::{
     CROWN_TICKS, FIRE_STEP, MAX_BLAZES, MAX_TREE_CLEARS, SPREAD_RADIUS, SPREAD_SAMPLES, SPREAD_STEP, TRUNK_TICKS,
 };
-use crate::block::{is_leaves, is_log, is_sapling, is_tree_wood, AIR};
+use crate::block::{is_leaves, is_sapling, is_tree_wood, AIR};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::item::CHARCOAL;
 use crate::math::{hash3, IVec3, Vec3};
-use crate::sim::{trunk, Sim, SimEvent, LEAF_SUPPORT_STEPS};
-use crate::worldgen::REACH as CROWN_REACH;
+use crate::sim::{take_tree, trunk, Sim, SimEvent};
 
-/// How far horizontally a tree's branches can reach from its foot (`felling/tree.rs`).
-const ACROSS: i32 = CROWN_REACH + 2;
-const HIGH: i32 = 60;
 const FACES: [IVec3; 6] = [
     IVec3::new(1, 0, 0),
     IVec3::new(-1, 0, 0),
@@ -201,7 +195,7 @@ impl Sim {
             *clears += 1;
             match b.stage {
                 Stage::Crown => {
-                    let total_logs = self.burn_crown(b.foot, b.centre);
+                    let total_logs = self.burn_crown(b.foot);
                     b.logs = b.logs.max(total_logs);
                     b.stage = Stage::Trunk;
                     b.stage_at = self.tick + TRUNK_TICKS;
@@ -209,7 +203,7 @@ impl Sim {
                     self.fire.insert_blaze(b);
                 }
                 Stage::Trunk => {
-                    let removed = self.burn_trunk(b.foot, b.centre);
+                    let removed = self.burn_trunk(b.foot);
                     let count = charcoal_for(b.logs.max(removed));
                     let drop_pos = Vec3::new(b.centre[0] as f64, b.foot.y as f64 + 0.5, b.centre[1] as f64);
                     self.events.push(SimEvent::Dropped {
@@ -264,150 +258,29 @@ impl Sim {
         }
     }
 
-    /// Stage 1: removes leaves belonging only to this tree (leaves supported by another tree's log stay).
-    /// Returns the number of logs in this tree.
-    fn burn_crown(&mut self, foot: IVec3, centre: [f32; 2]) -> u32 {
-        let logs = self.collect_tree_logs(foot, centre);
-        let log_set: HashSet<IVec3> = logs.iter().copied().collect();
-        // BFS through leaves up to `LEAF_SUPPORT_STEPS + 2` from our logs so outer canopy corners don't linger floating.
-        let mut leaves: Vec<IVec3> = Vec::new();
-        let mut leaf_set: HashSet<IVec3> = HashSet::new();
-        let mut other_logs: Vec<IVec3> = Vec::new();
-        let mut frontier: Vec<IVec3> = logs.clone();
-        for _ in 0..(LEAF_SUPPORT_STEPS + 2) {
-            let mut next = Vec::new();
-            for p in frontier {
-                for d in FACES {
-                    let n = p + d;
-                    if log_set.contains(&n) || leaf_set.contains(&n) {
-                        continue;
-                    }
-                    let blk = self.block(n);
-                    if is_leaves(blk) {
-                        leaf_set.insert(n);
-                        leaves.push(n);
-                        next.push(n);
-                    } else if is_log(blk) {
-                        other_logs.push(n);
-                    }
-                }
-            }
-            frontier = next;
-        }
-        // Check a few steps beyond the leaf frontier so leaves held by a neighbouring tree's crown stay intact.
-        let mut ext_seen: HashSet<IVec3> = leaf_set.clone();
-        let mut ext_frontier = frontier;
-        for _ in 0..LEAF_SUPPORT_STEPS {
-            let mut next = Vec::new();
-            for p in ext_frontier {
-                for d in FACES {
-                    let n = p + d;
-                    if log_set.contains(&n) || ext_seen.contains(&n) {
-                        continue;
-                    }
-                    let blk = self.block(n);
-                    if is_log(blk) {
-                        other_logs.push(n);
-                    } else if is_leaves(blk) {
-                        ext_seen.insert(n);
-                        next.push(n);
-                    }
-                }
-            }
-            ext_frontier = next;
-        }
-        // Mark any of our leaves supported by `other_logs` within `LEAF_SUPPORT_STEPS`.
-        let mut held: HashSet<IVec3> = HashSet::new();
-        let mut hfront = other_logs;
-        for _ in 0..LEAF_SUPPORT_STEPS {
-            let mut next = Vec::new();
-            for p in hfront {
-                for d in FACES {
-                    let n = p + d;
-                    if held.contains(&n) {
-                        continue;
-                    }
-                    if leaf_set.contains(&n) || ext_seen.contains(&n) {
-                        held.insert(n);
-                        next.push(n);
-                    }
-                }
-            }
-            hfront = next;
-        }
-        for p in leaves {
-            if !held.contains(&p) {
-                let old = self.block(p);
-                if self.world.set_block_anywhere_later(p, AIR) {
-                    self.block_changed_but_leaves(p, old);
-                }
-            }
-        }
-        logs.len() as u32
+    /// Stage 1: burns the leaves that would come down if the tree were felled (`felling/tree.rs`): those no other
+    /// trunk holds. Returns the number of logs in this tree.
+    fn burn_crown(&mut self, foot: IVec3) -> u32 {
+        self.burn_tree(foot, false)
     }
 
-    /// Stage 2: removes all logs belonging to this tree via `set_block_anywhere_later`. Returns count removed.
-    fn burn_trunk(&mut self, foot: IVec3, centre: [f32; 2]) -> u32 {
-        let logs = self.collect_tree_logs(foot, centre);
-        let mut removed = 0u32;
-        for p in logs {
-            let old = self.block(p);
-            if is_tree_wood(old) && self.world.set_block_anywhere_later(p, AIR) {
+    /// Stage 2: burns its logs, and the leaves no log holds by now: a neighbour that kept some may have burned since.
+    /// Returns the number of logs removed.
+    fn burn_trunk(&mut self, foot: IVec3) -> u32 {
+        self.burn_tree(foot, true)
+    }
+
+    fn burn_tree(&mut self, foot: IVec3, wood: bool) -> u32 {
+        let world = &mut self.world;
+        let Some(trunk) = trunk(|p| world.block_anywhere_or_generate(p), foot) else { return 0 };
+        let taken = take_tree(|p| world.block_anywhere_or_generate(p), &trunk);
+        for (p, old) in taken.blocks {
+            if (wood || is_leaves(old)) && self.world.set_block_anywhere_later(p, AIR) {
                 self.block_changed_but_leaves(p, old);
-                removed += 1;
             }
         }
-        removed
+        taken.trunk_logs + taken.limb_logs
     }
-
-    /// Collects the connected `is_tree_wood` cells of the tree rooted at `foot` without scanning empty air.
-    /// Stops at any log that belongs to another trunk standing nearer it than `centre`.
-    fn collect_tree_logs(&mut self, foot: IVec3, centre: [f32; 2]) -> Vec<IVec3> {
-        let mut logs = vec![foot];
-        let mut seen: HashSet<IVec3> = HashSet::new();
-        seen.insert(foot);
-        let mut other_trunks: Vec<[f32; 2]> = Vec::new();
-        let d2 = |c: [f32; 2], p: IVec3| (p.x as f32 + 0.5 - c[0]).powi(2) + (p.z as f32 + 0.5 - c[1]).powi(2);
-
-        let mut i = 0;
-        while i < logs.len() && logs.len() < 512 {
-            let p = logs[i];
-            i += 1;
-            for k in 0..27 {
-                let n = p + IVec3::new(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1);
-                if seen.contains(&n) {
-                    continue;
-                }
-                if (n.x - foot.x).abs() > ACROSS || (n.z - foot.z).abs() > ACROSS || n.y < foot.y || n.y > foot.y + HIGH
-                {
-                    continue;
-                }
-                if !is_tree_wood(self.block(n)) {
-                    continue;
-                }
-                // Detect a neighbouring trunk touching at the ground (more than 2 blocks away from our centre).
-                if n.y <= foot.y + 3 && d2(centre, n) > 5.0 {
-                    let below = self.block(n - IVec3::new(0, 1, 0));
-                    if !is_tree_wood(below) && !is_leaves(below) && below != AIR {
-                        other_trunks.push([n.x as f32 + 0.5, n.z as f32 + 0.5]);
-                        seen.insert(n);
-                        continue;
-                    }
-                }
-                if other_trunks.iter().any(|&o| d2(o, n) < d2(centre, n)) {
-                    seen.insert(n);
-                    continue;
-                }
-                seen.insert(n);
-                logs.push(n);
-            }
-        }
-        if !other_trunks.is_empty() {
-            logs.retain(|&p| other_trunks.iter().all(|&o| d2(centre, p) <= d2(o, p)));
-        }
-        logs
-    }
-
     /// True if liquid or waterlogged water touches `foot` or its immediate neighbours.
     fn water_near_foot(&mut self, foot: IVec3) -> bool {
         let mut check = |p: IVec3| self.water_mass(p) > 0;

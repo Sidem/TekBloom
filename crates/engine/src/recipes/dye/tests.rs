@@ -59,7 +59,8 @@ fn the_rows_are_where_saved_machines_expect_them() {
     let power_belt = crate::recipes::refit::REFIT_POWER_BELT.len();
     let food = crate::recipes::farm::FOOD_MACHINES.len()
         + crate::recipes::farm::FISH_MACHINES.len()
-        + crate::recipes::cooking::COOKING_RECIPES.len();
+        + crate::recipes::cooking::COOKING_RECIPES.len()
+        + crate::recipes::refit::REFIT_PROCESS.len();
     assert_eq!(
         MACHINE_RECIPES.len(),
         DYE_FIRST as usize

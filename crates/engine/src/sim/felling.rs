@@ -15,6 +15,7 @@
 mod stray;
 mod tree;
 
+pub(crate) use tree::take;
 pub use tree::{trunk, Trunk};
 
 use super::{PlayerId, Sim, SimEvent};

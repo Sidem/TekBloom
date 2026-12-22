@@ -7,15 +7,18 @@
 //! texture layers (top, side, bottom) and proportions `size`: blocks are full cubes. Manufactured
 //! loose items and HUD icons additionally use the presentation-only assemblies in `item_models`.
 //!
-//! To add an item: an id constant (append, never renumber; ids are saved) and its `EXTRA` row, plus a
+//! To add an item: an id constant (append, never renumber; ids are saved) and its row in `item/appended.rs`, plus a
 //! texture layer in `block::tex` with its pattern in `textures::pixel` if it needs a new look.
 
 use crate::block::{self, tex, BlockId, AIR, BLOCK_COUNT, FACE_BOTTOM, FACE_SIDE, FACE_TOP};
 use crate::tools::{DEVICE_TIER, IRON_TIER, STEEL_TIER, STONE_TIER};
 
+mod appended;
 mod later;
 mod rows;
 mod wide;
+use appended::APPENDED;
+pub use appended::*;
 pub use later::*;
 use rows::*;
 pub use wide::WIDE_BLOCK_ITEMS;
@@ -222,7 +225,7 @@ pub fn def(id: ItemId) -> Option<&'static ItemDef> {
     if i < 256 {
         BLOCK_ITEMS.get(i)
     } else {
-        EXTRA.get(i - 256)
+        EXTRA.get(i - 256).or_else(|| APPENDED.get(i - 256 - EXTRA.len()))
     }
 }
 
@@ -236,8 +239,8 @@ pub fn stack_size(id: ItemId) -> u32 {
     def(id).map_or(MAX_STACK, |d| d.stack)
 }
 
-/// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
-pub const ITEM_COUNT: usize = 256 + EXTRA.len();
+/// How many item ids there are: the table is `0..ITEM_COUNT`, blocks, `EXTRA`, then `appended.rs`.
+pub const ITEM_COUNT: usize = 256 + EXTRA.len() + APPENDED.len();
 
 const EXTRA: [ItemDef; 280] = [
     ingot("Iron Ingot", tex::IRON_INGOT),

@@ -1,7 +1,7 @@
 //! Generator 12's trees, grown rather than stamped from a layout: a species row (`kinds.rs`) drives a trunk that can
-//! lean and narrow, limbs of log blocks that leave it at angles and droop, and leaf clusters at their ends
-//! (`shapes.rs`). Generation (`place.rs`) and grown saplings (`sim/saplings.rs`) both call `grow`, so they look
-//! alike.
+//! lean and narrow, limbs of log blocks that leave it, and leaf clusters at their ends. Worlds from generator 17
+//! branch recursively (`branch.rs` on the rules of `wood.rs`); older ones keep `shapes.rs`. Generation (`place.rs`)
+//! and grown saplings (`sim/saplings.rs`) grow the same shapes, a sapling's young and compact.
 //!
 //! Invariants: a tree is a pure function of its kind, foot, height and the seed, built in its own box first, so
 //! it never depends on what is around it. Every leaf it puts is within `LEAF_SUPPORT_STEPS` face steps of one of its
@@ -9,9 +9,11 @@
 //! half of its trunk (a trunk you can see and reach). Nothing reaches more than `REACH` blocks from the foot across.
 //! To add a species: `kinds.rs`.
 
+mod branch;
 mod kinds;
 mod place;
 mod shapes;
+mod wood;
 
 use kinds::Kind;
 pub use kinds::{kind_of_sapling, KINDS};
@@ -20,6 +22,9 @@ use crate::block::{BlockId, DIRT, GRASS};
 use crate::math::{hash3, IVec3};
 use crate::sim::LEAF_SUPPORT_STEPS;
 
+/// The first generator version whose trees branch recursively (`branch.rs`); older worlds keep `shapes.rs`.
+pub const BRANCHING: u32 = 17;
+use wood::Around;
 /// The furthest any part of a tree reaches from its foot across (x or z).
 pub const REACH: i32 = 9;
 /// How far above its trunk's top a crown may reach.
@@ -27,25 +32,64 @@ const ABOVE: i32 = 6;
 
 /// A tree of `kind` standing on the block at `ground` with a trunk `height` blocks tall, block by block: leaves
 /// (which only go into air), then logs (which replace anything above the ground, and go only into air at or under
-/// it), then dirt under the trunk.
-pub fn grow(kind: usize, ground: IVec3, height: i32, seed: u32, put: impl FnMut(IVec3, BlockId, bool)) {
-    grow_as(&KINDS[kind], ground, height, seed, put);
+/// it), then dirt under the trunk. `version` is the world's cover generator version. It stands alone: the world's
+/// forests use `grow_among`.
+#[cfg(test)]
+pub fn grow(kind: usize, ground: IVec3, height: i32, seed: u32, version: u32, put: impl FnMut(IVec3, BlockId, bool)) {
+    grow_as(kind, &KINDS[kind], ground, height, seed, version, Around::OPEN, put);
+}
+
+/// `grow` for a tree standing in a forest: its limbs keep clear of the trunks at `others`.
+#[allow(clippy::too_many_arguments)]
+fn grow_among(
+    kind: usize,
+    ground: IVec3,
+    height: i32,
+    seed: u32,
+    version: u32,
+    others: &[(i32, i32)],
+    put: impl FnMut(IVec3, BlockId, bool),
+) {
+    grow_as(kind, &KINDS[kind], ground, height, seed, version, Around { others, ..Around::OPEN }, put);
 }
 
 /// A planted sapling's tree, young: the kind's shape on a trunk one block wide and at most `YOUNG_MAX` tall (the
 /// lower of its heights from `roll`), so it fits a forester's patch and a garden.
-pub fn grow_young(kind: usize, ground: IVec3, roll: u32, seed: u32, put: impl FnMut(IVec3, BlockId, bool)) {
+pub fn grow_young(
+    kind: usize,
+    ground: IVec3,
+    roll: u32,
+    seed: u32,
+    version: u32,
+    put: impl FnMut(IVec3, BlockId, bool),
+) {
     let least = KINDS[kind].height.0;
     let height = ((least * 3 / 5).max(4) + (roll % (least * 2 / 5).max(1) as u32) as i32).min(YOUNG_MAX);
-    grow_as(&Kind { width: 1, ..KINDS[kind] }, ground, height, seed, put);
+    grow_as(kind, &Kind { width: 1, ..KINDS[kind] }, ground, height, seed, version, Around::YOUNG, put);
 }
 
 /// The tallest trunk a sapling grows.
 pub const YOUNG_MAX: i32 = 10;
 
-fn grow_as(k: &Kind, ground: IVec3, height: i32, seed: u32, mut put: impl FnMut(IVec3, BlockId, bool)) {
+#[allow(clippy::too_many_arguments)]
+fn grow_as(
+    kind: usize,
+    k: &Kind,
+    ground: IVec3,
+    height: i32,
+    seed: u32,
+    version: u32,
+    around: Around,
+    mut put: impl FnMut(IVec3, BlockId, bool),
+) {
     let mut plot = Plot::new(ground, height);
-    let base = shapes::build(k, &mut plot, height, hash3(seed ^ 0x6A0F, ground.x, ground.y, ground.z));
+    let seed = hash3(seed ^ 0x6A0F, ground.x, ground.y, ground.z);
+    // Palms and bamboo have no limbs to branch: one shape for every version.
+    let base = if version >= BRANCHING && !matches!(k.crown, kinds::Crown::Palm | kinds::Crown::Clump) {
+        branch::build(kind, k, &mut plot, height, seed, around)
+    } else {
+        shapes::build(k, &mut plot, height, seed)
+    };
     plot.clear_bole(base);
     plot.prune();
     for (p, cell) in plot.cells() {
@@ -116,6 +160,13 @@ impl Plot {
     pub(super) fn wood(&mut self, p: IVec3) {
         if let Some(i) = self.index(p) {
             self.cells[i] = WOOD;
+        }
+    }
+
+    /// Takes back a log: the tip of a shoot that found no room.
+    pub(super) fn unwood(&mut self, p: IVec3) {
+        if let Some(i) = self.index(p) {
+            self.cells[i] = AIR;
         }
     }
 

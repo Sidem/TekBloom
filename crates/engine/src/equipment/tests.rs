@@ -425,6 +425,11 @@ fn gear_ladders_give_each_tier_a_chip_and_a_colour_and_the_left_hand_devices_a_m
     assert_eq!(g.item_tier(TOOL_BELT_MK3.0), 2);
     assert_eq!(g.item_tier(WORK_GLOVES.0), 0);
     assert_eq!(g.item_tier(SCANNER_MK2.0), 1);
+    // The drone came with violet science: its chips are violet and gold.
+    for (tier, &item) in crate::helpers::drone::DRONES.iter().enumerate() {
+        assert_eq!(g.item_tier(item.0), tier as i32);
+        assert_eq!(g.item_tier_colour(item.0), upgrades::TIER_COLOURS[[0, 3, 4][tier]]);
+    }
     assert_eq!(g.item_tier(JETPACK.0), -1, "one of a kind: no chip");
     assert_eq!(g.item_tier_colour(HAULER_PACK_MK4.0), upgrades::TIER_COLOURS[3]);
     let ladders = g.tier_ladders();

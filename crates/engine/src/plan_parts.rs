@@ -15,7 +15,7 @@ use crate::factory::tiers;
 use crate::ghost_mode::DRAW_RANGE;
 use crate::ghosts::{needs_of, Ghost};
 use crate::helpers::drone::{Job, ANY_SLOT};
-use crate::item::{self, ItemId, PERSONAL_DRONE};
+use crate::item::{self, ItemId};
 use crate::item_guide::{ways, Way};
 use crate::math::IVec3;
 use crate::recipes::RECIPES;
@@ -86,7 +86,7 @@ impl Game {
     }
 
     fn has_drone(&self) -> bool {
-        self.inventory().count(PERSONAL_DRONE) > 0
+        self.drone_ready()
     }
 
     fn parts(&self) -> Vec<Part> {

@@ -36,7 +36,7 @@ pub(super) fn body_top(p: &Processor) -> Option<f64> {
     body(p.spec.block, p.tier).map(|b| b.centre[1] + f64::from(b.size[1]) / 2.0)
 }
 
-/// A mesh's tint (`push_mesh`): its tier, and for a part drawn every frame the status lamp's state from live status.
+/// A mesh's tint (`push_mesh`): its tier's colour, and for a part drawn every frame the status lamp's state from live status.
 /// A static body is cached until its chunk changes, so its status lamps stay off.
 fn tint(p: &Processor, live: bool) -> u16 {
     let lamp = match lamp(p.status) {
@@ -46,7 +46,8 @@ fn tint(p: &Processor, live: bool) -> u16 {
         tex::LAMP_RED => 3,
         _ => 0,
     };
-    u16::from(p.tier).min(7) | lamp << 3
+    // The colour of its kit, not the Mk: a family that starts at purple wears purple as Mk2.
+    u16::from(p.tier_colour()).min(7) | lamp << 3
 }
 
 /// Move each animated part by its motion (`sculta::Motion`); the clock stands still unless the machine works.

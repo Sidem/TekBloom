@@ -7,7 +7,9 @@
 //! is passed on as one change from what the meshes show. Render cache only, never core state: the block itself changes
 //! at once, and a remesh of a chunk near a waiting edit passes it on first so a mesh never keeps a half-way state. A
 //! chunk queued next to such an edit (growth beside a pump) waits up to [`HOLD`] for the cell to be back first.
-//! To defer another kind of edit: add it to the test in `World::edit_loaded`.
+//! A block broken by hand beside water waits the same way, so it is never drawn as a pocket of air in the water; the
+//! water arriving a few ticks later is drawn at once.
+//! To defer another kind of edit: add it to `World::defer_edit`.
 //!
 //! A plan being built puts down many pieces a second (`ghosts/build.rs`): [`World::share_meshes`] has the chunks they
 //! land in mesh with the queue, once for all of them, where a block put down by hand is meshed at once.
@@ -17,9 +19,9 @@
 //! waits [`GROWTH_WAIT`] seconds before it is meshed, so the growth that lands in it meanwhile shares one remesh. A lawn
 //! spreading over a dug base otherwise remeshed its chunks about 170 times a second (2026-11-28, `factory.ocworld`).
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::block::BlockId;
+use crate::block::{BlockId, AIR, LIQUID};
 use crate::math::IVec3;
 
 use super::{chunk_of, streaming, World};
@@ -44,6 +46,8 @@ pub(super) struct Settling {
     waiting: FxHashMap<IVec3, Waiting>,
     /// Chunks marked by growth and not yet passed on to `dirty`, with when the first growth landed.
     grown: FxHashMap<IVec3, f64>,
+    /// Cells broken by hand beside water, still drawn as they were until the water is in (`defer_edit`).
+    dug: FxHashSet<IVec3>,
     /// Edits made now mesh with the queue (`share_meshes`).
     share: bool,
     /// Queued chunks next to an open liquid edit (`hold_for_liquid`), with when they began to wait.
@@ -70,6 +74,32 @@ impl World {
     /// Whether a liquid edit waits to settle where chunk `c`'s light comes from (`lit_pads.rs`).
     pub(super) fn liquid_waits_over(&self, c: IVec3) -> bool {
         self.settling.waiting.keys().any(|p| super::lit_pads::reaches(chunk_of(*p), c))
+    }
+
+    /// Takes an edit at `p` that shouldn't reach the meshes yet (or reaches them its own way): a liquid edit made
+    /// `later` waits to settle, and so does a whole block broken by hand beside water, until the water is in. False for
+    /// every other edit: the caller marks it.
+    pub(super) fn defer_edit(&mut self, p: IVec3, old: BlockId, old_shape: u8, b: BlockId, remesh_now: bool) -> bool {
+        let dug = self.settling.dug.remove(&p);
+        if dug && LIQUID[b as usize] {
+            let shown = self.settling.waiting.remove(&p).map_or(old, |w| w.shown);
+            self.invalidate(p, shown, b, true);
+        } else if remesh_now && b == AIR && old_shape == 0 && !LIQUID[old as usize] && self.water_beside(p) {
+            self.settle_edit(p, old);
+            self.settling.dug.insert(p);
+        } else if !remesh_now && old_shape == 0 && (LIQUID[old as usize] || LIQUID[b as usize]) {
+            self.settle_edit(p, old);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Whether water stands over or beside `p`, ready to flow in.
+    fn water_beside(&self, p: IVec3) -> bool {
+        [(0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)]
+            .iter()
+            .any(|&(x, y, z)| self.get_block(p + IVec3::new(x, y, z)).is_some_and(|b| LIQUID[b as usize]))
     }
 
     /// The block at `p` went from `old` to something else; `old` is what the meshes show unless an edit is already waiting.

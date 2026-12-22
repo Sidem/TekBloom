@@ -11,7 +11,7 @@ const FOOT: IVec3 = IVec3 { x: 0, y: 40, z: 0 };
 
 fn tree(kind: usize, height: i32, seed: u32) -> Blocks {
     let mut m = HashMap::new();
-    grow(kind, FOOT, height, seed, |p, id, replace| {
+    grow(kind, FOOT, height, seed, crate::worldgen::WORLDGEN_VERSION, |p, id, replace| {
         if replace || !m.contains_key(&(p.x, p.y, p.z)) {
             m.insert((p.x, p.y, p.z), id);
         }
@@ -322,7 +322,14 @@ fn bench_tree_generation() {
         let start = Instant::now();
         let mut cells = 0;
         for t in trees.iter().filter(|t| !t.grown.is_empty()) {
-            grow(t.species, IVec3::new(t.x, t.ground, t.z), t.trunk, 1337, |_, _, _| cells += 1);
+            grow(
+                t.species,
+                IVec3::new(t.x, t.ground, t.z),
+                t.trunk,
+                1337,
+                crate::worldgen::WORLDGEN_VERSION,
+                |_, _, _| cells += 1,
+            );
         }
         let grown = start.elapsed();
         let start = Instant::now();
@@ -354,7 +361,9 @@ fn a_tree_on_flat_ground_digs_no_pit_for_its_wood() {
     for (kind, k) in KINDS.iter().enumerate() {
         for seed in 1..=4 {
             let mut puts = Vec::new();
-            grow(kind, FOOT, k.height.0, seed, |p, id, replace| puts.push((p, id, replace)));
+            grow(kind, FOOT, k.height.0, seed, crate::worldgen::WORLDGEN_VERSION, |p, id, replace| {
+                puts.push((p, id, replace))
+            });
             for (p, id, replace) in puts {
                 if is_log(id) && p.y <= FOOT.y {
                     assert!(!replace, "kind {kind} seed {seed}: a log replaces the ground at {p:?}");
@@ -362,4 +371,81 @@ fn a_tree_on_flat_ground_digs_no_pit_for_its_wood() {
             }
         }
     }
+}
+
+/// Every block of every kind on many seeds, grown as generator `version`, folded to one number.
+fn fingerprint(version: u32) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut mix = |v: i64| h = (h ^ v as u64).wrapping_mul(0x100_0000_01b3);
+    for kind in 0..KINDS.len() {
+        for seed in 1..=40u32 {
+            let height = height_of(kind, seed.wrapping_mul(0x9E37_79B1));
+            let mut put = |p: IVec3, id: BlockId, replace: bool| {
+                [p.x, p.y, p.z, i32::from(id), i32::from(replace)].into_iter().for_each(|v| mix(i64::from(v)));
+            };
+            grow(kind, FOOT, height, seed, version, &mut put);
+            grow_young(kind, FOOT, seed, seed, version, &mut put);
+        }
+    }
+    h
+}
+
+#[test]
+fn worlds_made_before_branching_grow_the_trees_they_always_did() {
+    assert_eq!(fingerprint(12), 0xff4b_3ce7_e4ee_6501);
+    assert_eq!(fingerprint(BRANCHING - 1), 0xff4b_3ce7_e4ee_6501);
+    assert_ne!(fingerprint(BRANCHING), 0xff4b_3ce7_e4ee_6501);
+}
+
+/// A kind's mean logs and leaves a tree, grown as generator `version`, over 200 seeds.
+fn yields(kind: usize, version: u32) -> (usize, usize) {
+    let (mut logs, mut leaves) = (0, 0);
+    for seed in 1..=200u32 {
+        let mut m = HashMap::new();
+        let height = height_of(kind, seed.wrapping_mul(0x9E37_79B1));
+        grow(kind, FOOT, height, seed, version, |p, id, replace| {
+            if replace || !m.contains_key(&(p.x, p.y, p.z)) {
+                m.insert((p.x, p.y, p.z), id);
+            }
+        });
+        logs += m.values().filter(|&&b| is_log(b)).count();
+        leaves += m.values().filter(|&&b| is_leaves(b)).count();
+    }
+    (logs / 200, leaves / 200)
+}
+
+/// Felling pays by the log and the forester's saplings by the leaf, so branching trees keep near the old ones' wood.
+#[test]
+fn branching_trees_give_about_the_wood_the_old_ones_did() {
+    for kind in 0..KINDS.len() {
+        let (old, new) = (yields(kind, BRANCHING - 1), yields(kind, BRANCHING));
+        assert!(new.0 * 5 >= old.0 * 4 && new.0 * 5 <= old.0 * 6, "kind {kind} logs: {} then, {} now", old.0, new.0);
+        assert!(new.1 * 2 >= old.1 && new.1 * 2 <= old.1 * 3, "kind {kind} leaves: {} then, {} now", old.1, new.1);
+    }
+}
+
+/// Trees in a forest keep their limbs to themselves: hardly any trunk or limb runs into a neighbour's wood (it was
+/// more than half of them), which is what would close loops between trees.
+#[test]
+fn neighbouring_trees_wood_stays_apart() {
+    let wg = crate::worldgen::WorldGen::with_version(1337, BRANCHING);
+    let mut owner: HashMap<(i32, i32, i32), (i32, i32)> = HashMap::new();
+    let mut trees = std::collections::HashSet::new();
+    for (cx, cz) in (-6..6).flat_map(|cx| (-6..6).map(move |cz| (cx, cz))) {
+        for t in wg.trees_v12(cx * 32, cz * 32) {
+            if !t.grown.is_empty() && trees.insert((t.x, t.z)) {
+                owner.extend(t.grown.iter().filter(|g| is_log(g.1)).map(|g| ((g.0.x, g.0.y, g.0.z), (t.x, t.z))));
+            }
+        }
+    }
+    let mut touching = std::collections::HashSet::new();
+    for (&(x, y, z), &tree) in &owner {
+        for k in 0..27 {
+            if owner.get(&(x + k % 3 - 1, y + k / 3 % 3 - 1, z + k / 9 - 1)).is_some_and(|&other| other != tree) {
+                touching.insert(tree);
+            }
+        }
+    }
+    assert!(trees.len() > 400, "only {} trees to judge by", trees.len());
+    assert!(touching.len() * 25 < trees.len(), "{} of {} trees run into another", touching.len(), trees.len());
 }

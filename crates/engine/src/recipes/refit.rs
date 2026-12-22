@@ -100,3 +100,14 @@ pub const REFIT_LIFT: &[MachineRecipe] = rows! {
 pub const REFIT_POWER_BELT: &[MachineRecipe] = rows! {
     POWER_BELT: 1 2 3;
 };
+
+/// Processing machines' upgrader rows (appended after `COOKING_RECIPES`, the last table then).
+pub const REFIT_PROCESS: &[MachineRecipe] = rows! {
+    CRUSHER: 1 2;
+    WASHER: 1 2;
+    ARC_FURNACE: 1 2;
+    ELECTROLYTIC_CELL: 1 2;
+    REFINERY: 1 2;
+    CRACKER: 1 2;
+    CHEMICAL_PLANT: 1 2;
+};

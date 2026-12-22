@@ -71,14 +71,16 @@ export class CraftInfo {
     const time = h('p', 'craft-time', `Takes ${g.recipe_tenths(t.id) / 10} s by hand`);
     if (parts > 0) time.append(` (${parts} part crafts first, queued for you)`);
     const lock = g.recipe_locked_by(t.id);
+    const reach = t.state === 'locked' ? 0 : g.drone_craft_max(t.id, BULK_CRAFT);
+    const drone = reach > g.craftable_times(t.id) ? `Shift-click: the drone fetches parts for ${reach} · ` : '';
     const status =
       t.state === 'locked'
         ? lock >= 0
           ? `Research ${g.tech_name(lock)} to unlock it (T). Click for how to get it.`
           : 'Finish the previous ring’s required techs and pack parts to unlock this pack (T).'
         : t.state === 'ready'
-          ? `Click to queue · Shift-click up to ${BULK_CRAFT} · Alt-click pins to To-do`
-          : 'Click for where missing materials come from · Alt-click pins to To-do';
+          ? `Click to queue · ${drone || `Shift-click up to ${BULK_CRAFT} · `}Alt-click pins to To-do`
+          : `${drone}Click for where missing materials come from · Alt-click pins to To-do`;
     const facts = factsBlock(g, out);
     const apart = takeApartNote(g, t.id);
     const blurb = h('p', 'craft-blurb', g.recipe_blurb(t.id));

@@ -2,25 +2,25 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::helpers::drone::{Job, ANY_SLOT, RANGE};
-use crate::item::{self, ItemId, PERSONAL_DRONE};
+use crate::helpers::drone::{Job, ANY_SLOT, DRONES};
+use crate::item::{self, ItemId};
 use crate::Game;
 
 #[wasm_bindgen]
 impl Game {
     /// Whether the local player carries a personal drone.
     pub fn drone_ready(&self) -> bool {
-        self.inventory().count(PERSONAL_DRONE) > 0
+        self.drone_reach() > 0
     }
 
-    /// The drone's own item id (it never carries itself off).
-    pub fn drone_item(&self) -> u16 {
-        PERSONAL_DRONE.0
+    /// Whether `item` is a personal drone of any Mk (a drone never carries one off).
+    pub fn is_drone_item(&self, item: u16) -> bool {
+        DRONES.contains(&ItemId(item))
     }
 
-    /// How far it reaches from the player, in blocks.
+    /// How far the drone in the pack reaches from the player, in blocks (0 with none).
     pub fn drone_range(&self) -> u32 {
-        RANGE as u32
+        self.drone_reach() as u32
     }
 
     /// Sends it for `count` of `item`.
@@ -71,6 +71,16 @@ impl Game {
     /// How many kinds a put-away would take now.
     pub fn drone_put_away_kinds(&self) -> u32 {
         self.put_away_kinds()
+    }
+
+    /// The most crafts of hand recipe `r`, up to `cap`, that the pack and the boxes and machines in reach give
+    /// together (0 with no drone).
+    pub fn drone_craft_max(&self, r: u32, cap: u32) -> u32 {
+        if self.drone_ready() {
+            self.drone_craft_reach(r as u16, cap)
+        } else {
+            0
+        }
     }
 
     /// Fetches what `times` of hand recipe `r` lacks, then crafts it.

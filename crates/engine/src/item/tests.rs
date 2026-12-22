@@ -26,7 +26,7 @@ fn ingots_are_items_but_not_blocks() {
 #[test]
 fn unknown_ids_are_not_items() {
     assert!(!ItemId::NONE.is_valid());
-    assert!(!ItemId(256 + EXTRA.len() as u16).is_valid(), "past the extra items");
+    assert!(!ItemId(ITEM_COUNT as u16).is_valid(), "past the last item");
     assert_eq!(name(ItemId(9999)), "");
 }
 

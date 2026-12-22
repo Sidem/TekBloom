@@ -23,7 +23,7 @@ use rustc_hash::FxHashMap;
 
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Stack;
-use crate::math::IVec3;
+use crate::math::{hash2, sort_small_by_key, IVec3};
 use crate::recipes::{fuel_energy, water_use, MAX_FUEL_KJ};
 use crate::TICK_RATE;
 
@@ -212,9 +212,17 @@ pub(in crate::factory) fn run_turbine(processors: &mut [Processor], t: usize, wa
     (given, if ready { TURBINE_KW } else { 0 })
 }
 
-/// Every boiler or machine whose water is low takes a unit from a pump of its network that holds one.
-/// `inlets` lists them (`Kinds::water`).
-pub(in crate::factory) fn draw_water(processors: &mut [Processor], inlets: &[u32], pipework: &mut [Pipework]) {
+/// Every boiler or machine whose water is low takes a unit from a pump of its network that holds one. The emptiest is
+/// served first and equals take turns (a hash of the tick), so a short network slows its machines alike. `inlets`
+/// lists them (`Kinds::water`).
+pub(in crate::factory) fn draw_water(
+    processors: &mut [Processor],
+    inlets: &[u32],
+    pipework: &mut [Pipework],
+    tick: u64,
+) {
+    // (how full, turn, processor, the unit's worth)
+    let mut low_ones: Vec<(u32, u32, usize, u32)> = Vec::new();
     for &i in inlets {
         let i = i as usize;
         let b = &mut processors[i];
@@ -237,6 +245,12 @@ pub(in crate::factory) fn draw_water(processors: &mut [Processor], inlets: &[u32
             super::tower::circulate(processors, i, t, unit);
             continue;
         }
+        let fill = (u64::from(b.steam.water) * 1000 / u64::from(low)) as u32;
+        low_ones.push((fill, hash2(tick as u32, i as i32, 0), i, unit));
+    }
+    sort_small_by_key(&mut low_ones, |&(fill, turn, ..)| (fill, turn));
+    for (_, _, i, unit) in low_ones {
+        let b = &mut processors[i];
         let nets = &b.steam.nets;
         if let Some(pump) = pipework.iter_mut().find(|p| p.part == Part::Pump && p.held > 0 && nets.contains(&p.net)) {
             pump.held -= 1;

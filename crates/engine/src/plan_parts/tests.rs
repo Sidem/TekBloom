@@ -1,5 +1,6 @@
 use super::*;
 use crate::block::{MINER, SMELTER, STONE, STORAGE};
+use crate::item::PERSONAL_DRONE;
 use crate::item::{GREEN_KIT, IRON_PLATE, IRON_ROD, SMELTER_MK2};
 use crate::TICK_RATE;
 

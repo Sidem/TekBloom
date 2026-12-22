@@ -227,7 +227,7 @@ export class DronePanel {
     const rows: HTMLElement[] = [];
     for (let i = 0; i < g.inventory_size(); i++) {
       const item = g.slot_item(i);
-      if (item === 0 || item === g.drone_item()) continue;
+      if (item === 0 || g.is_drone_item(item)) continue;
       const where = i < g.hotbar_size() ? `Hotbar ${i + 1}` : 'Backpack';
       rows.push(this.row(item, `${g.item_name(item)} ×${g.slot_count(i)}`, where, [button('secondary-btn', 'Store', () => g.drone_store_slot(i))]));
     }

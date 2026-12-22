@@ -12,8 +12,9 @@ const MIN_STD = 0.007;
 /** Layer std-dev where relief reaches full strength (lets subtle sand waves read cleanly without clipping ores). */
 const FULL_STD = 0.048;
 
+/** `Math.round` within 0..255 (the bit operation is much cheaper over the atlas's millions of texels). */
 function clampByte(v: number): number {
-  return v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v);
+  return v <= 0 ? 0 : v >= 255 ? 255 : (v + 0.5) | 0;
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -21,26 +22,9 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** One separable toroidal `[1, 2, 1] / 4` blur pass from `src` into `dst` using `tmp`. */
-function blurPass(src: Float32Array, tmp: Float32Array, dst: Float32Array, size: number): void {
-  const pow2 = (size & (size - 1)) === 0;
-  const mask = size - 1;
-  for (let y = 0; y < size; y++) {
-    const row = y * size;
-    for (let x = 0; x < size; x++) {
-      const xm = pow2 ? (x - 1) & mask : (x + size - 1) % size;
-      const xp = pow2 ? (x + 1) & mask : (x + 1) % size;
-      tmp[row + x] = (src[row + xm] + src[row + x] * 2 + src[row + xp]) * 0.25;
-    }
-  }
-  for (let y = 0; y < size; y++) {
-    const ym = (pow2 ? (y - 1) & mask : (y + size - 1) % size) * size;
-    const y0 = y * size;
-    const yp = (pow2 ? (y + 1) & mask : (y + 1) % size) * size;
-    for (let x = 0; x < size; x++) {
-      dst[y0 + x] = (tmp[ym + x] + tmp[y0 + x] * 2 + tmp[yp + x]) * 0.25;
-    }
-  }
+/** Each column's (or row's) wrapped neighbour `by` texels along a tile `size` wide. */
+function wrapped(size: number, by: number): Int32Array {
+  return Int32Array.from({ length: size }, (_, i) => (i + by + size) % size);
 }
 
 interface Scratch {
@@ -48,15 +32,43 @@ interface Scratch {
   smooth: Float32Array;
   broad: Float32Array;
   tmp: Float32Array;
+  /** Neighbour tables: one texel back and on, then the broad gradient's step (two texels from 32 px up). */
+  m1: Int32Array;
+  p1: Int32Array;
+  m2: Int32Array;
+  p2: Int32Array;
 }
 
-function makeScratch(count: number): Scratch {
+function makeScratch(size: number): Scratch {
+  const count = size * size;
+  const step = size >= 32 ? 2 : 1;
   return {
     raw: new Float32Array(count),
     smooth: new Float32Array(count),
     broad: new Float32Array(count),
     tmp: new Float32Array(count),
+    m1: wrapped(size, -1),
+    p1: wrapped(size, 1),
+    m2: wrapped(size, -step),
+    p2: wrapped(size, step),
   };
+}
+
+/** One separable toroidal `[1, 2, 1] / 4` blur pass from `src` into `dst` using `sc.tmp`. */
+function blurPass(src: Float32Array, sc: Scratch, dst: Float32Array, size: number): void {
+  const { tmp, m1, p1 } = sc;
+  const last = size - 1;
+  for (let row = 0; row < size * size; row += size) {
+    tmp[row] = (src[row + last] + src[row] * 2 + src[row + 1]) * 0.25;
+    for (let x = 1; x < last; x++) tmp[row + x] = (src[row + x - 1] + src[row + x] * 2 + src[row + x + 1]) * 0.25;
+    tmp[row + last] = (src[row + last - 1] + src[row + last] * 2 + src[row]) * 0.25;
+  }
+  for (let y = 0; y < size; y++) {
+    const ym = m1[y] * size;
+    const y0 = y * size;
+    const yp = p1[y] * size;
+    for (let x = 0; x < size; x++) dst[y0 + x] = (tmp[ym + x] + tmp[y0 + x] * 2 + tmp[yp + x]) * 0.25;
+  }
 }
 
 function computeLayer(src: Uint8Array, srcOff: number, dst: Uint8Array, dstOff: number, size: number, sc: Scratch): void {
@@ -84,7 +96,7 @@ function computeLayer(src: Uint8Array, srcOff: number, dst: Uint8Array, dstOff: 
 
   // Height combines perceptual luminance (cracks/troughs dark, ridges/crests bright) with chroma deviation
   // orthogonal to luminance so coloured mineral veins (copper, iron, uranium, bauxite) gain sculpted relief.
-  const { raw, smooth, broad, tmp } = sc;
+  const { raw, smooth, broad, m1, p1, m2, p2 } = sc;
   let sum = 0;
   for (let i = 0; i < count; i++) {
     const o = srcOff + i * 4;
@@ -130,27 +142,21 @@ function computeLayer(src: Uint8Array, srcOff: number, dst: Uint8Array, dstOff: 
   }
 
   // Multi-scale filtering: `smooth` preserves fine dirt/grass grain & cracks; `broad` captures sand waves & ore masses.
-  blurPass(raw, tmp, smooth, size);
-  blurPass(smooth, tmp, broad, size);
-  blurPass(broad, tmp, raw, size); // reuse `raw` for 3-pass broad height
+  blurPass(raw, sc, smooth, size);
+  blurPass(smooth, sc, broad, size);
+  blurPass(broad, sc, raw, size); // reuse `raw` for 3-pass broad height
 
-  const pow2 = (size & (size - 1)) === 0;
-  const mask = size - 1;
   const slope = (size >= 64 ? 2.8 : 2.1) * strength;
   const strengthByte = clampByte(strength * 255);
-  const step2 = size >= 32 ? 2 : 1;
 
   for (let y = 0; y < size; y++) {
-    const ym1 = (pow2 ? (y - 1) & mask : (y + size - 1) % size) * size;
+    const ym1 = m1[y] * size;
     const y0 = y * size;
-    const yp1 = (pow2 ? (y + 1) & mask : (y + 1) % size) * size;
-    const ym2 = (pow2 ? (y - step2) & mask : (y + size - step2) % size) * size;
-    const yp2 = (pow2 ? (y + step2) & mask : (y + step2) % size) * size;
+    const yp1 = p1[y] * size;
+    const ym2 = m2[y] * size;
+    const yp2 = p2[y] * size;
     for (let x = 0; x < size; x++) {
-      const xm1 = pow2 ? (x - 1) & mask : (x + size - 1) % size;
-      const xp1 = pow2 ? (x + 1) & mask : (x + 1) % size;
-      const xm2 = pow2 ? (x - step2) & mask : (x + size - step2) % size;
-      const xp2 = pow2 ? (x + step2) & mask : (x + step2) % size;
+      const xm1 = m1[x], xp1 = p1[x], xm2 = m2[x], xp2 = p2[x];
 
       // Fine Sobel gradient on `smooth` + broad Sobel gradient on `raw` (3-pass blurred height).
       const fx = (smooth[ym1 + xp1] + 2 * smooth[y0 + xp1] + smooth[yp1 + xp1]
@@ -182,7 +188,7 @@ function computeLayer(src: Uint8Array, srcOff: number, dst: Uint8Array, dstOff: 
 export function buildDepthMaps(pixels: Uint8Array, size: number, layers: number): Uint8Array {
   const layerBytes = size * size * 4;
   const out = new Uint8Array(layers * layerBytes);
-  const sc = makeScratch(size * size);
+  const sc = makeScratch(size);
   for (let l = 0; l < layers; l++) {
     computeLayer(pixels, l * layerBytes, out, l * layerBytes, size, sc);
   }
@@ -192,7 +198,7 @@ export function buildDepthMaps(pixels: Uint8Array, size: number, layers: number)
 /** Builds one `size` × `size` RGBA8 relief/depth+normal tile (for single-layer updates like `paintLayer`). */
 export function buildLayerDepthMap(layerPixels: Uint8Array, size: number): Uint8Array {
   const out = new Uint8Array(size * size * 4);
-  computeLayer(layerPixels, 0, out, 0, size, makeScratch(size * size));
+  computeLayer(layerPixels, 0, out, 0, size, makeScratch(size));
   return out;
 }
 

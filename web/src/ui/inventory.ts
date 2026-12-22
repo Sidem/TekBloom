@@ -4,6 +4,7 @@
 // personal drone orders (`drone-slots.ts`), items left on the ground (`pickup-list.ts`), and box slot locks (`box-locks.ts`).
 
 import './inventory.css';
+import './inventory-narrow.css';
 import type { Game } from '../wasm/engine.js';
 import { BuildMenu } from './crafting';
 import { hasWord, relatedWords } from './craft-terms';

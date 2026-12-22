@@ -28,7 +28,7 @@ fn with_tree(kinds: &[(usize, IVec3)]) -> Sim {
             sim.world.set_block_anywhere_later(at, SAND);
         }
         let world = &mut sim.world;
-        grow(kind, at, height_of(kind, 3), 1337, |p, b, replace| {
+        grow(kind, at, height_of(kind, 3), 1337, crate::worldgen::WORLDGEN_VERSION, |p, b, replace| {
             if replace || world.block_anywhere_or_generate(p) == AIR {
                 world.set_block_anywhere_later(p, b);
             }

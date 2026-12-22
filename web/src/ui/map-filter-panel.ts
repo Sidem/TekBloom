@@ -1,6 +1,6 @@
 // The chips beside the world map that choose what the maps show (the rules and the saved state are map-filter.ts):
 // one chip each for machines, towns, terraforming sites and satellite cover, then a row of chips per ore and per pin
-// kind, with the row's name toggling the whole row. A hidden chip is struck through. To add a group of marks: a
+// kind, each row headed by its name and a button that hides or shows the whole row. A hidden chip is struck through. To add a group of marks: a
 // category in `markCategory` and a line in `GROUPS`.
 
 import './map-filter-panel.css';
@@ -22,6 +22,7 @@ const GROUPS: [category: string, label: string][] = [
 export class FilterPanel {
   readonly el = h('section', 'mf');
   private readonly chips: [HTMLElement, string][] = [];
+  private readonly rows: [HTMLButtonElement, string[]][] = [];
 
   constructor(game: Game, private readonly filter: MapFilter, pinKinds: readonly PinKind[]) {
     const ores = game.ore_guide().trim().split('\n').map((line) => line.split('\t'));
@@ -35,11 +36,13 @@ export class FilterPanel {
     this.refresh();
   }
 
-  /** A row of chips under a name that shows or hides them all. */
+  /** A row of chips under its name, with one button that hides them all, or shows them all while any is hidden. */
   private row(name: string, items: [category: string, label: string, colour: string][]): void {
     const categories = items.map((i) => i[0]);
-    const head = button('mf-name', name, () => this.filter.set(categories, categories.some((c) => !this.filter.shows(c))));
-    head.title = `Show or hide all ${name.toLowerCase()}`;
+    const all = button('mf-all', '', () => this.filter.set(categories, categories.some((c) => !this.filter.shows(c))));
+    this.rows.push([all, categories]);
+    const head = h('div', 'mf-head');
+    head.append(h('span', 'mf-name', name), all);
     const row = h('div', 'mf-row');
     for (const [category, label, colour] of items) row.append(this.chip(category, label, colour));
     this.el.append(head, row);
@@ -54,6 +57,9 @@ export class FilterPanel {
   }
 
   private refresh(): void {
+    for (const [all, categories] of this.rows) {
+      all.textContent = categories.some((c) => !this.filter.shows(c)) ? 'Show all' : 'Hide all';
+    }
     for (const [chip, category] of this.chips) {
       const on = this.filter.shows(category);
       chip.classList.toggle('off', !on);

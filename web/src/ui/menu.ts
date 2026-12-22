@@ -116,6 +116,14 @@ export class Menu {
     this.status.textContent = text;
   }
 
+  /** A warning that stays on the start screen (`say`'s line is soon overwritten): something didn't load. */
+  warn(text: string): void {
+    const line = document.createElement('p');
+    line.className = 'menu-warning';
+    line.textContent = text;
+    this.play.parentElement!.append(line);
+  }
+
   /** The world Play opens: its name and a line of detail. */
   world(name: string, detail: string): void {
     this.worldName.textContent = name;

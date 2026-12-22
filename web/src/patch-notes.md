@@ -4,6 +4,22 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-22 · v0.23.2 · Playtest fixes
+- A machine with one oak log waiting no longer refuses other trees' logs, so Wood Ash from a mixed belt keeps running. The logs take the kind that was there first.
+- Coloured concrete no longer shows up as a locked recipe. It's painted on with the Paint Sprayer, and a search for it now finds that.
+- If the minimap gets switched off with N, a small map button stays in its corner to bring it back. A map picture that went blank also repaints itself now.
+- The world map has Hide all and Show all buttons for ores and for pins.
+- Shift-click in the Build menu uses the personal drone too: it fetches parts from boxes and machines in reach and crafts up to 5, as many as the stock allows.
+- On narrow windows the inventory no longer draws the Build menu over your backpack and hotbar. The sections stack and the screen scrolls.
+- Burning a clump of trees no longer leaves leaves hanging in the air.
+- Long-distance power lines no longer sag into the ground or water, and wires keep a little more clear of hills.
+- Digging sand or other blocks next to water no longer flashes a square pocket of air before the water fills it.
+- Crushers, ore washers, arc furnaces, electrolytic cells, refineries, crackers and chemical plants now have Mk2 and Mk3, at 2 and 3 times the speed and power, so aluminium can go from 10 to 20 or 30 ingots a minute per cell. Mk2 takes purple kits (researched with Mk4 Kits), Mk3 gold kits.
+- Trees have a new shape: limbs fork into smaller and smaller branches and no longer cross into loops, and in a forest each tree keeps its branches to itself. This is for new worlds, older worlds keep their trees.
+- The personal drone has a Mk2 and a Mk3 now, reaching 192 and 512 blocks instead of 64, for when you're far from your base. Mk2 takes purple kits (researched with Mk4 Kits), Mk3 gold kits (Mk5 Kits). The best drone in your pack is the one that flies, and a far trip takes it longer.
+- Water pipes have a limit now: 12 units a second for one network, about what two Mk3 pumps lift. Pumps, pipes and machines that use water show a bar with what's drawn and what's supplied. When there isn't enough, the machines share it evenly and the outlets get what's left. If you hit the limit, build a second network.
+- Sometimes the detailed textures didn't load and the game quietly showed the simple ones instead. A download that fails is tried again now, and if it still doesn't work the start screen says so. The game also starts a bit faster.
+
 ## 2026-12-17 · v0.23.1 · Playtester wishes: power order, pickup list, curved underpasses
 - These all came from a playtester's list, thanks a lot for it.
 - You can choose which generators burn fuel first. The Power tab has a row with the fuel kinds in order (reactors, fuel generators, steam turbines, gas, diesel), move them with the arrows, e.g. nuclear first, then diesel, then coal. Each generator's panel also has First, Normal and Last, which beats the kind order. Sun, wind, water, batteries and beamed power still come before any fuel.

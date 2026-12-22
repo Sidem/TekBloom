@@ -1,8 +1,9 @@
-//! The personal drone (`item::PERSONAL_DRONE`, in the pack): the player's errand runner between them and the boxes
-//! and machines of their base, per player in `Helpers::drone` (core state, saved since version 71).
+//! The personal drone (`DRONES`, Mk1–Mk3, in the pack): the player's errand runner between them and the boxes
+//! and machines of their base, per player in `Helpers::drone` (core state, saved since version 71). The best one in
+//! the pack sets how far from home it reaches (`reach`).
 //!
 //! Orders arrive as `Action::Drone { order, at }` (`at`: the player's cell, the drone's `home`) and queue as [`Job`]s:
-//! - `Fetch { item, count, slot }`: brings that many from the boxes and machines within [`RANGE`] of home (storage
+//! - `Fetch { item, count, slot }`: brings that many from the boxes and machines within [`reach`] of home (storage
 //!   first, then line boxes, then what machines made: `factory/stock.rs`), landing in pack slot `slot` first.
 //! - `Store { item, count, slot }`: takes that many out of the pack (out of `slot` only, when given) to the box
 //!   already holding the item, else an empty one, else a catch-all labelled Misc; never a box on a production line
@@ -25,16 +26,17 @@ mod tests;
 
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::crafting::fetches_for;
-use crate::inventory::Stack;
-use crate::item::{self, ItemId, PERSONAL_DRONE};
+use crate::inventory::{Inventory, Stack};
+use crate::item::{self, ItemId, PERSONAL_DRONE, PERSONAL_DRONE_MK2, PERSONAL_DRONE_MK3};
 use crate::math::IVec3;
 use crate::sim::{PlayerId, Sim, SimEvent};
 use crate::TICK_RATE;
 
 pub use trip::{next_to_put_away, Trip};
 
-/// How far from home, in blocks, the drone reaches for a box or a machine.
-pub const RANGE: i32 = 64;
+/// The personal drone's Mks, and how far from home each reaches for a box or a machine, in blocks.
+pub const DRONES: [ItemId; 3] = [PERSONAL_DRONE, PERSONAL_DRONE_MK2, PERSONAL_DRONE_MK3];
+pub const REACH: [i32; 3] = [64, 192, 512];
 /// Stacks one trip carries.
 pub const CARGO_STACKS: u32 = 6;
 /// Most jobs waiting at once.
@@ -47,6 +49,11 @@ pub const DWELL: u32 = TICK_RATE / 2;
 pub const ANY_SLOT: u16 = u16::MAX;
 /// Sentinel fetch target delivering ready-to-eat meals directly into the player's `hunger.reserve` (`FARM-SCALE`).
 pub const RESERVE_SLOT: u16 = u16::MAX - 1;
+
+/// How far the best drone in the pack reaches; `None` with no drone.
+pub fn reach(inv: &Inventory) -> Option<i32> {
+    (0..DRONES.len()).rev().find(|&t| inv.count(DRONES[t]) > 0).map(|t| REACH[t])
+}
 
 /// Reads a pack slot index (16-bit since save 106, 8-bit before with `u8::MAX` as `ANY_SLOT`).
 pub(super) fn read_slot(r: &mut ByteReader) -> Option<u16> {
@@ -255,9 +262,7 @@ impl Sim {
             }
             DroneOrder::Job(job) => job,
         };
-        if core.inventory.count(PERSONAL_DRONE) == 0 || !job.valid() {
-            return;
-        }
+        let Some(range) = reach(&core.inventory).filter(|_| job.valid()) else { return };
         let note = |note, item| SimEvent::DroneNote { player, note, item };
         if job == Job::PutAway && trip::next_to_put_away(&self.factory, at, &core.inventory, &[]).is_none() {
             self.events.push(note(Note::NothingToPutAway, ItemId::NONE));
@@ -266,7 +271,7 @@ impl Sim {
         let ok = match job {
             Job::Craft { recipe, times } => {
                 let research = &self.factory.research;
-                let stock = |item| self.factory.stock_count(at, item, RANGE);
+                let stock = |item| self.factory.stock_count(at, item, range);
                 match fetches_for(&core.inventory, research, half, recipe, u32::from(times), &stock) {
                     Some(list) if drone.jobs.len() + list.len() < MAX_JOBS => {
                         list.into_iter().all(|(item, count)| drone.push(Job::Fetch { item, count, slot: ANY_SLOT }))
@@ -294,12 +299,10 @@ impl Sim {
         if !core.hunger.auto_eat && !explicit {
             return false;
         }
-        if core.inventory.count(PERSONAL_DRONE) == 0 || core.hunger.reserve.count >= target {
-            return false;
-        }
+        let Some(range) = reach(&core.inventory).filter(|_| core.hunger.reserve.count < target) else { return false };
         let Some(box_pos) = core.hunger.meal_box else { return false };
         // Respect existing personal drone range limit.
-        if (box_pos.x - at.x).abs().max((box_pos.z - at.z).abs()).max((box_pos.y - at.y).abs()) > RANGE {
+        if (box_pos.x - at.x).abs().max((box_pos.z - at.z).abs()).max((box_pos.y - at.y).abs()) > range {
             return false;
         }
         // Avoid duplicate meal-reserve fetches already queued or in flight.
@@ -337,7 +340,7 @@ impl Sim {
                 }
                 continue;
             }
-            if drone.jobs.is_empty() || inv.count(PERSONAL_DRONE) == 0 {
+            if drone.jobs.is_empty() || reach(inv).is_none() {
                 continue;
             }
             if let Job::Craft { recipe, times } = drone.jobs[0] {
@@ -367,7 +370,7 @@ impl Job {
     fn valid(&self) -> bool {
         match *self {
             Job::Fetch { item, count, .. } | Job::Store { item, count, .. } => {
-                count > 0 && item != PERSONAL_DRONE && item::def(item).is_some()
+                count > 0 && !DRONES.contains(&item) && item::def(item).is_some()
             }
             Job::PutAway => true,
             Job::Craft { recipe, times } => times > 0 && (recipe as usize) < crate::recipes::RECIPES.len(),

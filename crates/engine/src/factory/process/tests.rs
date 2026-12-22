@@ -625,6 +625,39 @@ fn bauxite_becomes_batteries_through_a_crusher_a_cell_a_constructor_and_an_assem
 }
 
 #[test]
+fn a_cell_makes_10_20_and_30_ingots_a_minute_as_mk1_2_and_3_and_takes_purple_then_gold_kits() {
+    use crate::item::{GOLD_KIT, VIOLET_KIT};
+    let cell = v(0, 0, 4);
+    for (tier, seconds) in [12.0, 6.0, 4.0].into_iter().enumerate() {
+        let mut f = Factory::default();
+        powered(&mut f);
+        f.place(&mut World::new(1, 2), POLE, v(4, 3, 2), 0, v(4, 3, 2), 2);
+        for x in 3..8 {
+            for z in [1, 3] {
+                f.place(&mut World::new(1, 2), GENERATOR, v(x, 3, z), 0, v(x, 3, z), 1);
+                f.insert(v(x, 3, z), COAL_ORE.into(), 64);
+            }
+        }
+        research_done(&mut f, "Bauxite Processing");
+        f.place(&mut World::new(1, 2), ELECTROLYTIC_CELL, cell, NORTH, cell, 0);
+        for kit in [VIOLET_KIT, GOLD_KIT].into_iter().take(tier) {
+            let step = f.next_upgrade(cell).unwrap();
+            assert_eq!((step.kit, step.kits), (kit, 8), "never a green or blue kit");
+            assert!(f.upgrade(cell));
+        }
+        assert!(f.set_recipe(cell, Some(recipe_for(ALUMINIUM_INGOT))).is_some());
+        assert_eq!(f.insert(cell, CRUSHED_BAUXITE, 15), 15);
+        assert_eq!(f.insert(cell, QUICKLIME, 2), 2);
+        // Two ingots a batch: 10, 20 and 30 a minute. The power grows alike, so an ingot costs the same energy.
+        run(&mut f, seconds - 0.5, |_| {});
+        let made = |f: &Factory| f.processors.iter().find(|p| p.pos == cell).unwrap().out.count(ALUMINIUM_INGOT);
+        assert_eq!((made(&f), f.power.demand[0]), (0, 300 * (tier as u32 + 1)), "Mk{}", tier + 1);
+        run(&mut f, 1.0, |_| {});
+        assert_eq!(made(&f), 2, "Mk{}", tier + 1);
+    }
+}
+
+#[test]
 fn a_chemical_plant_fills_two_acid_batteries_and_gives_the_barrel_back() {
     use crate::item::{ACID_BARREL, EMPTY_BARREL};
     let all = [true; crate::recipes::MACHINE_RECIPES.len()];
@@ -780,4 +813,26 @@ fn food_and_wool_take_only_the_depot_slots_its_goods_leave_free() {
     assert_eq!(depot.room_for(FLOUR, &[]), 2 * flour, "two free slots for flour, the rest kept for plates");
     assert_eq!(depot.insert(FLOUR, 5 * flour, &[]), 2 * flour);
     assert_eq!(depot.insert(IRON_PLATE, slots * stack, &[]), (slots - 2) * stack, "the plates still fit");
+}
+
+#[test]
+fn a_second_wood_tops_up_a_short_batch_instead_of_jamming_the_slot() {
+    // Playtest 2026-12-22: one oak log in a constructor set to Wood Ash (2 logs) refused every other tree's logs.
+    let (oak, pine) = (ItemId::block(crate::block::LOG), crate::wood::item(2, crate::wood::Form::Log));
+    let mut f = Factory::default();
+    powered(&mut f);
+    place(&mut f, CONSTRUCTOR, IVec3::ZERO, 0);
+    assert!(f.set_recipe(IVec3::ZERO, Some(recipe_for(crate::item::WOOD_ASH))).is_some());
+    assert_eq!(f.insert(IVec3::ZERO, oak, 1), 1);
+    assert_eq!(f.insert(IVec3::ZERO, pine, 1), 1, "it joins the short stack");
+    run(&mut f, 3.05, |_| {});
+    assert_eq!(f.constructor_at(IVec3::ZERO).out.count(crate::item::WOOD_ASH), 2);
+
+    // With a batch held, another wood waits, so a mixed belt still makes each wood's own planks.
+    let mut f = Factory::default();
+    powered(&mut f);
+    place(&mut f, CONSTRUCTOR, IVec3::ZERO, 0);
+    assert!(f.set_recipe(IVec3::ZERO, Some(recipe_for(ItemId::block(crate::block::PLANKS)))).is_some());
+    assert_eq!(f.insert(IVec3::ZERO, pine, 1), 1);
+    assert_eq!(f.insert(IVec3::ZERO, oak, 1), 0);
 }

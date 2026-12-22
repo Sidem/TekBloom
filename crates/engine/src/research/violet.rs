@@ -1,5 +1,6 @@
 //! Violet ring (33..60) of [`super::TECHS`].
 
+use crate::block::{ARC_FURNACE, CRUSHER, WASHER};
 use crate::block::{
     ASSEMBLER, BELT, BLAST_FURNACE, CENTRIFUGE, CHEMICAL_PLANT, CONSTRUCTOR, CRACKER, DIESEL_GENERATOR, DRONE_PORT,
     ELECTROLYSER, ELECTROLYTIC_CELL, GAS_PLANT, GAS_TURBINE, GAS_WELL, LAB, LIFT, LOADING_DOCK, LONG_POLE, MINER, POLE,
@@ -8,7 +9,8 @@ use crate::block::{
 };
 use crate::item::{
     BLUE_PACK, EMPTY_BARREL, EXO_FRAME, FLAMETHROWER, GREEN_PACK, HAULER_PACK_MK4, HOVER_PACK, JETPACK, LOCOMOTIVE,
-    PERSONAL_DRONE, PLANNER, RAIL_SIGNAL, RED_PACK, SERVO_BOOTS, TOOL_BELT_MK4, VIOLET_PACK, WAGON, WORK_GLOVES_MK4,
+    PERSONAL_DRONE, PERSONAL_DRONE_MK2, PLANNER, RAIL_SIGNAL, RED_PACK, SERVO_BOOTS, TOOL_BELT_MK4, VIOLET_PACK, WAGON,
+    WORK_GLOVES_MK4,
 };
 use crate::recipes::{
     ACID_BATTERY_ROW, ACID_RECIPE, BARREL_MACHINE_RECIPE, BAUXITE_RECIPES, CARGO_RECIPE, CRACK_RECIPE, DISTIL_RECIPE,
@@ -49,7 +51,8 @@ pub(super) const VIOLET: [Tech; 27] = [
         name: "Mk4 Kits",
         blurb: "Purple kits, made in an assembler, raise belts, underpasses, substations, boxes, miners, smelters, \
                 constructors, assemblers, blast furnaces, labs, seismic thumpers, hauler packs, work gloves and \
-                the Tool Belt to Mk4: five times as fast, 81 pack slots, +100% hand crafting and a rock drill.",
+                the Tool Belt to Mk4: five times as fast, 81 pack slots, +100% hand crafting and a rock drill. Crushers, \
+                washers, arc furnaces, electrolytic cells, refineries, crackers, chemical plants and the personal drone go to Mk2.",
         ring: Ring::Violet,
         wedge: Wedge::Workshop,
         deed: None,
@@ -62,6 +65,7 @@ pub(super) const VIOLET: [Tech; 27] = [
             Unlock::Recipe(HAULER_PACK_MK4),
             Unlock::Recipe(WORK_GLOVES_MK4),
             Unlock::Recipe(TOOL_BELT_MK4),
+            Unlock::Recipe(PERSONAL_DRONE_MK2),
             Unlock::Upgrade(BELT, 3),
             Unlock::Upgrade(LIFT, 3),
             Unlock::Upgrade(UNDERPASS_IN, 3),
@@ -75,6 +79,13 @@ pub(super) const VIOLET: [Tech; 27] = [
             Unlock::Upgrade(BLAST_FURNACE, 3),
             Unlock::Upgrade(LAB, 3),
             Unlock::Upgrade(THUMPER, 1),
+            Unlock::Upgrade(CRUSHER, 1),
+            Unlock::Upgrade(WASHER, 1),
+            Unlock::Upgrade(ARC_FURNACE, 1),
+            Unlock::Upgrade(ELECTROLYTIC_CELL, 1),
+            Unlock::Upgrade(REFINERY, 1),
+            Unlock::Upgrade(CRACKER, 1),
+            Unlock::Upgrade(CHEMICAL_PLANT, 1),
         ],
     },
     Tech {

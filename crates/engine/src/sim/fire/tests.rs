@@ -423,3 +423,104 @@ fn floating_leftover_leaves_burn_with_flamethrower() {
         assert_eq!(sim.block(p), AIR, "floating leaf at {p:?} burned away");
     }
 }
+
+/// Floor at `base`, then a grown tree of each `(kind, offset, height seed)`; returns the sim and the trees' feet.
+fn grove(trees: &[(usize, IVec3, u32)]) -> (Sim, IVec3, Vec<IVec3>) {
+    let mut sim = Sim::new(1337, 2);
+    let base = IVec3::new(400, 180, 400);
+    flat_grass(&mut sim, base, 30);
+    for &(kind, off, h) in trees {
+        let at = base + off;
+        if crate::worldgen::KINDS[kind].ground == block::SAND {
+            sim.world.set_block_anywhere_later(at, block::SAND);
+        }
+        let world = &mut sim.world;
+        crate::worldgen::grow(
+            kind,
+            at,
+            crate::worldgen::height_of(kind, h),
+            1337 + h,
+            crate::worldgen::WORLDGEN_VERSION,
+            |p, b, replace| {
+                if replace || world.block_anywhere_or_generate(p) == AIR {
+                    world.set_block_anywhere_later(p, b);
+                }
+            },
+        );
+    }
+    let feet = trees
+        .iter()
+        .filter_map(|&(_, off, _)| {
+            (1..5).find_map(|up| {
+                let world = &mut sim.world;
+                crate::sim::trunk(|p| world.block_anywhere_or_generate(p), base + off + IVec3::new(0, up, 0))
+            })
+        })
+        .map(|t| t.foot)
+        .collect();
+    (sim, base, feet)
+}
+
+/// Burns the trees standing on `feet`, then counts the leaves no log holds within reach.
+fn burn_and_count_hanging(sim: &mut Sim, base: IVec3, feet: &[IVec3]) -> usize {
+    for &foot in feet {
+        sim.apply(P, Action::Ignite { pos: foot, heat: 0 });
+    }
+    for _ in 0..(CROWN_TICKS + TRUNK_TICKS + 600) {
+        sim.step();
+        sim.events.clear();
+    }
+    assert!(sim.fire.is_empty(), "burns out");
+    let (mut logs, mut leaves) = (Vec::new(), Vec::new());
+    for z in -28..=28 {
+        for y in 1..60 {
+            for x in -28..=28 {
+                let p = base + IVec3::new(x, y, z);
+                let b = sim.block(p);
+                if block::is_tree_wood(b) {
+                    logs.push(p);
+                } else if block::is_leaves(b) {
+                    leaves.push(p);
+                }
+            }
+        }
+    }
+    leaves
+        .iter()
+        .filter(|&&p| {
+            !logs.iter().any(|&l| {
+                let d: IVec3 = l - p;
+                d.x.abs() + d.y.abs() + d.z.abs() <= crate::sim::LEAF_SUPPORT_STEPS
+            })
+        })
+        .count()
+}
+
+/// Grown trees of every real kind, alone and crown to crown, burn without leaving leaves hanging in the air.
+#[test]
+fn burned_trees_leave_no_leaves_hanging() {
+    let kinds = crate::worldgen::KINDS.len();
+    let mut left = Vec::new();
+    for kind in 0..kinds {
+        for h in 0..6 {
+            let (mut sim, base, feet) = grove(&[(kind, IVec3::new(0, 0, 0), h)]);
+            let n = burn_and_count_hanging(&mut sim, base, &feet);
+            if n > 0 {
+                left.push(("alone", kind, h, n));
+            }
+        }
+        for gap in [4, 7] {
+            let other = (kind + 1) % kinds;
+            let (mut sim, base, feet) = grove(&[
+                (kind, IVec3::new(0, 0, 0), 2),
+                (other, IVec3::new(gap, 0, 1), 4),
+                (kind, IVec3::new(2, 0, gap), 5),
+            ]);
+            let n = burn_and_count_hanging(&mut sim, base, &feet);
+            if n > 0 {
+                left.push(("grove", kind, gap as u32, n));
+            }
+        }
+    }
+    assert!(left.is_empty(), "(case, kind, height or gap, leaves left): {left:?}");
+}

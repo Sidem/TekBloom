@@ -37,6 +37,7 @@ use crate::item::{
     UNDERPASS_MK3, UNDERPASS_MK4,
 };
 use crate::item::{RESEARCH_CENTER_MK2, RESEARCH_CENTER_MK3, RESEARCH_CENTER_MK4};
+use crate::{block::*, item::*};
 
 pub struct Family {
     /// The block every tier puts into the world.
@@ -55,6 +56,11 @@ impl Family {
     /// A family whose Mk2 takes green kits, the usual climb.
     const fn new(block: BlockId, items: &'static [ItemId], kits: u32) -> Family {
         Family { block, items, kits, first_kit: 1 }
+    }
+
+    /// A family whose Mk2 takes purple kits: the blue- and violet-science processors, never green or blue kits.
+    const fn late(block: BlockId, items: &'static [ItemId], kits: u32) -> Family {
+        Family { first_kit: 3, ..Family::new(block, items, kits) }
     }
 
     /// The kit colour of tier `tier` (0, Mk1, has none and counts as red): the index into `KITS` and `TIER_COLOURS`.
@@ -113,6 +119,18 @@ pub const FAMILIES: &[Family] = &[
     Family { first_kit: 4, ..Family::new(PUMPJACK, &[ItemId::block(PUMPJACK), PUMPJACK_MK2], 4) },
     // Seismic thumper arrives after Advanced Scanning (violet science): Mk2 takes violet kits, Mk3 gold kits.
     Family { first_kit: 3, ..Family::new(THUMPER, &[THUMPER_ITEM, THUMPER_MK2, THUMPER_MK3], 4) },
+    // The processing machines of blue and violet science: Mk2 takes purple kits, Mk3 gold ones.
+    Family::late(CRUSHER, &[ItemId::block(CRUSHER), CRUSHER_MK2, CRUSHER_MK3], 4),
+    Family::late(WASHER, &[ItemId::block(WASHER), WASHER_MK2, WASHER_MK3], 4),
+    Family::late(ARC_FURNACE, &[ItemId::block(ARC_FURNACE), ARC_FURNACE_MK2, ARC_FURNACE_MK3], 8),
+    Family::late(
+        ELECTROLYTIC_CELL,
+        &[ItemId::block(ELECTROLYTIC_CELL), ELECTROLYTIC_CELL_MK2, ELECTROLYTIC_CELL_MK3],
+        8,
+    ),
+    Family::late(REFINERY, &[ItemId::block(REFINERY), REFINERY_MK2, REFINERY_MK3], 8),
+    Family::late(CRACKER, &[ItemId::block(CRACKER), CRACKER_MK2, CRACKER_MK3], 8),
+    Family::late(CHEMICAL_PLANT, &[ItemId::block(CHEMICAL_PLANT), CHEMICAL_PLANT_MK2, CHEMICAL_PLANT_MK3], 8),
 ];
 
 /// The family block and tier that `item` places, if it is a tiered machine.

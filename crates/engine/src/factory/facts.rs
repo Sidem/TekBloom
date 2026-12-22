@@ -15,7 +15,7 @@ use super::miner::MINER_TIERS;
 use super::miner_burner::COAL_STATS;
 use super::pole::{CABLE_STATS, LONG_LOCAL_LINK, LONG_STATS, POLE_TIERS};
 use super::process::{facts as process_facts, spec};
-use super::pumping::{OUTLET_RATE, PUMP_TIERS};
+use super::pumping::{OUTLET_RATE, PIPE_LIMIT, PUMP_TIERS};
 use super::quarry::{MAX_WIDTH, QUARRY_TIERS};
 use super::storage::BOX_SLOTS;
 use super::tiers::placed_by;
@@ -132,7 +132,10 @@ pub fn facts(item: ItemId) -> Option<Facts> {
             f.stat("Lifts", format!("Up to {} blocks/s (max head {} blocks)", t.rate, t.max_head));
             f.stat("Lift power", format!("+{} kW per block of climb", t.lift_power));
         }
-        PIPE => f.stat("Carries", "Water or steam between machines"),
+        PIPE => {
+            f.stat("Carries", "Water or steam between machines");
+            f.stat("Water limit", format!("{} a second for one network", PIPE_LIMIT / 1000));
+        }
         OUTLET => f.stat("Pours", format!("Up to {OUTLET_RATE} blocks/s (scales with head pressure)")),
         GENERATOR => {
             let t = &GENERATOR_TIERS[tier.min(GENERATOR_TIERS.len() - 1)];

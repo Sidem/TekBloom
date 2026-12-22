@@ -224,3 +224,15 @@ fn mesher_emits_per_face_paint_on_cubes_and_shaped_blocks() {
     let has_yellow_top = shaped.shaped.chunks_exact(3).any(|w| ((w[2] >> 27) & 31) == 5);
     assert!(has_yellow_top, "shaped slab top face carries yellow paint id in w2");
 }
+
+#[test]
+fn retired_dyed_concrete_is_offered_nowhere_as_something_to_make() {
+    // Playtest 2026-12-22: Blue Concrete still showed its old assembler recipe, locked with nothing left to research.
+    let gen = crate::worldgen::WorldGen::new(7);
+    let blue = ItemId::block(BLUE_CONCRETE);
+    let ways = crate::item_guide::ways(&gen, blue);
+    assert!(matches!(ways.as_slice(), [crate::item_guide::Way::Found(t)] if t.contains("Paint Sprayer")), "{ways:?}");
+    let makes_concrete_item =
+        |(machine, r): (bool, usize)| machine && is_legacy_concrete_item(crate::recipes::MACHINE_RECIPES[r].main().0);
+    assert!(!crate::item_guide::uses(ItemId::block(CONCRETE)).into_iter().any(makes_concrete_item));
+}

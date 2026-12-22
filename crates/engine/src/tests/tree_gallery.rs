@@ -65,10 +65,10 @@ fn tree_gallery() {
             }
         };
         if row == 0 {
-            grow(k, ground, height_of(k, 3), SEED, &mut put);
+            grow(k, ground, height_of(k, 3), SEED, crate::worldgen::WORLDGEN_VERSION, &mut put);
             spots.push((k, ground, KINDS[k].log));
         } else {
-            grow_young(k, ground, 5, SEED, &mut put);
+            grow_young(k, ground, 5, SEED, crate::worldgen::WORLDGEN_VERSION, &mut put);
         }
         println!("kind {k} row {row}: x {x} z {z} logs {logs} leaves {leaves}");
     }

@@ -243,7 +243,8 @@ impl Machine for Pipework {
             Part::Pipe if self.fluid == Fluid::Steam => {
                 "Steam pipe\nCarries steam from a boiler's outlet to a turbine's inlet".to_string()
             }
-            Part::Pipe => format!("{network}\nPipes join pumps to outlets and water inlets"),
+            Part::Pipe if self.fluid == Fluid::Mixed => network,
+            Part::Pipe => format!("{}\n{}\n{network}", f.water_bar(self.net), f.pipe_bar(self.net)),
             Part::Pump => {
                 let tier = self.pump_stats();
                 let lift = self.lift();
@@ -271,7 +272,16 @@ impl Machine for Pipework {
                         format!("Full · lift {lift} / {} blocks ({pct}% pressure)", tier.max_head)
                     }
                 };
-                format!("{status}\nHolding {} of {} · needs {} kW\n{network}", self.held, tier.hold, self.power_kw())
+                let budget = match self.fluid {
+                    Fluid::Water => format!("{}\n{}\n", f.water_bar(self.net), f.pipe_bar(self.net)),
+                    _ => String::new(),
+                };
+                format!(
+                    "{status}\n{budget}Holding {} of {} · needs {} kW\n{network}",
+                    self.held,
+                    tier.hold,
+                    self.power_kw()
+                )
             }
             Part::Outlet => {
                 let pct = self.pressure / 10;

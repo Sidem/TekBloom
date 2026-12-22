@@ -6,6 +6,8 @@
 //!   (`Flow::TooHigh`) above `max_head`. Lift power scales strictly with both flow rate and climb height
 //!   (`power + lift * lift_power`, where `lift_power = 7 * rate` kW/block), guaranteeing that lifting water always
 //!   costs more electricity than water wheels can ever recover from its fall (`<= 5.71 kW` per block/s·block).
+//! - **Pipe limit:** the pumps of one network lift at most `PIPE_LIMIT` a second between them, each the same share of
+//!   its own rate (the tiers and the limit: `pump_tiers.rs`).
 //! - **Strict mass conservation (pumps):** Powered pumps with head lift exactly 1 block (8 eighths) per cycle out of
 //!   reachable liquid within `PUMP_RANGE` steps (highest, then farthest — draining full `WATER` blocks or accumulating
 //!   partial `FLOW_1..=FLOW_7` cells up to 8 eighths) into `hold`. The sea refills at or below `SEA_LEVEL`.
@@ -24,29 +26,9 @@ use crate::worldgen::SEA_LEVEL;
 
 use super::pipes::{Flow, Part, Pipework, UNIT};
 use super::power::Power;
+pub use super::pump_tiers::{pump_pressure, PumpTier, OUTLET_RATE, PIPE_LIMIT, PUMP_TIERS};
 use super::{DIRS, FACES};
 
-/// What a pump tier does, Mk1 first.
-pub struct PumpTier {
-    /// Source blocks lifted a second at full power and 0 lift (a divisor of 60, so the ticks are whole).
-    pub rate: u32,
-    /// Units of water it holds for its outlets.
-    pub hold: u32,
-    /// Base kW at 0 lift (flat or downhill).
-    pub power: u32,
-    /// Extra kW per block of vertical lift (`peak_y - pump.y`); `7 * rate` ensures `P_pump > P_hydro` at every height.
-    pub lift_power: u32,
-    /// Maximum vertical lift (in blocks) above the pump before pressure hits zero.
-    pub max_head: u32,
-}
-
-pub const PUMP_TIERS: [PumpTier; 3] = [
-    PumpTier { rate: 2, hold: 2, power: 5, lift_power: 14, max_head: 12 },
-    PumpTier { rate: 4, hold: 4, power: 10, lift_power: 28, max_head: 24 },
-    PumpTier { rate: 6, hold: 6, power: 20, lift_power: 42, max_head: 40 },
-];
-/// Source blocks an outlet can pour a second at 100% pressure.
-pub const OUTLET_RATE: u32 = 4;
 /// How far (in steps through water) pumps and outlets search.
 pub const PUMP_RANGE: u32 = 16;
 /// How far sideways from the cell in front of it an outlet checks for basin room before reporting `Blocked`.
@@ -63,17 +45,6 @@ const UP: IVec3 = IVec3::new(0, 1, 0);
 /// A candidate liquid cell with its deterministic priority key: `(key, pos, block, mass)`.
 type WaterCell = ((i32, u32, [i32; 3]), IVec3, BlockId, u8);
 
-/// Hydraulic pressure (0..=1000‰) a pump at `pump_y` delivers over a pipe network peaking at `peak_y`:
-/// 1000 at 0 lift, linearly down to 250 at `tier.max_head`, and 0 when `lift > tier.max_head`.
-pub fn pump_pressure(pump_y: i32, peak_y: i32, tier: &PumpTier) -> u16 {
-    let lift = (peak_y - pump_y).max(0) as u32;
-    if lift > tier.max_head {
-        0
-    } else {
-        (1000 - (lift * 750) / tier.max_head) as u16
-    }
-}
-
 /// Visual jet flow level (0..=7) sustained by `milli_rate` (milli-blocks/s) exiting an outlet.
 pub fn stream_level_for_rate(milli_rate: u32) -> u8 {
     (milli_rate / FLOW_UNIT_MILLI).min(7) as u8
@@ -89,6 +60,14 @@ pub(super) fn step_pipework(
     part_wettable: &impl Fn(IVec3) -> bool,
     changed: &mut Vec<(IVec3, BlockId)>,
 ) {
+    // What each network's pumps that have room would lift, for the pipe's limit.
+    let net_count = pieces.iter().map(|p| p.net as usize + 1).max().unwrap_or(0);
+    let mut lifting = vec![0u32; net_count];
+    for (p, &pole) in pieces.iter().zip(pole).filter(|(p, _)| p.part == Part::Pump && p.held < p.pump_stats().hold) {
+        let pressure = pump_pressure(p.pos.y, p.peak_y, p.pump_stats());
+        lifting[p.net as usize] += p.pump_stats().lifts(power.speed(pole), pressure);
+    }
+
     // Pass 1: step every pump and record its effective delivery rate (milli-blocks/s).
     let mut pump_flow = vec![0u32; pieces.len()];
     for (i, (p, &pole)) in pieces.iter_mut().zip(pole).enumerate() {
@@ -106,7 +85,11 @@ pub(super) fn step_pipework(
         };
         if p.flow == Flow::Working {
             // Effective delivery scales with BOTH head pressure and electric power share.
-            let eff = tier.rate * speed * u32::from(p.pressure) / 1000;
+            let mut eff = tier.lifts(speed, p.pressure);
+            let asked = lifting[p.net as usize];
+            if asked > PIPE_LIMIT {
+                eff = eff * PIPE_LIMIT / asked;
+            }
             pump_flow[i] = eff;
             let step = eff.max(1);
             p.progress = (p.progress + step).min(UNIT);
@@ -127,12 +110,11 @@ pub(super) fn step_pipework(
             }
         } else if p.flow == Flow::Full && speed > 0 {
             // A full pump waiting on an outlet can still deliver its rated flow as soon as the outlet draws.
-            pump_flow[i] = tier.rate * speed * u32::from(p.pressure) / 1000;
+            pump_flow[i] = tier.lifts(speed, p.pressure);
         }
     }
 
     // Pass 2: count open (pourable) outlets per network so pumped flow splits evenly across them.
-    let net_count = pieces.iter().map(|p| p.net as usize + 1).max().unwrap_or(0);
     let mut open_outlets = vec![0u32; net_count];
     let mut can_pour = vec![false; pieces.len()];
     for o in 0..pieces.len() {
@@ -191,7 +173,7 @@ pub(super) fn step_pipework(
         }
 
         let split = open_outlets[net as usize].max(1);
-        let per_outlet = net_flow / split;
+        let per_outlet = net_flow.min(PIPE_LIMIT) / split;
         let capacity = (OUTLET_RATE * head_p.max(100)).max(1);
         let buffered = pump.is_some_and(|i| pieces[i].held >= 2);
         let step = if per_outlet > 0 && !buffered { per_outlet.min(capacity).max(1) } else { capacity };

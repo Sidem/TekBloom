@@ -13,8 +13,8 @@ use std::f64::consts::{FRAC_PI_4, PI, TAU};
 use crate::block::tex;
 use crate::entities::push_item_model;
 use crate::factory::{push_box, push_framed, Framed};
-use crate::helpers::drone::{Trip, DWELL};
-use crate::item::{self, ItemId, PERSONAL_DRONE};
+use crate::helpers::drone::{reach, Trip, DWELL};
+use crate::item::{self, ItemId};
 use crate::math::{IVec3, Vec3};
 use crate::player::Player;
 use crate::up::{along_up, up_at};
@@ -65,7 +65,7 @@ impl Game {
         let local_eye = self.prev_eye + (self.body().eye() - self.prev_eye) * alpha;
         let ticks = self.sim.tick as f64 + alpha;
         for (i, core) in self.sim.players.iter().enumerate() {
-            let Some(core) = core.as_ref().filter(|c| c.inventory.count(PERSONAL_DRONE) > 0) else { continue };
+            let Some(core) = core.as_ref().filter(|c| reach(&c.inventory).is_some()) else { continue };
             let Some(body) = self.bodies.get(i).and_then(Option::as_ref) else { continue };
             let head = if i == self.local.0 as usize { local_eye } else { body.eye() };
             if self.companions.list.len() <= i {

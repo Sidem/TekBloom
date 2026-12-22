@@ -107,7 +107,7 @@ fn bench_tree_spikes() {
     g.sim.players[0].as_mut().unwrap().inventory.worn[crate::equipment::BELT] = TOOL_BELT_MK3;
     for (kind, k) in KINDS.iter().enumerate() {
         let world = &mut g.sim.world;
-        grow(kind, at, height_of(kind, 3), 1337, |p, b, replace| {
+        grow(kind, at, height_of(kind, 3), 1337, crate::worldgen::WORLDGEN_VERSION, |p, b, replace| {
             if replace || world.block_anywhere_or_generate(p) == AIR {
                 world.set_block_anywhere_later(p, b);
             }

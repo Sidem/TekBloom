@@ -35,7 +35,8 @@
 //! streams like the gas fields;
 //! 15 = natural river headwater springs and standalone highland springs (`rivers.rs`, `springs.rs`) for strictly
 //! mass-conserving finite water;
-//! 16 = FARM-WILD wild volunteer crop plots beside ruins (`ruins.rs`, `cover` layer; zero saved state until touched).
+//! 16 = FARM-WILD wild volunteer crop plots beside ruins (`ruins.rs`, `cover` layer; zero saved state until touched);
+//! 17 = branching trees (`grow/branch.rs`): limbs that fork and never close a loop, within a tree or between two.
 
 mod bearing;
 mod biome;
@@ -83,7 +84,7 @@ use crate::math::{hash2, hash3, smoothstep, unit, IVec3};
 use crate::noise::Perlin;
 
 /// The newest generator version, which new worlds get. A save records its world's own version.
-pub const WORLDGEN_VERSION: u32 = 16;
+pub const WORLDGEN_VERSION: u32 = 17;
 pub const WORLD_HEIGHT_CHUNKS: i32 = 8;
 pub const WORLD_HEIGHT: i32 = WORLD_HEIGHT_CHUNKS * CHUNK_SIZE;
 const SAND_LEVEL: i32 = 60;
@@ -128,6 +129,8 @@ pub struct WorldGen {
     last_pond: Cell<Option<PondCell>>,
     /// Version 9's ruin per region (`ruins.rs`), a cache.
     ruins: ruins::Cache,
+    /// Version 17: whether each tree square grows a limbed tree, which its neighbours ask (`grow/place.rs`). A cache.
+    stands: RefCell<FxHashMap<(i32, i32), bool>>,
 }
 
 impl WorldGen {
@@ -165,6 +168,7 @@ impl WorldGen {
             ponds: RefCell::default(),
             last_pond: Cell::new(None),
             ruins: RefCell::default(),
+            stands: RefCell::default(),
         }
     }
 

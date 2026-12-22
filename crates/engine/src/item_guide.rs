@@ -14,13 +14,14 @@
 //! To add a source no recipe describes: a row in `FOUND`.
 
 use crate::block::{self, BlockId};
+use crate::colour::{legacy_concrete_colour, pigment_of};
 use crate::factory::{first_maker, tenths, tenths_a_minute, tiers};
 use crate::item::{
     ItemId, CATTLE_CRATE, CATTLE_PAIR, CHARCOAL, CHERRIES, CHICKEN_CRATE, CHICKEN_PAIR, COCONUT, COIN, CRUDE_BARREL,
     DIESEL_BARREL, EGGS, LPG_BARREL, MANURE, METHANE_BARREL, MILK, OILY_FISH, PIG_CRATE, PIG_PAIR, POTATO,
     RAW_GAS_BARREL, SCRAP_METAL, SHEEP_CRATE, SHEEP_PAIR, SOYBEANS, STRAW, WHEAT, WHITE_FISH, WOOL,
 };
-use crate::recipes::{Category, MACHINE_RECIPES, RECIPES};
+use crate::recipes::{is_retired_recipe, Category, MACHINE_RECIPES, RECIPES};
 use crate::research::{Research, Unlock, TECHS};
 use crate::wood::Form;
 use crate::worldgen::WorldGen;
@@ -39,6 +40,11 @@ pub enum Way {
 /// Every way to get `item` in the world `gen` makes: found first (the simple way for raw materials), then hand
 /// recipes, then machine recipes in table order.
 pub fn ways(gen: &WorldGen, item: ItemId) -> Vec<Way> {
+    // Dyed concrete is no longer an item to make: its colour is sprayed on the placed block.
+    if let Some(colour) = item.as_block().and_then(legacy_concrete_colour) {
+        let pigment = pigment_of(colour).map_or("pigment", crate::item::name);
+        return vec![Way::Found(format!("Painted in place: spray plain Concrete with a Paint Sprayer and {pigment}."))];
+    }
     let mut out = Vec::new();
     if let Some(text) = found(gen, item) {
         out.push(Way::Found(text));
@@ -46,7 +52,7 @@ pub fn ways(gen: &WorldGen, item: ItemId) -> Vec<Way> {
     out.extend(RECIPES.iter().enumerate().filter(|(_, r)| r.output == item).map(|(i, _)| Way::Hand(i)));
     for (i, r) in MACHINE_RECIPES.iter().enumerate() {
         // A launch's outputs are the empty barrels coming back: not a way to make barrels.
-        if r.category == Category::Launch || !r.outputs.iter().any(|o| o.0 == item) {
+        if r.category == Category::Launch || is_retired_recipe(i as u16) || !r.outputs.iter().any(|o| o.0 == item) {
             continue;
         }
         if let Some(machine) = machine_for(r.category) {
@@ -174,8 +180,10 @@ fn upper_first(s: &str) -> String {
 /// What uses `item`: the hand recipes (`false`, index) and machine recipes (`true`, index) that take it, in table order.
 pub fn uses(item: ItemId) -> Vec<(bool, usize)> {
     let hand = RECIPES.iter().enumerate().filter(|(_, r)| r.inputs.iter().any(|x| crate::wood::like(item, x.0)));
-    let machine =
-        MACHINE_RECIPES.iter().enumerate().filter(|(_, r)| r.inputs.iter().any(|x| crate::wood::like(item, x.0)));
+    let machine = MACHINE_RECIPES
+        .iter()
+        .enumerate()
+        .filter(|&(i, r)| !is_retired_recipe(i as u16) && r.inputs.iter().any(|x| crate::wood::like(item, x.0)));
     hand.map(|(i, _)| (false, i)).chain(machine.map(|(i, _)| (true, i))).collect()
 }
 

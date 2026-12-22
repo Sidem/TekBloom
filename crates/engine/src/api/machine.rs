@@ -10,7 +10,7 @@ use crate::factory;
 use crate::factory::makes;
 use crate::item::ItemId;
 use crate::math::IVec3;
-use crate::recipes::{Category, MACHINE_RECIPES};
+use crate::recipes::{is_retired_recipe, Category, MACHINE_RECIPES};
 use crate::research::Unlock;
 use crate::Game;
 
@@ -107,7 +107,9 @@ impl Game {
 
     /// Indices of the machine recipes the machine block `block` makes.
     pub fn machine_recipes(&self, block: BlockId) -> Vec<u32> {
-        (0..MACHINE_RECIPES.len() as u32).filter(|&i| makes(block, MACHINE_RECIPES[i as usize].category)).collect()
+        (0..MACHINE_RECIPES.len() as u32)
+            .filter(|&i| makes(block, MACHINE_RECIPES[i as usize].category) && !is_retired_recipe(i as u16))
+            .collect()
     }
 
     /// The tech whose research unlocks machine recipe `i`, `-1` if unlocked, or `-2` if locked by a ring threshold.

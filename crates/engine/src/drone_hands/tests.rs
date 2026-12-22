@@ -86,3 +86,16 @@ fn the_drones_home_follows_the_player_while_it_has_work() {
     let home = g.sim.player(g.local).unwrap().helpers.drone.home;
     assert_eq!((home.x, home.z), (start.x + 20, start.z), "moved along");
 }
+
+#[test]
+fn a_bulk_craft_counts_what_the_drone_can_fetch_and_no_more() {
+    let (mut g, spot) = game();
+    let rods = crate::recipes::RECIPES.iter().position(|r| r.output == item::IRON_ROD).unwrap() as u32;
+    let &(input, per) = crate::recipes::RECIPES[rods as usize].inputs.first().unwrap();
+    assert_eq!(g.craftable_times(rods), 0, "nothing in the pack");
+    assert_eq!(g.drone_craft_max(rods, 5), 0, "nothing in reach yet");
+    g.sim.factory.stock(spot, input, 3 * per);
+    assert_eq!(g.drone_craft_max(rods, 5), 3, "as many as the box covers");
+    g.sim.factory.stock(spot, input, 9 * per);
+    assert_eq!(g.drone_craft_max(rods, 5), 5, "never more than asked");
+}

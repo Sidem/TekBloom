@@ -155,7 +155,7 @@ async function main(): Promise<void> {
   const renderer = new Renderer(canvas, viewRadius, instanceFloats, quality.settings.antialias, quality.settings.glow, quality.settings.linearLight);
   const engineTex = new Uint8Array(wasm.memory.buffer, game.texture_ptr(), game.texture_byte_len()).slice();
   // The hand-painted art pack (tools/art) over the engine's generated layers; `?art=off` shows the generated ones.
-  const art = params.get('art') === 'off' ? null : await composeTextures(engineTex, game.texture_size(), game.texture_layers());
+  const art = params.get('art') === 'off' ? null : await composeTextures(engineTex, game.texture_size(), game.texture_layers(), (text) => menu.warn(text));
   const texPixels = art ? art.pixels : engineTex;
   const texSize = art ? art.size : game.texture_size();
   renderer.setTextures(texPixels, texSize, game.texture_layers(), art?.glow ?? null);

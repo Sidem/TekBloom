@@ -69,7 +69,7 @@ fn hour(with_tower: bool) -> (u32, bool) {
     let inlets = Kinds::of(&ps).water;
     for _ in 0..3600 * TICK_RATE {
         pipes[0].held = 2;
-        draw_water(&mut ps, &inlets, &mut pipes);
+        draw_water(&mut ps, &inlets, &mut pipes, 0);
         taken += 2 - pipes[0].held;
         ps[0].run_datacenter(1000);
         assert_ne!(ps[0].status, Status::Overheated, "it never overheats with water");
@@ -99,7 +99,7 @@ fn an_unpowered_tower_or_one_without_water_leaves_the_loop_open() {
         }
         let mut pipes = vec![pump(2)];
         let inlets = Kinds::of(&ps).water;
-        draw_water(&mut ps, &inlets, &mut pipes);
+        draw_water(&mut ps, &inlets, &mut pipes, 0);
         assert!(!ps[0].steam.looped, "fault {fault}");
         assert_eq!(ps[0].steam.water, COOLANT_UNIT, "the datacenter fell back to the pump");
     }

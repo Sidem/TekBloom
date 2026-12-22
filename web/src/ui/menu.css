@@ -115,6 +115,11 @@
 #loading-text:empty {
   display: none;
 }
+.menu-warning {
+  margin: 0;
+  font-size: 12px;
+  color: var(--accent);
+}
 
 #loading-fill {
   height: 100%;

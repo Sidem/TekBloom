@@ -7,6 +7,7 @@
 
 import './item-guide.css';
 import type { Game } from '../wasm/engine.js';
+import { BULK_CRAFT } from './craft-info';
 import { button, h } from './dom';
 import { formatSeconds } from './recipe-rates';
 import type { TodoList } from './todo';
@@ -196,6 +197,8 @@ export class ItemGuide {
       } else if (g.drone_ready() && g.drone_craft_fetches(way.recipe, 1).length > 0) {
         // The parts lie in boxes or machines nearby: the personal drone gathers them (ui/drone.ts).
         foot.append(button('guide-craft', 'Drone: fetch the parts and craft one', () => g.drone_craft(way.recipe, 1)));
+        const reach = g.drone_craft_max(way.recipe, BULK_CRAFT);
+        if (reach > 1) foot.append(button('guide-craft', `Drone: fetch the parts and craft ${reach}`, () => g.drone_craft(way.recipe, reach)));
       } else foot.append(h('span', 'guide-short', ' · Gather what is missing first'));
     } else {
       label.append('In ', this.link(way.machine));

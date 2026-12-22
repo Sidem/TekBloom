@@ -1,5 +1,5 @@
 //! Ids of the items of Milestone 10 and after (chemistry, washing, research centers, nuclear power, gold science), appended
-//! in id order; their rows are the end of `EXTRA` in `item.rs`. To add one: a constant here and its row there.
+//! in id order; their rows are the end of `EXTRA` in `item.rs`, which is full: add new items in `appended.rs`.
 
 use super::ItemId;
 

@@ -9,11 +9,11 @@ use super::kinds::{Crown, Kind, GOLDEN};
 use super::{Plot, BELOW, REACH};
 use crate::math::{hash3, unit, IVec3, Rng};
 
-type V = [f32; 3];
+pub(super) type V = [f32; 3];
 
 /// The least bare trunk under a conifer's lowest whorl or bamboo's leaves: above where a player on the ground reaches, so the logs they
 /// can chop stand clear of needles.
-const CLEAR: i32 = 5;
+pub(super) const CLEAR: i32 = 5;
 /// How far a conifer's needles run on past its limb's wood, along the twigs (blocks): within a leaf's support reach.
 const TWIG: f32 = 2.5;
 
@@ -318,20 +318,20 @@ impl Builder {
 }
 
 /// A unit direction `angle` from upright, turned `az` round.
-fn aim(az: f32, angle: f32) -> V {
+pub(super) fn aim(az: f32, angle: f32) -> V {
     [angle.sin() * az.cos(), angle.cos(), angle.sin() * az.sin()]
 }
 
-fn raise(p: V, by: f32) -> V {
+pub(super) fn raise(p: V, by: f32) -> V {
     [p[0], p[1] + by, p[2]]
 }
 
-fn unit3(d: V) -> V {
+pub(super) fn unit3(d: V) -> V {
     let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-6);
     [d[0] / l, d[1] / l, d[2] / l]
 }
 
-fn cell(p: V) -> IVec3 {
+pub(super) fn cell(p: V) -> IVec3 {
     IVec3::new(p[0].round() as i32, p[1].round() as i32, p[2].round() as i32)
 }
 

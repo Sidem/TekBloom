@@ -164,7 +164,7 @@ export class DroneSlots {
     for (const i of [...this.marked].sort((a, b) => a - b)) {
       const item = g.slot_item(i);
       if (g.slot_count(i) === 0) empty.push(i);
-      else if (item !== g.drone_item()) full.push(i);
+      else if (!g.is_drone_item(item)) full.push(i);
     }
     return { full, empty };
   }

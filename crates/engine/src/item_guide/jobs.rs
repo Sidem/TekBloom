@@ -5,6 +5,7 @@
 //! line by itself. To add a job: a test on the item in [`jobs`], worded as a label of two or three words.
 
 use crate::farm::{crop_of_item, fertiliser_of_item};
+use crate::helpers::drone::{DRONES, REACH};
 use crate::item::{ItemId, WOOL};
 
 /// A nutrient is named when it is at least this share (one in so many) of the fertiliser's richest one.
@@ -29,8 +30,14 @@ pub fn jobs(item: ItemId) -> Vec<String> {
     if crate::food::food(item).is_some() {
         add("Town food");
     }
+    if let Some(t) = DRONES.iter().position(|&d| d == item) {
+        add(&format!("Reaches {} blocks", REACH[t]));
+    }
     if item == WOOL {
         add("Saves a town upkeep");
+    }
+    if item.places().is_some_and(crate::colour::is_paintable) {
+        add("Takes paint (Paint Sprayer)");
     }
     if crate::stock::is_feed_item(item) {
         add("Animal feed");
