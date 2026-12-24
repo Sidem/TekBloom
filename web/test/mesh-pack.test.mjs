@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { packMeshes } from '../../tools/sculta/pack.mjs';
-import { GPU_VERTEX, linearColour, meshMaterials, proxyCube, readMeshPack } from '../src/render/mesh-pack.ts';
+import { GPU_VERTEX, linearColour, meshMaterials, readMeshPack } from '../src/render/mesh-pack.ts';
 
 const arrayBuffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const palette = JSON.parse(readFileSync(new URL('../src/art/mesh-palette.json', import.meta.url), 'utf8'));
@@ -86,19 +86,8 @@ test('the material table encodes colour, glow and kind', () => {
   assert.deepEqual(linearColour('#FFFFFF'), [1, 1, 1]);
 });
 
-test('the 12-triangle LOD proxy is opaque, bounds-centred, and wound outward on every face', () => {
-  const { vertices, indices } = proxyCube(7);
-  assert.equal(indices.length, 36);
-  const v = new DataView(vertices);
-  const xyz = (i, off) => [0, 2, 4].map(a => v.getInt16(i * GPU_VERTEX + off + a, true));
-  for (let i = 0; i < 24; i++) {
-    assert.ok(xyz(i, 0).every(n => Math.abs(n) === 16384));
-    assert.equal(v.getUint8(i * GPU_VERTEX + 14), 7);
-  }
-  for (let i = 0; i < indices.length; i += 3) {
-    const [a, b, c] = [...indices.slice(i, i + 3)].map(n => xyz(n, 0));
-    const u = b.map((n, k) => n - a[k]), w = c.map((n, k) => n - a[k]);
-    const cross = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]];
-    assert.ok(xyz(indices[i], 8).reduce((sum, n, k) => sum + n * cross[k], 0) > 0);
-  }
+test('molten metal is a heat material: it glows its own colour as kind 3', () => {
+  const [r, g, b, w] = meshMaterials(['molten'], palette.materials);
+  assert.ok(r > g && g > b, 'an orange, not the magenta of a missing name');
+  assert.ok(Math.abs(w - (palette.materials.molten.glow + 2 * 3)) < 1e-6);
 });

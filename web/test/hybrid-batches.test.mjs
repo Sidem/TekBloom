@@ -44,14 +44,15 @@ async function setup(beforeLoad = () => {}) {
   return { gl, renderer };
 }
 
-test('static meshes spanning chunks are batched by ID, cached per view, and rebased; distant meshes share a proxy', async () => {
+test('static meshes spanning chunks are batched by ID, cached per view, and rebased; distant ones use their far shape', async () => {
   const { gl, renderer } = await setup(r => r.upsert(1, [0, 0, 0], bounds, record(1.25), 1));
   renderer.upsert(2, [32, 0, 0], bounds, record(2.5), 1);
   renderer.upsert(3, [96, 0, 0], bounds, record(3.75), 1);
   assert.equal(renderer.drawStatic(all, eye, u, prog), 2);
   assert.equal(gl.draws[0].count, 2);
   assert.ok(gl.draws[0].indices > 36);
-  assert.deepEqual(gl.draws[1], { indices: 36, count: 1 });
+  assert.equal(gl.draws[1].count, 1);
+  assert.ok(gl.draws[1].indices > 36 && gl.draws[1].indices < gl.draws[0].indices / 2, 'a simpler shape, not a box');
   assert.equal(new Float32Array(gl.uploads[0].data.buffer)[8], 34.5);
   assert.equal(gl.uploads[0].data[15], 0x7fa12345);
   gl.uploads.length = 0;
@@ -70,7 +71,7 @@ test('static meshes spanning chunks are batched by ID, cached per view, and reba
   assert.equal(renderer.drawStatic(all, eye, u, prog), 0);
 });
 
-test('dynamic batches skip boxes and unknown meshes, use distant proxies, and retain full detail in ghost passes', async () => {
+test('dynamic batches skip boxes and unknown meshes, use far shapes, and retain full detail in ghost passes', async () => {
   const { gl, renderer } = await setup();
   const f = new Float32Array(40), w = new Uint32Array(f.buffer);
   for (const [i, x, mesh] of [[0, 1, id], [1, 4, id], [2, 100, id], [3, 5, 1023]]) {
@@ -78,7 +79,8 @@ test('dynamic batches skip boxes and unknown meshes, use distant proxies, and re
   }
   assert.equal(renderer.drawDynamic(f, 5, u, prog, false), 2);
   assert.equal(gl.draws[0].count, 2);
-  assert.deepEqual(gl.draws[1], { indices: 36, count: 1 });
+  assert.equal(gl.draws[1].count, 1);
+  assert.ok(gl.draws[1].indices < gl.draws[0].indices);
   assert.equal(renderer.drawDynamic(f, 5, u, prog, true), 1);
   assert.deepEqual(gl.draws.at(-1), { indices: gl.draws[0].indices, count: 3 });
   assert.deepEqual(gl.uniforms.at(-1), ['mesh', 0], 'the mesh flag is reset for the next box pass');
@@ -93,7 +95,7 @@ test('a factory-sized synthetic load of actual belt rails retains the open tread
   for (let i = 0; i < 100; i++) words.set(new Uint32Array(record(i % 32, beltId).buffer), i * 8);
   for (let k = 0; k < 46; k++) renderer.upsert(k, [32 * (k % 8), 0, 32 * Math.floor(k / 8)], bounds, cells, 100);
   assert.equal(renderer.drawStatic(all, eye, u, prog), 1);
-  assert.deepEqual(gl.draws, [{ indices: 48 * 3, count: 4600 }], 'no solid bounds proxy over the tread');
+  assert.deepEqual(gl.draws, [{ indices: 48 * 3, count: 4600 }], 'the far view keeps the authored rails');
   assert.equal(gl.draws.reduce((sum, d) => sum + d.count, 0), 4600);
   gl.uploads.length = 0;
   for (let i = 0; i < 60; i++) assert.equal(renderer.drawStatic(all, eye, u, prog), 1);

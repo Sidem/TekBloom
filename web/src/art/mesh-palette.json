@@ -1,5 +1,5 @@
 {
-  "about": "Sculta mesh materials (D-080 brand palette). Recipes name a material; the game colours it from here at runtime, so a change needs no art:build. colour is sRGB hex; glow 0..1 lights it by itself; tier takes the machine's tier colour from the tier-colour setting; status takes the status lamp colour below (dynamic parts only, a static body is always off). See tools/sculta/README.md.",
+  "about": "Sculta mesh materials (D-080 brand palette). Recipes name a material; the game colours it from here at runtime, so a change needs no art:build. colour is sRGB hex; glow 0..1 lights it by itself; tier takes the machine's tier colour from the tier-colour setting; status takes the status lamp colour below (dynamic parts only, a static body is always off); heat glows its own colour while the machine works, dimly while its output is full, and is cold crust otherwise (dynamic parts only, like status). See tools/sculta/README.md.",
   "materials": {
     "ivory": { "colour": "#FBF2DC" },
     "petrol": { "colour": "#153239" },
@@ -14,7 +14,14 @@
     "port_out": { "colour": "#FF8C1A" },
     "tier": { "tier": true },
     "tier_lamp": { "tier": true, "glow": 0.6 },
-    "status_lamp": { "status": true, "glow": 1 }
+    "status_lamp": { "status": true, "glow": 1 },
+    "molten": { "colour": "#FF9C1E", "glow": 0.95, "heat": true },
+    "brick_dark": { "colour": "#74341F" },
+    "mortar": { "colour": "#C9A98C" },
+    "timber": { "colour": "#A8703C" },
+    "timber_light": { "colour": "#C08A50" },
+    "timber_dark": { "colour": "#6B4526" },
+    "rope": { "colour": "#D3BC8C" }
   },
   "status": { "off": "#2E3838", "working": "#5CE65C", "full": "#FFD23F", "problem": "#FF4D3D" }
 }

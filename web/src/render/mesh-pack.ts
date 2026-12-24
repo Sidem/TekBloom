@@ -39,7 +39,7 @@ export function readMeshPack(buffer: ArrayBuffer): MeshPack {
 }
 
 /** One palette entry (art/mesh-palette.json). */
-export interface MeshMaterial { colour?: string; glow?: number; tier?: boolean; status?: boolean }
+export interface MeshMaterial { colour?: string; glow?: number; tier?: boolean; status?: boolean; heat?: boolean }
 
 /** The four status-lamp states a dynamic part's tint carries (`factory/process/hybrid.rs`). */
 export const STATUS_STATES = ['off', 'working', 'full', 'problem'] as const;
@@ -55,33 +55,14 @@ export function linearColour(hex: string): [number, number, number] {
 
 /**
  * The shader's material table for the pack's names: rgb, then w = glow + 2 * kind (kind 0 own colour, 1 tier colour,
- * 2 status lamp). A name the palette lacks shows magenta, so it is seen at once.
+ * 2 status lamp, 3 heat). A name the palette lacks shows magenta, so it is seen at once.
  */
 export function meshMaterials(names: string[], palette: Record<string, MeshMaterial>): Float32Array {
   const table = new Float32Array(names.length * 4);
   names.forEach((name, i) => {
     const m = palette[name];
-    const kind = !m ? 0 : m.status ? 2 : m.tier ? 1 : 0;
+    const kind = !m ? 0 : m.heat ? 3 : m.status ? 2 : m.tier ? 1 : 0;
     table.set([...(m?.colour ? linearColour(m.colour) : m ? [1, 1, 1] : [1, 0, 1]), (m?.glow ?? 0) + 2 * kind], i * 4);
   });
   return table;
-}
-
-/** Bounds-centred cube in the pack's vertex format, carrying the original mesh's main material. */
-export function proxyCube(material: number): { vertices: ArrayBuffer; indices: Uint16Array } {
-  const vertices = new ArrayBuffer(24 * GPU_VERTEX), view = new DataView(vertices), indices = new Uint16Array(36);
-  const axes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-  for (let face = 0; face < 6; face++) {
-    const n = axes[face], a = face >> 1, u = (a + (face % 2 ? 2 : 1)) % 3, v = (a + (face % 2 ? 1 : 2)) % 3;
-    for (let i = 0; i < 4; i++) {
-      const at = (face * 4 + i) * GPU_VERTEX;
-      view.setInt16(at + a * 2, n[a] * 16384, true);
-      view.setInt16(at + u * 2, i === 1 || i === 2 ? 16384 : -16384, true);
-      view.setInt16(at + v * 2, i >= 2 ? 16384 : -16384, true);
-      view.setInt16(at + 8 + a * 2, n[a] * 32767, true);
-      view.setUint8(at + 14, material);
-    }
-    for (let k = 0; k < 6; k++) indices[face * 6 + k] = face * 4 + [0, 1, 2, 0, 2, 3][k];
-  }
-  return { vertices, indices };
 }

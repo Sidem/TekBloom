@@ -17,7 +17,6 @@ pub(super) fn parts(block: BlockId) -> &'static [Part] {
         block::CENTRIFUGE => &CENTRIFUGE,
         block::WASHER => &WASHER,
         block::CONSTRUCTOR => &CONSTRUCTOR,
-        block::PUMP => &PUMP,
         block::FORESTER => &FORESTER,
         _ => &[],
     }
@@ -125,17 +124,4 @@ const CONSTRUCTOR: [Part; 14] = [
     cylinder([0.0, 0.40, 0.0], 0.22, 0.08, tex::MAT_GUNMETAL),
     cylinder([0.0, 0.455, 0.0], 0.16, 0.03, tex::MAT_BRASS),
     frustum([0.34, 0.42, 0.0], 0.09, 0.09, 0.85, tex::LAMP_GREEN),
-];
-
-/// A centrifugal pump: its motor driving the blue volute, water in through the front flange and out of the top.
-const PUMP: [Part; 9] = [
-    part([0.0, -0.46, 0.0], [0.9, 0.08, 0.5], tex::FRAME),
-    bar_x([-0.22, -0.22, 0.0], 0.44, 0.32, tex::MOTOR),
-    bar_x([0.02, -0.22, 0.0], 0.06, 0.12, tex::STEEL),
-    bar_x([0.18, -0.18, 0.0], 0.2, 0.52, tex::PIPE_WATER),
-    bar_x([0.29, -0.18, 0.0], 0.03, 0.53, tex::STEEL),
-    cylinder([0.18, 0.2, 0.1], 0.18, 0.36, tex::PIPE_WATER),
-    cylinder([0.18, 0.39, 0.1], 0.28, 0.04, tex::STEEL),
-    bar_x([0.37, -0.18, 0.0], 0.18, 0.18, tex::PIPE_WATER),
-    bar_x([0.47, -0.18, 0.0], 0.04, 0.28, tex::STEEL),
 ];

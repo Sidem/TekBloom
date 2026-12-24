@@ -97,6 +97,7 @@ pub(super) fn record_smoke(p: &Processor, track: &mut SmokeTrack, centre: Vec3, 
                 1.0,
                 smoke::KIND_CHIMNEY,
             ),
+            AnchorKind::Display => {}
         }
     }
     true

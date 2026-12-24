@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {Game} from '../../web/src/wasm/engine.js';
 import {recipes} from './registry.mjs';
 import {routerGallery,routerFamilies,routerCentre,routerSpots,Y} from './gallery-routers.mjs';
-import {readMeshPack,proxyCube,GPU_VERTEX} from '../../web/src/render/mesh-pack.ts';
+import {readMeshPack,GPU_VERTEX} from '../../web/src/render/mesh-pack.ts';
 import {IconRaster} from '../../web/src/ui/icon-mesh-raster.ts';
 import {boxAxes} from '../../web/src/ui/icon-geometry.ts';
 
@@ -20,7 +20,13 @@ function verifySilhouettes(g,catalog){
     const hex=palette[name]?.colour??'#FFFFFF';
     return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
   });
-  const cube=proxyCube(0), stride=g.item_model_floats();
+  const cube={vertices:new ArrayBuffer(8*GPU_VERTEX),indices:[]}, corners=new DataView(cube.vertices);
+  for(let i=0;i<8;i++)for(let a=0;a<3;a++)corners.setInt16(i*GPU_VERTEX+a*2,i>>a&1?16384:-16384,true);
+  for(let a=0;a<3;a++)for(const s of [0,1]){
+    const u=1<<(a+1)%3, w=1<<(a+2)%3, o=s<<a, q=o|u, r=o|u|w, t=o|w;
+    cube.indices.push(...(s?[o,q,r,o,r,t]:[o,r,q,o,t,r])); // wound outward on both sides
+  }
+  const stride=g.item_model_floats();
   const render=name=>{
     const item=catalog.find(i=>g.item_name(i)===name);assert(item!==undefined,name);
     const info=g.item_icon(item), model=g.item_model(item), px=64;

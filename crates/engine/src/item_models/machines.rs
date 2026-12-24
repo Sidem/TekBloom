@@ -1,12 +1,12 @@
 //! Icons of machines whose placed model does not say what they are at hotbar size (`placed.rs` draws the rest), each
 //! built after the real thing's silhouette: a cooling tower's waisted shell, a turbine's bladed rotor, a headframe's
-//! wheel on its tower, a winch's drum and hook, an outlet pouring water, a water wheel's paddles, a coil of cable.
+//! wheel on its tower, a winch's drum and hook, a coil of cable.
 //! The plant machines (pumpjack, centrifuge, washer, constructor) are in `machines_plant.rs`.
 //! Judged blind at 40 px (DEV_PLAN change log 2026-10-30). Parts back to front, floor at -0.5; add a const and a row.
 
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_8};
+use std::f32::consts::FRAC_PI_2;
 
-use super::shapes::{bar_x, cylinder, frustum, Build};
+use super::shapes::{bar_x, cylinder, Build};
 use super::{part, turned, Axis, Form, Part};
 use crate::block::{self, tex};
 use crate::item::ItemId;
@@ -23,8 +23,6 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         block::TURBINE => &TURBINE,
         block::HOIST => &HEADFRAME,
         block::WINCH => &WINCH,
-        block::OUTLET => &OUTLET,
-        block::WATER_WHEEL => &WATER_WHEEL,
         block::CABLE => &CABLE,
         block::LOGIC_BENCH => &LOGIC_BENCH,
         _ => {
@@ -152,71 +150,10 @@ const fn bar_z(c: [f32; 3], len: f32, d: f32, layer: u16) -> Part {
     Part { center: c, size: [d, d, len], yaw: 0.0, tex: [layer; 3], form: Form::Round(Axis::Z, 1.0) }
 }
 
-/// A water pipe on a post turning down to a nozzle, water falling from it into a pool.
-const OUTLET: [Part; 7] = [
-    part([-0.3, -0.17, 0.0], [0.06, 0.6, 0.06], tex::FRAME),
-    cylinder([0.1, -0.475, 0.02], 0.62, 0.04, tex::WATER),
-    bar_x([-0.2, 0.17, 0.0], 0.56, 0.2, tex::PIPE_WATER),
-    bar_x([-0.47, 0.17, 0.0], 0.04, 0.28, tex::STEEL),
-    cylinder([0.08, 0.08, 0.0], 0.2, 0.38, tex::PIPE_WATER),
-    frustum([0.08, -0.14, 0.0], 0.24, 0.08, 0.7, tex::STEEL),
-    cylinder([0.08, -0.31, 0.0], 0.13, 0.32, tex::WATER),
-];
-
 /// Cosine and sine of k eighths of a turn.
 const EIGHTHS: [(f32, f32); 8] = {
     const H: f32 = std::f32::consts::FRAC_1_SQRT_2;
     [(1.0, 0.0), (H, H), (0.0, 1.0), (-H, H), (-1.0, 0.0), (-H, -H), (0.0, -1.0), (H, -H)]
-};
-
-/// A wooden wheel turning on its axle between two posts over a stream: spokes and rim boards on both faces, eight
-/// paddles between them.
-const WATER_WHEEL: [Part; 36] = {
-    const R: f32 = 0.36;
-    const Y: f32 = -0.04;
-    let mut out = [super::shapes::EMPTY; 36];
-    out[0] = part([0.0, -0.47, 0.0], [0.4, 0.06, 1.0], tex::WATER);
-    out[1] = part([-0.24, -0.22, 0.0], [0.06, 0.56, 0.08], tex::HANDLE);
-    let mut n = 2;
-    // The back face, the paddles, then the front face.
-    let mut side = 0;
-    while side < 3 {
-        let mut k = 0;
-        while k < 8 {
-            let (c, s) = EIGHTHS[k];
-            let a = k as f32 * std::f32::consts::FRAC_PI_4;
-            if side == 1 {
-                out[n] = lean([0.0, Y + R * c, R * s], [0.3, 0.13, 0.03], 0.0, a, tex::PLANKS);
-                n += 1;
-            } else {
-                let x = if side == 0 { -0.12 } else { 0.12 };
-                // A rim board halfway between two paddles, and a spoke on every other one.
-                let (c2, s2) = EIGHTHS[(k + 1) % 8];
-                let (mc, ms) = ((c + c2) * 0.5, (s + s2) * 0.5);
-                out[n] = lean(
-                    [x, Y + 0.42 * mc / 0.924, 0.42 * ms / 0.924],
-                    [0.03, 0.04, 0.3],
-                    0.0,
-                    a + FRAC_PI_8,
-                    tex::HANDLE,
-                );
-                n += 1;
-                if k % 2 == 0 {
-                    out[n] = lean([x, Y, 0.0], [0.03, 0.8, 0.03], 0.0, a, tex::HANDLE);
-                    n += 1;
-                }
-            }
-            k += 1;
-        }
-        if side == 1 {
-            out[n] = bar_x([0.0, Y, 0.0], 0.52, 0.07, tex::STEEL);
-            n += 1;
-        }
-        side += 1;
-    }
-    out[n] = part([0.24, -0.22, 0.0], [0.06, 0.56, 0.08], tex::HANDLE);
-    assert!(n + 1 == 36, "the water wheel's part count does not match its parts");
-    out
 };
 
 /// A coil of orange power cable lying on the ground, three turns, its lead running out to a plug with brass pins.

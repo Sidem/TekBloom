@@ -1,34 +1,28 @@
-//! The water wheel's dynamic 3D model and visual water interaction (presentation only): a steel axle, iron-banded
-//! wooden hub, dual circular oak shroud rims (12 felloes each), closed inner sole-board drum, 8 radial spokes per
-//! face, and 12 pitched wooden paddles turning smoothly in the direction pushed by falling water.
+//! The water wheel's dynamic 3D model and visual water interaction (presentation only): the authored `wheel` mesh of
+//! `factory::sculta` (axle, hub, spokes, shrouds, sole drum and 12 straight paddles in one rigid piece) turning smoothly
+//! about its axle in the direction pushed by falling water.
 //!
 //! When falling water hits one side (`Store::hydro_mask`), the descending buckets on that side visibly carry blue
 //! water (`tex::WATER`) down and spill it at the bottom, while animated water droplets and white spray foam burst
 //! where the waterfall strikes the paddles and pours into the tailrace.
 //!
 //! Geometry: model units are blocks, origin the 3×1×3 footprint's centre, axle along Z (`+z` front), `+x` right,
-//! `+y` up. Every rotating box uses `[axle, radial, tangential]` as its `push_framed` axes so `axle.y == 0` always,
+//! `+y` up. Every water pocket uses `[axle, radial, tangential]` as its `push_framed` axes so `axle.y == 0` always,
 //! avoiding gimbal lock at every angle and facing.
 
 use std::f64::consts::{PI, TAU};
 
-use crate::block::tex;
+use crate::block::{tex, WATER_WHEEL};
 use crate::math::{anim_sin, Vec3};
 use crate::TICK;
 
-use super::super::super::render::{push_box, push_framed, push_shape, Axis, Form, Framed};
-use super::super::super::smoke;
+use super::super::super::render::{push_box, push_framed, push_mesh, Framed, INSTANCE_FLOATS, PITCH};
+use super::super::super::{sculta, smoke};
 use super::super::Processor;
 
-/// Number of rim segments, sole-board planks, and paddles around the wheel.
-const SEGMENTS: usize = 12;
-/// Radial positions (in blocks) of the sole-board drum, shroud rims, paddle centres and water pockets.
-const R_SOLE: f64 = 0.99;
-const R_RIM: f64 = 1.16;
-const R_PADDLE: f64 = 1.21;
+/// Paddles around the wheel, and the radius (in blocks) of the water pockets between them.
+const PADDLES: usize = 12;
 const R_WATER: f64 = 1.18;
-/// Slight forward pitch of each wooden paddle (radians) so it reads as a real bucket blade.
-const PADDLE_CANT: f64 = 0.16;
 /// Splash droplet lifetime (seconds).
 const SPLASH_LIFE: f64 = 0.55;
 const SPILL_LIFE: f64 = 0.65;
@@ -42,10 +36,8 @@ pub fn draw(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64
     let right_mask = (p.store.hydro_mask >> 4) & 0x07;
     let driven = (left_mask > 0) ^ (right_mask > 0);
     let mut m = Model { out, centre, yaw: f64::from(yaw) };
-    m.axle_and_hub();
-    m.spokes(theta);
-    m.rims_and_drum(theta);
-    m.paddles_and_water(theta, left_mask, right_mask, driven);
+    m.wheel(theta);
+    m.pockets(theta, left_mask, right_mask, driven);
     if left_mask != 0 || right_mask != 0 {
         let seed = smoke::seed(p.pos);
         m.water_effects(left_mask, right_mask, driven, time, seed);
@@ -59,78 +51,33 @@ struct Model<'a> {
 }
 
 impl Model<'_> {
-    /// Central steel axle passing through both pillow-block bearings, wooden nave (hub), and twin iron binding rings.
-    fn axle_and_hub(&mut self) {
-        let axle = Form::Round(Axis::Z, 1.0);
-        push_shape(self.out, axle, self.centre, self.yaw as f32, [0.18, 0.18, 0.98], [tex::STEEL; 3], false);
-        let hub_tex = [tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP];
-        push_shape(self.out, axle, self.centre, self.yaw as f32, [0.54, 0.54, 0.60], hub_tex, false);
-        for z in [-0.23, 0.23] {
-            let at = self.point([0.0, 0.0, z]);
-            push_shape(self.out, axle, at, self.yaw as f32, [0.58, 0.58, 0.07], [tex::MAT_GUNMETAL; 3], false);
-        }
+    /// The rigid wheel turned by `theta` about its axle (its own z): roll, then the machine's yaw.
+    fn wheel(&mut self, theta: f64) {
+        let Some(wheel) = sculta::variant(WATER_WHEEL, "wheel", 0) else { return };
+        push_mesh(self.out, self.centre, self.yaw as f32, 0.0, wheel.size, wheel.id, tex::MAT_METAL, 0);
+        let rec = self.out.len() - INSTANCE_FLOATS;
+        self.out[rec + PITCH + 1] = theta as f32;
     }
 
-    /// Four full-diameter oak spokes on each face (8 radial arms per side), slightly staggered in Z inside the hub.
-    fn spokes(&mut self, theta: f64) {
-        for &face_z in &[-0.20, 0.20] {
-            for k in 0..4 {
-                let a = theta + k as f64 * (PI / 4.0);
-                let z = face_z + (k as f64 - 1.5) * 0.004;
-                self.wheel_box([0.0, 0.0, z], a, [0.06, 2.26, 0.09], [tex::HANDLE; 3]);
+    /// Water filling the buckets that go down on the driven side.
+    fn pockets(&mut self, theta: f64, left_mask: u8, right_mask: u8, driving: bool) {
+        if !driving {
+            return;
+        }
+        let step = TAU / PADDLES as f64;
+        let (drive_x, active_mask) = if left_mask > 0 { (-1.0, left_mask) } else { (1.0, right_mask) };
+        let catch_y = highest_tier(active_mask) + 0.48;
+        for k in 0..PADDLES {
+            // Each pocket sits just on the upper side of its descending paddle.
+            let a = theta + k as f64 * step - drive_x * (step * 0.28);
+            let (px, py) = (R_WATER * a.cos(), R_WATER * a.sin());
+            if px * drive_x > 0.15 && py <= catch_y && py > -1.25 {
+                let spill = ((py + 1.25) / 0.42).clamp(0.0, 1.0);
+                let fill = spill.min(((catch_y - py) / 0.25).clamp(0.35, 1.0)) as f32;
+                self.wheel_box([px, py, 0.0], a, [0.45, 0.24 * fill, 0.19 * fill], [tex::WATER; 3]);
             }
         }
     }
-
-    /// Dual circular oak shroud rims (12 felloes per side) and the closed wooden sole-board drum between them.
-    fn rims_and_drum(&mut self, theta: f64) {
-        let step = TAU / SEGMENTS as f64;
-        for k in 0..SEGMENTS {
-            let a = theta + (k as f64 + 0.5) * step;
-            let (c, s) = (a.cos(), a.sin());
-            let stagger = if k % 2 == 0 { 0.002 } else { -0.002 };
-            // Front and back circular oak shroud felloes.
-            for &face_z in &[-0.27, 0.27] {
-                self.wheel_box([R_RIM * c, R_RIM * s, face_z + stagger], a, [0.06, 0.19, 0.63], [tex::HANDLE; 3]);
-            }
-            // Inner sole-board plank forming the water-tight backing drum behind the buckets.
-            let drum_w = if k % 2 == 0 { 0.48 } else { 0.474 };
-            self.wheel_box([R_SOLE * c, R_SOLE * s, 0.0], a, [drum_w, 0.06, 0.54], [tex::PLANKS; 3]);
-        }
-    }
-
-    /// Twelve pitched wooden paddles around the circumference, plus water fills inside the descending wet-side buckets.
-    fn paddles_and_water(&mut self, theta: f64, left_mask: u8, right_mask: u8, driving: bool) {
-        let step = TAU / SEGMENTS as f64;
-        let drive_x: f64 = match (driving, left_mask > 0, right_mask > 0) {
-            (true, true, false) => -1.0,
-            (true, false, true) => 1.0,
-            _ => 0.0,
-        };
-        let active_mask = if drive_x < 0.0 { left_mask } else { right_mask };
-        let top_tier = highest_tier(active_mask);
-        let catch_y = top_tier + 0.48;
-        // Cant the paddles slightly toward the falling water when driven; keep neutral cant at rest.
-        let cant = if drive_x > 0.0 { -PADDLE_CANT } else { PADDLE_CANT };
-
-        for k in 0..SEGMENTS {
-            let a = theta + k as f64 * step;
-            let (c, s) = (a.cos(), a.sin());
-            self.wheel_box([R_PADDLE * c, R_PADDLE * s, 0.0], a + cant, [0.49, 0.42, 0.06], [tex::PLANKS; 3]);
-
-            if drive_x != 0.0 {
-                // Position the water pocket just on the upper side of the descending paddle.
-                let pocket_a = a - drive_x * (step * 0.28);
-                let (px, py) = (R_WATER * pocket_a.cos(), R_WATER * pocket_a.sin());
-                if px * drive_x > 0.15 && py <= catch_y && py > -1.25 {
-                    let spill = ((py + 1.25) / 0.42).clamp(0.0, 1.0);
-                    let fill = spill.min(((catch_y - py) / 0.25).clamp(0.35, 1.0)) as f32;
-                    self.wheel_box([px, py, 0.0], pocket_a, [0.45, 0.24 * fill, 0.19 * fill], [tex::WATER; 3]);
-                }
-            }
-        }
-    }
-
     /// Animated water impact splashes where waterfalls strike the paddles and tailrace spill foam underneath.
     fn water_effects(&mut self, left_mask: u8, right_mask: u8, driving: bool, time: f64, seed: f64) {
         // Impact spray on each side that has falling water (even when stalled on both sides).

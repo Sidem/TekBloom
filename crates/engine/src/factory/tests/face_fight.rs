@@ -328,7 +328,7 @@ fn miners_draw_no_faces_that_fight_and_animate_visibly() {
     }
 }
 
-/// Smelters (burner Mk1 and electric Mk3) and Constructors (Mk1) in all 4 facings, idle, working across
+/// Smelters (burner Mk1 and Mk2, electric Mk3 and Mk5) and Constructors (Mk1) in all 4 facings, idle, working across
 /// cycle phases, and output-full: zero face-fighting, zero fake-round boxes, live flames/molten pour on smelters,
 /// and plunging hydraulic ram + impact sparks + input/output workpiece on constructors.
 #[test]
@@ -348,9 +348,13 @@ fn smelters_and_constructors_draw_no_faces_that_fight_and_animate_visibly() {
         .position(|r| r.category == Category::Pressing && r.main().0 == IRON_PLATE)
         .expect("iron plate pressing recipe") as u16;
 
-    for (block, tier, recipe) in
-        [(SMELTER, 0u8, smelt_iron), (SMELTER, 2u8, smelt_iron), (CONSTRUCTOR, 0u8, press_plate)]
-    {
+    for (block, tier, recipe) in [
+        (SMELTER, 0u8, smelt_iron),
+        (SMELTER, 1u8, smelt_iron),
+        (SMELTER, 2u8, smelt_iron),
+        (SMELTER, 4u8, smelt_iron),
+        (CONSTRUCTOR, 0u8, press_plate),
+    ] {
         for facing in 0..4u8 {
             let (mut world, mut f) = (World::new(1, 2), Factory { by_hand: true, ..Factory::default() });
             let pos = IVec3::new(0, 64, 0);
@@ -387,10 +391,10 @@ fn smelters_and_constructors_draw_no_faces_that_fight_and_animate_visibly() {
                 if block == SMELTER && status == Status::Working {
                     let has_flame = out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == tex::PLUME_FLAME as f32);
                     assert!(has_flame, "working smelter should draw dancing hearth flames");
-                    if tier >= 2 {
-                        let has_coil = out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == tex::COPPER_INGOT as f32);
-                        assert!(has_coil, "electric smelter should draw copper induction coils");
-                    }
+                    // Mk1 has bellows in place of the blower wheel; only Mk5 melts by plasma.
+                    let has = |t: u16| out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == f32::from(t));
+                    assert_eq!(has(tex::MAT_BRASS), tier >= 1, "Mk{} blower wheel", tier + 1);
+                    assert_eq!(has(tex::LAMP_BLUE), tier == 4, "Mk{} plasma", tier + 1);
                 }
                 if block == CONSTRUCTOR && status == Status::Working && (progress_share - 0.42).abs() < 0.01 {
                     let has_flash = out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == tex::LAMP_BLUE as f32);

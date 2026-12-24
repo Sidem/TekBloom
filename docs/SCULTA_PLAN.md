@@ -45,7 +45,7 @@ Each step is one task, one session or two, finished green with `npm run check` a
    slide) and hinge on the working clock, and smoke anchors. A progress driver and the other anchor kinds arrive with
    their first user (SCULTA-ICONS uses the bounds-based grasp for machines), each one variant in `sculta/mod.rs` and its use in `hybrid.rs`.
 5. **SCULTA-DRAW, renderer scaling.** One instance buffer per mesh id across chunks, no per-frame allocation, meshes
-   in the ghost and red ghost passes and in shadows, and a distance LOD (an authored low recipe or the box proxy).
+   in the ghost and red ghost passes and in shadows, and a distance LOD (simplified from the full mesh, `render/mesh-lod.ts`).
    Set budgets per class (belt pieces, items on belts, common machines, rare machines) from measurements with
    `scripts/bench-flight.mjs` and `frame-bench.mjs` on the bench save. Done when a factory of pilots and Sculta belts
    stays inside the frame budget and "a standing scene remeshes nothing" still holds.
@@ -68,7 +68,8 @@ Each step is one task, one session or two, finished green with `npm run check` a
     and Constructor Mk1–Mk5 now have authored families and a `--starter-power` gallery + verification
     pass; Torch, Sign, Camp Stove and Bed complete section 1 with a `--camp` gallery + verification
     pass. Section 2 begins with Blast Furnace Mk1–Mk5, Crusher Mk1–Mk3, Ore Washer Mk1–Mk3, Boiler
-    and Steam Turbine (`--industry` gallery + verification pass).
+    and Steam Turbine (`--industry` gallery + verification pass), then Pump Mk1–Mk3, Pipe, Outlet and
+    Water Wheel (`--water` gallery + verification pass).
 6. **SCULTA-ICONS, one model everywhere.** Icons, held items, dropped items and items on belts come from the mesh:
    either the icon painter draws meshes, or the build bakes an icon atlas from Sculta's iso view export. Grip comes
    from the hand anchor or the mesh bounds (`avatars/grasp.rs`). Done when the held Smelter matches the placed one.

@@ -27,7 +27,8 @@ const idsFile = new URL('./ids.json', import.meta.url);
 //   copies   1, 2 or 4: the part repeated by quarter turns about the machine's vertical centre axis.
 const MOTION = { kind: ['spin', 'slide', 'hinge'], defaults: { amp: 0, base: 0, rest: 0, axis: [1, 0, 0], copies: 1, stagger: 0 } };
 // ANCHOR: a named point. kind 'smoke' is a chimney mouth that smokes while the machine works; `size` scales the puffs.
-const ANCHOR = ['smoke'];
+// 'display' is where the product display's plate rests (its floor); without one it floats just above the body's top.
+const ANCHOR = ['smoke', 'display'];
 
 const vec = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 function motion(m, where) {

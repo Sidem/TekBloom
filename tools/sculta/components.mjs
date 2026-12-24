@@ -1,6 +1,6 @@
 // Shared TekBloom palette and parametric component vocabulary. Sculta coordinates: Z up.
 import {readFileSync} from 'node:fs';
-/** An authored Sculta source in families/, e.g. read('smelter') for families/smelter.sculta. */
+/** An authored Sculta source in families/, e.g. read('assembler') for families/assembler.sculta. */
 export const read = name => readFileSync(new URL('./families/'+name+'.sculta', import.meta.url), 'utf8');
 /** Join recipe statements, skipping empty and false parts. */
 export const join = (...parts) => parts.flat(Infinity).filter(Boolean).join('\n');
@@ -32,6 +32,8 @@ export function cyl(name, r, h, at, mat, seg=12, axis='z') {
 export function pipe(name, r, inner, h, at, mat, seg=12) {
   return name+' = pipe('+r+','+inner+','+h+',segs='+seg+') | move'+tuple(at)+material(mat);
 }
+/** A part from any Sculta expression, e.g. solid('lid', 'cone(.2,.1,.3,segs=12) | rot(0,90,0)', 'steel'). */
+export const solid = (name, expr, mat) => name+' = '+expr+material(mat);
 export function repeat(count, fn) { return Array.from({length:count}, (_,i)=>fn(i)); }
 export function omit(source, names) {
   return source.split(/\r?\n/).filter(line=>!names.includes(line.split(' = ')[0])).join('\n');

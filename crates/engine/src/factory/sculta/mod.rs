@@ -58,6 +58,8 @@ pub(crate) struct Moving {
 pub(crate) enum AnchorKind {
     /// A chimney mouth: smokes while the machine works, puffs scaled by `size`.
     Smoke,
+    /// Where the product display's plate rests; without one it stands just above the body's top.
+    Display,
 }
 
 /// A named point on a machine.
@@ -87,6 +89,11 @@ pub(crate) fn parts(block: BlockId, tier: u8) -> impl Iterator<Item = &'static M
 /// The anchors of `block` at `tier` (none when it has no Sculta anchors).
 pub(crate) fn anchors(block: BlockId, tier: u8) -> &'static [Anchor] {
     at_tier(meshes::anchors(block), tier).copied().unwrap_or(&[])
+}
+
+/// The floor of the product display on `block`'s body at `tier`, when its recipe names one.
+pub(crate) fn display_floor(block: BlockId, tier: u8) -> Option<[f64; 3]> {
+    anchors(block, tier).iter().find(|a| a.kind == AnchorKind::Display).map(|a| a.at)
 }
 
 /// Whether `block` smokes from an anchor at any tier.

@@ -82,6 +82,12 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
             Mesh { id: 165, centre: [-0.016, 0.04375, 0.0], size: [0.832, 0.8475, 0.8] },
             Mesh { id: 166, centre: [-0.016, 0.04375, 0.0], size: [0.832, 0.8475, 0.8] },
         ],
+        block::OUTLET => &[
+            Mesh { id: 172, centre: [0.0, 0.001846, 0.14691], size: [0.43, 0.596308, 0.723821] },
+        ],
+        block::PIPE => &[
+            Mesh { id: 173, centre: [0.0, 0.0, 0.0], size: [0.32, 1.0, 0.32] },
+        ],
         block::POWER_BELT => &[
             Mesh { id: 93, centre: [0.0, 0.42, 0.0], size: [1.0, 0.84, 1.0] },
             Mesh { id: 94, centre: [0.0, 0.42, 0.0], size: [1.0, 0.84, 1.0] },
@@ -96,6 +102,11 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
             Mesh { id: 119, centre: [0.0, 0.5375, 0.0], size: [0.72, 2.075, 0.38] },
             Mesh { id: 120, centre: [0.0, 0.5375, 0.0], size: [0.72, 2.075, 0.38] },
             Mesh { id: 121, centre: [0.0, 0.5375, 0.0], size: [0.72, 2.075, 0.46] },
+        ],
+        block::PUMP => &[
+            Mesh { id: 180, centre: [0.0, -0.0275, 0.0], size: [0.86, 0.925, 0.86] },
+            Mesh { id: 181, centre: [0.0, -0.0275, 0.0], size: [0.86, 0.925, 0.86] },
+            Mesh { id: 182, centre: [0.0, -0.0275, 0.0], size: [0.86, 0.925, 0.86] },
         ],
         block::RESEARCH_CENTER => &[
             Mesh { id: 3, centre: [0.0, 0.025, 0.0], size: [1.87, 1.65, 1.87] },
@@ -114,11 +125,11 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
             Mesh { id: 141, centre: [0.0, -0.01, -0.0535], size: [1.96, 0.98, 0.173] },
         ],
         block::SMELTER => &[
-            Mesh { id: 1, centre: [0.003, 0.23225, 0.0175], size: [0.879, 1.1645, 0.925] },
-            Mesh { id: 5, centre: [-0.0095, 0.2825, 0.0175], size: [0.904, 1.265, 0.925] },
-            Mesh { id: 6, centre: [-0.0095, 0.1875, 0.0175], size: [0.904, 1.075, 0.925] },
-            Mesh { id: 7, centre: [-0.0095, 0.23, 0.0175], size: [0.904, 1.16, 0.925] },
-            Mesh { id: 8, centre: [-0.0095, 0.28375, 0.0175], size: [0.904, 1.2675, 0.925] },
+            Mesh { id: 1, centre: [-0.002, 0.2525, 0.015], size: [0.956, 1.185, 0.93] },
+            Mesh { id: 5, centre: [0.0, 0.2875, 0.015], size: [0.9, 1.255, 0.93] },
+            Mesh { id: 6, centre: [-0.02, 0.171, 0.015], size: [0.94, 1.022, 0.93] },
+            Mesh { id: 7, centre: [0.0, 0.259, 0.01], size: [0.92, 1.198, 0.94] },
+            Mesh { id: 8, centre: [0.0, 0.249, 0.01], size: [0.92, 1.178, 0.94] },
         ],
         block::SPLITTER => &[
             Mesh { id: 74, centre: [0.0, -0.03375, 0.0], size: [0.94, 0.9325, 0.94] },
@@ -127,11 +138,11 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
             Mesh { id: 170, centre: [-0.05, 0.1225, 0.0], size: [2.8, 1.845, 1.44] },
         ],
         block::STORAGE => &[
-            Mesh { id: 97, centre: [0.0, 0.0, 0.0], size: [0.95, 1.0, 0.986] },
-            Mesh { id: 98, centre: [0.0, 0.0, 0.0], size: [0.95, 1.0, 0.986] },
-            Mesh { id: 99, centre: [0.0, 0.0, 0.0], size: [0.95, 1.0, 0.986] },
-            Mesh { id: 100, centre: [0.0, 0.0, 0.0], size: [0.95, 1.0, 0.986] },
-            Mesh { id: 101, centre: [0.0, 0.0, 0.0], size: [0.95, 1.0, 0.986] },
+            Mesh { id: 97, centre: [0.0, 0.0, 0.0], size: [0.978, 1.0, 0.946] },
+            Mesh { id: 98, centre: [0.0, 0.0, 0.0], size: [0.96, 1.0, 0.999] },
+            Mesh { id: 99, centre: [0.0, 0.0, 0.0], size: [0.94, 1.0, 0.94] },
+            Mesh { id: 100, centre: [0.0, 0.0, 0.0], size: [0.964, 1.0, 0.968] },
+            Mesh { id: 101, centre: [0.0, 0.0, 0.0], size: [0.972, 1.0, 0.996] },
         ],
         block::TORCH => &[
             Mesh { id: 143, centre: [0.0, -0.0705, 0.0], size: [0.192, 0.733, 0.192] },
@@ -141,6 +152,9 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
             Mesh { id: 64, centre: [0.0, 0.335, 0.0], size: [1.0, 0.67, 1.0] },
             Mesh { id: 65, centre: [0.0, 0.335, 0.0], size: [1.0, 0.67, 1.0] },
             Mesh { id: 66, centre: [0.0, 0.335, 0.0], size: [1.0, 0.67, 1.0] },
+        ],
+        block::WATER_WHEEL => &[
+            Mesh { id: 186, centre: [0.0, -0.6535, 0.0], size: [1.68, 1.693, 0.99] },
         ],
         _ => &[],
     }
@@ -190,6 +204,26 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
                 Mesh { id: 62, centre: [0.0, 0.025, 0.2], size: [0.5, 0.11, 0.4] },
             ]),
         ],
+        block::PIPE => &[
+            ("steam", &[
+                Mesh { id: 174, centre: [0.0, 0.0, 0.0], size: [0.32, 1.0, 0.32] },
+            ]),
+            ("mixed", &[
+                Mesh { id: 175, centre: [0.0, 0.0, 0.0], size: [0.29, 1.0, 0.29] },
+            ]),
+            ("arm", &[
+                Mesh { id: 176, centre: [0.0, 0.25, 0.0], size: [0.32, 0.5, 0.32] },
+            ]),
+            ("arm_steam", &[
+                Mesh { id: 177, centre: [0.0, 0.25, 0.0], size: [0.32, 0.5, 0.32] },
+            ]),
+            ("arm_mixed", &[
+                Mesh { id: 178, centre: [0.0, 0.25, 0.0], size: [0.29, 0.5, 0.29] },
+            ]),
+            ("hub", &[
+                Mesh { id: 179, centre: [0.0, 0.0, 0.0], size: [0.361401, 0.38, 0.361401] },
+            ]),
+        ],
         block::CABLE => &[
             ("arm", &[
                 Mesh { id: 117, centre: [0.0, 0.28, 0.0], size: [0.096, 0.42, 0.096] },
@@ -228,6 +262,11 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
                 Mesh { id: 68, centre: [0.0, 0.335, -0.4], size: [0.96, 0.67, 0.2] },
                 Mesh { id: 69, centre: [0.0, 0.335, -0.4], size: [0.96, 0.67, 0.2] },
                 Mesh { id: 70, centre: [0.0, 0.335, -0.4], size: [0.96, 0.67, 0.2] },
+            ]),
+        ],
+        block::WATER_WHEEL => &[
+            ("wheel", &[
+                Mesh { id: 187, centre: [0.0, 0.0, 0.0], size: [2.84, 2.84, 0.985] },
             ]),
         ],
         _ => &[],
@@ -319,6 +358,13 @@ pub(super) fn parts(id: BlockId) -> &'static [&'static [Moving]] {
                 Moving { mesh: Mesh { id: 169, centre: [0.0, 0.04, 0.0], size: [0.5, 0.26, 0.5] }, motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.15, 0.0], axis: [1.0, 0.0, 0.0], rate: 5.6, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
             ],
         ],
+        block::PUMP => &[
+            &[
+                Moving { mesh: Mesh { id: 183, centre: [0.0, 0.004, 0.0], size: [0.31, 0.055, 0.31] }, motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.462, 0.0], axis: [1.0, 0.0, 0.0], rate: 10.0, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 184, centre: [0.0, 0.004, 0.0], size: [0.31, 0.055, 0.298468] }, motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.462, 0.0], axis: [1.0, 0.0, 0.0], rate: 12.0, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 185, centre: [0.0, 0.004, 0.0], size: [0.31, 0.055, 0.31] }, motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.462, 0.0], axis: [1.0, 0.0, 0.0], rate: 14.0, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+            ],
+        ],
         block::RESEARCH_CENTER => &[
             &[
                 Moving { mesh: Mesh { id: 4, centre: [0.0, 0.258, -0.00875], size: [0.56, 0.584, 0.2275] }, motion: Motion { kind: Kind::Hinge, pivot: [0.0, 0.28, 0.57], axis: [1.0, 0.0, 0.0], rate: 1.8, amp: 0.035, base: 0.39, rest: -0.5, copies: 4, stagger: 0.0 } },
@@ -338,11 +384,18 @@ pub(super) fn parts(id: BlockId) -> &'static [&'static [Moving]] {
         ],
         block::SMELTER => &[
             &[
-                Moving { mesh: Mesh { id: 21, centre: [0.0, 0.0115, 0.0], size: [0.136, 0.058, 0.136] }, motion: Motion { kind: Kind::Spin, pivot: [0.23, 0.45, 0.29], axis: [1.0, 0.0, 0.0], rate: 1.3, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
-                Moving { mesh: Mesh { id: 22, centre: [0.0, 0.0115, 0.0], size: [0.15, 0.058, 0.15] }, motion: Motion { kind: Kind::Spin, pivot: [0.23, 0.45, 0.29], axis: [1.0, 0.0, 0.0], rate: 1.9, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
-                Moving { mesh: Mesh { id: 23, centre: [0.0, 0.0115, 0.0], size: [0.192, 0.058, 0.192] }, motion: Motion { kind: Kind::Spin, pivot: [0.23, 0.45, 0.29], axis: [1.0, 0.0, 0.0], rate: 2.5, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
-                Moving { mesh: Mesh { id: 24, centre: [0.0, 0.0115, 0.0], size: [0.206, 0.058, 0.206] }, motion: Motion { kind: Kind::Spin, pivot: [0.23, 0.45, 0.29], axis: [1.0, 0.0, 0.0], rate: 3.0999999999999996, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
-                Moving { mesh: Mesh { id: 25, centre: [0.0, 0.0115, 0.0], size: [0.22, 0.058, 0.22] }, motion: Motion { kind: Kind::Spin, pivot: [0.23, 0.45, 0.29], axis: [1.0, 0.0, 0.0], rate: 3.7, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 188, centre: [0.0, 0.043, -0.1775], size: [0.15, 0.146, 0.365] }, motion: Motion { kind: Kind::Hinge, pivot: [-0.415, -0.01, 0.08], axis: [1.0, 0.0, 0.0], rate: 3.2, amp: 0.13, base: 0.17, rest: 0.03, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 189, centre: [0.0, 0.03275, 0.134], size: [0.29, 0.0895, 0.312] }, motion: Motion { kind: Kind::Hinge, pivot: [0.13, 0.555, -0.16], axis: [1.0, 0.0, 0.0], rate: 1.6, amp: 0.3, base: -0.42, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 190, centre: [0.0, -0.0115, 0.0], size: [0.484, 0.112, 0.1] }, motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.6, -0.1], axis: [1.0, 0.0, 0.0], rate: 1.1, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 191, centre: [0.0, -0.01, 0.0], size: [0.62, 0.49, 0.468] }, motion: Motion { kind: Kind::Hinge, pivot: [0.0, 0.49, -0.1], axis: [1.0, 0.0, 0.0], rate: 0.9, amp: 0.42, base: 0.42, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 192, centre: [0.0, 0.125, 0.009], size: [0.33, 0.29, 0.058] }, motion: Motion { kind: Kind::Hinge, pivot: [0.0, 0.335, 0.315], axis: [1.0, 0.0, 0.0], rate: 0.8, amp: 0.1, base: 0.42, rest: -0.8, copies: 4, stagger: 0.35 } },
+            ],
+            &[
+                Moving { mesh: Mesh { id: 193, centre: [0.0, 0.012, 0.003614], size: [0.132, 0.071455, 0.139227] }, motion: Motion { kind: Kind::Spin, pivot: [-0.17, 0.445, 0.04], axis: [1.0, 0.0, 0.0], rate: 0.12, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 194, centre: [0.0, 0.012, 0.0], size: [0.2, 0.071455, 0.2] }, motion: Motion { kind: Kind::Spin, pivot: [0.13, 0.525, -0.02], axis: [1.0, 0.0, 0.0], rate: 0.15, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 195, centre: [0.0, 0.002, 0.0], size: [0.376, 0.02, 0.376] }, motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.572, -0.1], axis: [1.0, 0.0, 0.0], rate: -0.35, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 196, centre: [0.0, 0.0, 0.0], size: [0.176, 0.016, 0.096] }, motion: Motion { kind: Kind::Slide, pivot: [0.0, 0.248, 0.175], axis: [0.0, 1.0, 0.0], rate: 0.9, amp: 0.006, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+                Moving { mesh: Mesh { id: 197, centre: [0.0, 0.002, 0.0], size: [0.464, 0.02, 0.464] }, motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.298, 0.0], axis: [1.0, 0.0, 0.0], rate: 0.25, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
             ],
         ],
         block::TURBINE => &[
@@ -379,11 +432,11 @@ pub(super) fn anchors(id: BlockId) -> &'static [&'static [Anchor]] {
             &[Anchor { kind: AnchorKind::Smoke, at: [-0.26, 0.95, -0.26], size: 0.4 }],
         ],
         block::SMELTER => &[
-            &[Anchor { kind: AnchorKind::Smoke, at: [-0.26, 0.84, -0.28], size: 0.5 }],
-            &[Anchor { kind: AnchorKind::Smoke, at: [-0.26, 0.84, -0.28], size: 0.5 }],
-            &[],
-            &[],
-            &[],
+            &[Anchor { kind: AnchorKind::Smoke, at: [-0.17, 0.86, -0.24], size: 0.5 }, Anchor { kind: AnchorKind::Display, at: [0.11, 0.4025, -0.04], size: 1.0 }],
+            &[Anchor { kind: AnchorKind::Smoke, at: [-0.18, 0.93, -0.27], size: 0.5 }, Anchor { kind: AnchorKind::Display, at: [-0.165, 0.445, 0.02], size: 1.0 }],
+            &[Anchor { kind: AnchorKind::Display, at: [-0.32, 0.682, -0.1], size: 1.0 }],
+            &[Anchor { kind: AnchorKind::Display, at: [0.0, 0.858, -0.1], size: 1.0 }],
+            &[Anchor { kind: AnchorKind::Display, at: [0.0, 0.838, -0.32], size: 1.0 }],
         ],
         block::TURBINE => &[
             &[Anchor { kind: AnchorKind::Smoke, at: [0.02, 0.94, 0.0], size: 0.42 }],
@@ -395,4 +448,4 @@ pub(super) fn anchors(id: BlockId) -> &'static [&'static [Anchor]] {
 /// Every block with Sculta meshes, for tests.
 #[cfg(test)]
 #[rustfmt::skip]
-pub(super) const ALL: &[BlockId] = &[block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::FILTER, block::LIFT, block::MERGER, block::MINER, block::WASHER, block::POWER_BELT, block::CABLE, block::POLE, block::RESEARCH_CENTER, block::LAB, block::SIGN, block::SMELTER, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN];
+pub(super) const ALL: &[BlockId] = &[block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::FILTER, block::LIFT, block::MERGER, block::MINER, block::WASHER, block::OUTLET, block::PIPE, block::POWER_BELT, block::CABLE, block::POLE, block::PUMP, block::RESEARCH_CENTER, block::LAB, block::SIGN, block::SMELTER, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN, block::WATER_WHEEL];

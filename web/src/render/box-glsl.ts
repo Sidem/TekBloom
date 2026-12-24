@@ -20,7 +20,7 @@ layout(location = 3) in uint a_w7;     // light (or a beacon's tint), taper, uv 
 layout(location = 4) in vec3 a_meshNormal;
 layout(location = 5) in float a_meshMaterial; // index into u_meshMat (render/mesh-pack.ts)
 uniform bool u_mesh;
-// Mesh materials (art/mesh-palette.json): linear rgb, w = glow + 2 * kind (0 own colour, 1 tier colour, 2 status lamp).
+// Mesh materials (art/mesh-palette.json): linear rgb, w = glow + 2 * kind (0 own colour, 1 tier colour, 2 status lamp, 3 heat).
 // A mesh instance's tint is its side texture layer: tier in bits 0..2, status lamp in bits 3..4 (factory/render.rs).
 uniform vec4 u_meshMat[${MESH_MATERIALS}];
 uniform vec3 u_meshTier[8];
@@ -99,6 +99,13 @@ void main() {
     vec4 lamp = u_meshStatus[(tint >> 3u) & 3u];
     v_meshColor = lamp.rgb;
     v_meshGlow *= lamp.a;
+  } else if (matKind == 3.0) {
+    // Molten metal and embers: lit while the machine works, dim while its output is full, else a cold crust. Scaled so
+    // the self-lit colour (shaders.ts) stops at full red: any brighter and the tone curve washes it to pink.
+    uint state = (tint >> 3u) & 3u;
+    float heat = state == 1u ? 1.0 : (state == 2u ? 0.35 : 0.0);
+    v_meshColor = mix(vec3(0.025, 0.021, 0.02), mat.rgb * 0.62, heat);
+    v_meshGlow *= heat;
   }
 
   // Yaw turns local -Z towards (sin, 0, -cos), matching the player's look direction. Most boxes have zero pitch/roll.

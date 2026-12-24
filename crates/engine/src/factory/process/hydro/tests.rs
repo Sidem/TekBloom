@@ -143,16 +143,26 @@ fn it_gives_only_what_the_grid_lacks_and_follows_the_water_each_tick() {
 #[test]
 fn visual_model_spins_and_adds_water_buckets_and_splashes_when_wet() {
     let (mut f, mut world) = plant();
+    // The wheel is one mesh whose roll is its turn.
+    let mesh = crate::factory::sculta::variant(WATER_WHEEL, "wheel", 0).unwrap().id;
+    let roll = |out: &[f32]| {
+        let wheel = out.chunks_exact(INSTANCE_FLOATS).find(|r| r[11] as u32 >> crate::factory::MESH_SHIFT == mesh);
+        wheel.expect("the wheel is drawn")[13]
+    };
     let mut dry_out = Vec::new();
     draw_model(wheel(&f), &mut dry_out, Vec3::ZERO, 0.0);
     let dry_count = dry_out.len() / INSTANCE_FLOATS;
-    assert!(dry_count > 50, "wheel model should have rich circular geometry, got {dry_count}");
-
+    assert_eq!(roll(&dry_out), 0.0, "a dry wheel rests");
     pour_column(&mut world, -1, 0, 3);
     tick(&mut f, &mut world, 30);
     let mut wet_out = Vec::new();
     draw_model(wheel(&f), &mut wet_out, Vec3::ZERO, 0.25);
     let wet_count = wet_out.len() / INSTANCE_FLOATS;
+    let turn = wheel(&f).store.wheel_angle + (0.25 / crate::TICK).fract() * wheel(&f).store.wheel_spin;
+    assert!(
+        turn != 0.0 && (f64::from(roll(&wet_out)) - turn * std::f64::consts::TAU).abs() < 1e-4,
+        "it turns with its water"
+    );
     assert!(wet_count > dry_count, "wet wheel should emit bucket water fills & splashes ({wet_count} vs {dry_count})");
 }
 

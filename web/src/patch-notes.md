@@ -4,6 +4,13 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-24 · v0.23.4 · New smelters, storage boxes and water machines
+- Every smelter Mk is now its own kind of furnace with a glowing hearth: a brick bloomery with bellows, a shaft furnace, an induction crucible, a tilting converter and a plasma crucible.
+- Storage Box Mk1–Mk5 are five different containers now: a plank crate, an iron-bound trunk, a freight container, a drawer cabinet and a vault.
+- Redesigned the Pump Mk1–Mk3, Pipe, Outlet and Water Wheel. Pipes are blue for water and orange for steam, and a red collar marks a network where the two got mixed.
+- Machines and power poles far away keep their shape and colours. They used to turn into plain boxes past 64 blocks.
+- Fixed Play in the worlds list sometimes opening the world you were just in instead of the one you picked.
+
 ## 2026-12-22 · v0.23.3 · Redesigned 3D machines, belts and starter gear
 - Redesigned all starter logistics and production machines in TekBloom's colours: straight, corner and sloped belts, belt lifts and drops, straight and curved underpasses, power belts, splitters, mergers, filters and belt ejectors.
 - Redesigned the Burner Miner, Miner Mk1–Mk5, Storage Box Mk1–Mk5, Power Pole Mk1–Mk4 (standing and wall-mounted), Power Cable, Coal Generator Mk1–Mk2, Research Lab Mk1–Mk4, Constructor Mk1–Mk5, Torch, Sign, Camp Stove and Bed, each with live animated parts driven by actual machine status.

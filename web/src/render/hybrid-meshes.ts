@@ -1,11 +1,12 @@
-// Cross-chunk Sculta batches: one GPU instance buffer per visible mesh (or material proxy) and view. Static views
+// Cross-chunk Sculta batches: one GPU instance buffer per visible mesh (or its far shape, mesh-lod.ts) and view. Static views
 // retain GPU data while their visible chunk/LOD membership is unchanged; dynamic draws reuse their packed scratch
 // storage and rotate GPU slots. Chunk centres are rebased before upload, preserving precision far from the origin.
 import { boxInFrustum } from './mat4.ts';
 import { authoredId, farMeshBounds, MeshRecords, MESH_LOD_SQUARED, RecordReader } from './hybrid-records.ts';
 import {
-  GPU_VERTEX, linearColour, MESH_MATERIALS, meshMaterials, proxyCube, readMeshPack, STATUS_STATES, type MeshMaterial,
+  GPU_VERTEX, linearColour, MESH_MATERIALS, meshMaterials, readMeshPack, STATUS_STATES, type MeshMaterial,
 } from './mesh-pack.ts';
+import { farShape } from './mesh-lod.ts';
 import palette from '../art/mesh-palette.json' with { type: 'json' };
 
 import { fetchMeshPack } from './mesh-pack-fetch.ts';
@@ -27,7 +28,11 @@ interface MaterialUniforms { mat: Location; tier: Location; status: Location; se
 type Uniforms = { u_mesh: Location; u_round: Location; u_offset: Location };
 type Vec3 = readonly [number, number, number];
 interface Batch { vao: WebGLVertexArrayObject; instances: WebGLBuffer }
-interface Geometry { buffer: WebGLBuffer; index: WebGLBuffer; verts: number; proxy?: Geometry }
+/** `source` waits for the first far view of a complex mesh, which turns it into `far`. */
+interface Geometry {
+  buffer: WebGLBuffer; index: WebGLBuffer; verts: number;
+  source?: { vertices: ArrayBuffer; indices: Uint16Array }; far?: Geometry;
+}
 interface Chunk { origin: Vec3; bounds: number[]; words: Uint32Array }
 interface Group { mesh: Geometry; records: MeshRecords; slots: Batch[]; next: number }
 
@@ -105,31 +110,23 @@ export class HybridMeshes {
     }
     const named = palette.materials as Record<string, MeshMaterial>;
     this.materials = meshMaterials(pack.materials.slice(0, MESH_MATERIALS), named);
-    const proxies = new Map<number, Geometry>();
     for (const mesh of pack.meshes) {
       const model = this.geometry(mesh.vertices, mesh.indices);
-      // Small authored meshes already act as their own low LOD. In particular a belt's
-      // combined rail bounds would otherwise become a solid cube covering its tread.
-      if (mesh.indices.length > 72 * 3) {
-        // One 12-triangle bounds proxy per material, shared by every mesh of that material. Prefer non-emissive finishes.
-        const counts = new Uint32Array(pack.materials.length), bytes = new Uint8Array(mesh.vertices);
-        for (const i of mesh.indices) counts[bytes[i * GPU_VERTEX + 14]]++;
-        let material = 0, best = -1;
-        for (let i = 0; i < counts.length; i++) {
-          const score = counts[i] * (named[pack.materials[i]]?.glow ? 0.01 : 1);
-          if (score > best) { material = i; best = score; }
-        }
-        let proxy = proxies.get(material);
-        if (!proxy) {
-          const data = proxyCube(material);
-          proxy = this.geometry(data.vertices, data.indices);
-          proxies.set(material, proxy);
-        }
-        model.proxy = proxy;
-      }
+      // A small mesh is its own far shape: merging its few vertices could close a belt's open tread.
+      if (mesh.indices.length > 72 * 3) model.source = mesh;
       this.models.set(mesh.id, model);
     }
     this.loaded = true;
+  }
+
+  /** What to draw of `model` past the LOD distance, made the first time it is needed. */
+  private farOf(model: Geometry): Geometry {
+    if (model.source) {
+      const { vertices, indices } = farShape(model.source.vertices, model.source.indices);
+      model.source = undefined;
+      model.far = this.geometry(vertices, indices);
+    }
+    return model.far ?? model;
   }
 
   private bindMaterials(prog: WebGLProgram): void {
@@ -215,7 +212,7 @@ export class HybridMeshes {
       const c = view.visible[k], x = c.origin[0] - ax, y = c.origin[1] - ay, z = c.origin[2] - az;
       for (let i = 0; i < c.words.length; i += this.stride) {
         const model = this.models.get(authoredId(c.words[i + 6]));
-        if (model) view.groups.append(view.far[k] && model.proxy ? model.proxy : model, c.words, i, x, y, z);
+        if (model) view.groups.append(view.far[k] ? this.farOf(model) : model, c.words, i, x, y, z);
       }
     }
     for (const g of view.groups.active) {
@@ -265,7 +262,7 @@ export class HybridMeshes {
       const model = this.models.get(id);
       if (!model) continue;
       const x = records[at], y = records[at+1], z = records[at+2];
-      const mesh = !fullDetail && model.proxy && x*x + y*y + z*z > MESH_LOD_SQUARED ? model.proxy : model;
+      const mesh = !fullDetail && x*x + y*y + z*z > MESH_LOD_SQUARED ? this.farOf(model) : model;
       groups.append(mesh, words, start + at);
     }
     if (!groups.active.length) return 0;

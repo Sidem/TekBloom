@@ -5,6 +5,7 @@
 //! machine's ports are openings drawn from its footprint (`port_mouth.rs`).
 
 use crate::block::tex;
+use crate::factory::sculta::display_floor;
 use crate::math::{anim_sin, Vec3};
 use crate::TICK;
 
@@ -283,7 +284,10 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             Look::Feed if p.progress == 0 => continue,
             Look::Feed => [tex::WHEAT_GRAIN; 3],
             Look::Product => {
-                at.y += display_lift(p, part);
+                match display_floor(p.spec.block, p.tier) {
+                    Some([x, y, z]) => at = local_sc(centre, sy, cy, [x, y + f64::from(part.size[1]) / 2.0, z]),
+                    None => at.y += display_lift(p, part),
+                }
                 super::display::draw(p, out, at, yaw, part.size, time);
                 continue;
             }

@@ -9,6 +9,7 @@
 
 import { Game } from '../wasm/engine.js';
 import type { Pins } from '../ui/pins';
+import { latestStamp } from './latest';
 import { newWorld, pack, type WorldMeta, type WorldStore } from './store';
 
 const AUTOSAVE_MS = 60_000;
@@ -154,7 +155,7 @@ export class Session {
  * the page, which then opens it. */
 export async function switchTo(store: WorldStore, session: Session | null, meta: WorldMeta): Promise<void> {
   await session?.finish();
-  await store.put({ ...meta, updated: Date.now() });
+  await store.put({ ...meta, updated: latestStamp(await store.list()) });
   location.assign(soloUrl());
 }
 

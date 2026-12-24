@@ -177,7 +177,7 @@ fn no_part_covers_the_studs() {
 /// clear above the body at every Mk (the Assembler's Mk2+ bodies used to poke into it), and never floats needlessly.
 #[test]
 fn the_product_display_stands_above_every_mk_of_a_sculta_body() {
-    use crate::factory::sculta::body;
+    use crate::factory::sculta::{body, display_floor};
     let sculpted: Vec<&ProcessSpec> = SPECS.iter().filter(|s| body(s.block, 0).is_some()).collect();
     assert!(sculpted.iter().any(|s| s.block == crate::block::ASSEMBLER));
     for spec in sculpted {
@@ -186,6 +186,18 @@ fn the_product_display_stands_above_every_mk_of_a_sculta_body() {
             let floor = f64::from(lo(slot, 1));
             for tier in 0..5 {
                 let body = body(block, tier).unwrap();
+                if let Some([x, y, z]) = display_floor(block, tier) {
+                    // Its recipe gives it a place: inside the cells across, and on the body, not in the air over it.
+                    let [w, d, _] = spec.footprint.size.map(|n| f64::from(n) / 2.0);
+                    let half = f64::from(slot.size[0]) / 2.0;
+                    let at = format!("block {block} Mk{}", tier + 1);
+                    assert!(
+                        x.abs() + half <= w + 1e-6 && z.abs() + half <= d + 1e-6,
+                        "{at}: display outside its cells"
+                    );
+                    assert!(y <= body.centre[1] + f64::from(body.size[1]) / 2.0 + 1e-3, "{at}: display floats");
+                    continue;
+                }
                 let top = body.centre[1] + f64::from(body.size[1]) / 2.0;
                 let raised = floor + lift_over(Some(top), slot);
                 assert!(

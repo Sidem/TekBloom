@@ -133,7 +133,8 @@ fn machines_drawn_after_real_things_have_outlines_of_their_own() {
         .map(|&b| (b, item::def(ItemId::block(b)).unwrap().name, fitted_mask(ItemId::block(b))))
         .collect();
     for &b in &LOOKALIKES {
-        assert!(icon_boxes(ItemId::block(b)).len() > 1, "block {b} is still a plain cube");
+        let modelled = sculta::body(b, 0).is_some() || icon_boxes(ItemId::block(b)).len() > 1;
+        assert!(modelled, "block {b} is still a plain cube");
     }
     let mut closest = (0.0, "", "");
     for (i, &(ba, a, ref ma)) in masks.iter().enumerate() {

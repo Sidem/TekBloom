@@ -49,6 +49,9 @@ lid and smoke vs idle, all four headings), and Bed (all four headings).
 `npm run art:gallery -- --industry` writes `TekBloom-Industry.ocworld`: Blast Furnace Mk1–Mk5,
 Crusher Mk1–Mk3, Ore Washer Mk1–Mk3 (piped to real pumped water), and a live Boiler + Steam Turbine
 steam plant powering live loads, all in working/idle states and all four headings.
+`npm run art:gallery -- --water` writes `TekBloom-Water.ocworld`: three live Pump → Pipe → Outlet →
+Water Wheel loops (one per pump Mk), a six-way pipe junction, a steam run, a mixed (faulty) network,
+and idle Pumps, Outlets and Water Wheels, the last two in all four headings.
 For a belt-focused spawn view, use `node tools/sculta/gallery.mjs --belts` and
 import `TekBloom-Belt-Gallery.ocworld` from `artifacts/sculta/`.
 `npm run art:gallery -- --families belt,smelter` writes
@@ -89,7 +92,7 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
   `body(tier)`, optional mutually exclusive static `variants` (e.g. a belt corner), optional
   separately budgeted `attachments` (e.g. a lift tray, placed only by existing item progress),
   optional animated `parts` (a mesh and a motion per tier: spin, slide or hinge about a pivot, driven
-  by the clock while the machine works) and optional `anchors(tier)` (e.g. a smoke mouth); `registry.mjs` documents
+  by the clock while the machine works) and optional `anchors(tier)` (a smoke mouth, or where the product display stands); `registry.mjs` documents
   the fields. Author in Sculta coordinates (Z up); the build turns everything into the game frame.
   Hand-authored Mk1 shells sit beside it as `families/*.sculta`.
 - `ids.json`: stable mesh id per mesh name; `art:build` appends new meshes, ids are
@@ -98,7 +101,9 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 - `web/src/art/mesh-palette.json`: the material names a recipe may use and their colours (D-080). The game reads
   it at runtime, so a colour or glow change needs no `art:build`; a new name does. `tier` materials take the
   machine's tier colour from the player's tier-colour setting, `status` materials the status lamp colour (on
-  animated parts only: static bodies are cached, so theirs stay off), and `glow` lights a material by itself.
+  animated parts only: static bodies are cached, so theirs stay off), and `glow` lights a material by itself. `heat` materials
+  (`molten`) glow while the machine works, dimly while its output is full, and are a cold crust otherwise; like
+  `status` they work on animated parts only.
 - `build.mjs`: strict Sculta -> GLB validation -> deduplicated vertices, written by
   `pack.mjs` into the binary pack `web/src/art/hybrid-meshes.bin` (16-bit positions
   and normals, a material index per vertex and the material names; the layout is in its header comment), plus the

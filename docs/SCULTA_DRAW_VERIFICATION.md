@@ -6,7 +6,7 @@ Status: **in progress**. Renderer and offline budget enforcement are implemented
 
 - `render/hybrid-meshes.ts`: batches visible static authored instances across chunks by mesh ID, with one retained instance buffer per geometry per view (scene plus the three cached shadow cascades). Rebase to a visible chunk origin to preserve precision. A stable visible chunk/LOD set does not reupload; additions, removals, changed chunks and LOD transitions rebuild that view only.
 - Dynamic, ghost and red-ghost passes share reusable growable packed buffers and a four-slot GPU ring. Ghosts always use full detail. Ordinary static box regions no longer carry redundant authored instances.
-- Full meshes within 64 blocks; static chunks touching that sphere remain detailed, and farther complex meshes use a 12-triangle bounds proxy in their dominant material. Dynamic meshes use the same distance at their centre. The proxy is a simple box, not an authored silhouette LOD; it needs visual review. Static mesh shadows use opaque depth; moving parts follow the existing dynamic-box shadow policy (no separate dynamic shadows).
+- Full meshes within 64 blocks; static chunks touching that sphere remain detailed, and farther meshes over 72 triangles use their far shape (`render/mesh-lod.ts`): the full mesh with its vertices merged on a 10-cell grid, made the first time it is needed. It keeps the outline and the materials. Dynamic meshes use the same distance at their centre. Static mesh shadows use opaque depth; moving parts follow the existing dynamic-box shadow policy (no separate dynamic shadows).
 - The depth shader no longer discards authored surfaces because of their grain texture's alpha. It also restores depth-only `v_haze` for ordinary solid boxes (beacons remain excluded); that can change the shadow workload and needs the GPU comparison. Cached shadows invalidate when the mesh pack loads.
 
 ## Provisional triangle ceilings
@@ -77,9 +77,27 @@ Chrome, vsync, RTX 3060: 480 frames at p50 16.7 / p99 25.2 / max 33.4 ms, 7 fram
 
 The same save with straight rails forced back to the old two boxes (everything else identical, including the other Sculta machines): GPU frame 7.12 ms, boxes 2.18, 206 draws against 102, 53,898 static instances against 46,793. CPU average 3.83 ms against 3.87, with a worse tail (p99 7.95 ms, 34 frames over 8 ms, one frame at 26.1 ms). The folded rails are not what pushes this world over the budget.
 
+## Distance look and load time (2026-12-24)
+
+`Newray.ocworld` again, now 11,889 belt cells and 2,152 chunks. Chrome headless, vsync, RTX 3060, v0.23.3 against the working tree (water batch, smelter and storage rework, far shapes). Rows of 8 s, two per run; the 110-block view has two runs of v0.23.3 and full detail, one of far shapes.
+
+Until now every mesh over 72 triangles became a box in one colour past 64 blocks, so machines and power poles turned into cream or orange blocks. The far shapes replace that: 138 meshes, 86,704 triangles merged to 36,051, at most 2.4 ms for one mesh, once. In daylight photos at 75, 110 and 160 blocks they look nearly the same as full detail.
+
+| View | Build | p50 / p99 ms | GPU frame ms | boxes ms |
+|---|---|---|---|---|
+| Factory from 110 blocks | v0.23.3 (boxes) | 16.7 / 16.8-16.9 | 7.76-8.62 | 0.39-0.46 |
+| | far shapes | 16.7 / 16.8-33.3 | 7.13-8.03 | 0.42-0.51 |
+| | full detail everywhere | 16.7 / 16.8-33.3 | 7.92-8.22 | 0.49-0.55 |
+| The save's own position | v0.23.3 | 16.7 / 16.8-16.9 | 7.64-7.73 | 0.49-0.72 |
+| | far shapes | 16.7 / 16.8 | 7.79-8.37 | 0.56-0.66 |
+
+The differences are about the size of the run-to-run noise. The frame stays over the about-6 ms draw budget in all of them; terrain (about 2.4), trees, water, shafts and post are the largest parts, not the meshes.
+
+Page open to playable: 3.7-3.9 s in both builds. All terrain in: 17.4-18.9 s against 17.6-20.7 s; last mesh drawn: 20.8-22.4 s against 21.7-23.5 s (4 loads each, taken before the far shapes; 4 more with them: playable 3.6-3.8 s, terrain 16.3-19.2 s, last mesh 18.7-22.3 s). The engine alone generates it in about 4.7 s, so the rest is the streaming budget per frame (`WORK_BUDGET_MS` in `main.ts`).
+
 ## Remaining gate
 
-The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close and far, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.
+The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.
 
 ```powershell
 npm run build

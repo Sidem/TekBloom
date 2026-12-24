@@ -3,7 +3,7 @@
 //!
 //! - Smelter: roaring flickering hearth fire with dancing flames behind the grate, spinning forced-draft brass blower,
 //!   glowing molten metal pouring from the tap spout into a front cast-iron ingot mold, freshly cast cooling ingot,
-//!   rising embers, and glowing induction coils on electric tiers (Mk3–Mk5).
+//!   rising embers, and the Mk5 torch's plasma.
 //! - Arc Furnace: three independently regulating graphite electrodes with copper bus arms and clamps, glowing tip
 //!   collars, high-voltage crackling cyan-violet plasma arcs & sparks inside the roof delta, and pulsing molten glow
 //!   at the slag door and tap spout.
@@ -17,7 +17,7 @@ use crate::math::{anim_angle, anim_cos, anim_sin, Vec3};
 
 use super::super::render::{mark_beacon_tinted, push_box, push_round, push_shape, Axis, Form};
 use super::model::{batch_seconds, batch_share, local_sc, DIR_SC};
-use super::{Energy, Processor, Status};
+use super::{Processor, Status};
 
 /// Three-phase electrode positions (x, z) relative to the arc furnace's centre, and independent hunting rates.
 const ELECTRODES: [([f64; 2], f64, f64); 3] =
@@ -264,49 +264,35 @@ pub(super) fn draw_center(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: 
 
 /// Minimum visual smelting/pouring cycle so high-tier smelters still read clearly.
 const SMELT_MIN_CYCLE: f64 = 2.4;
+/// The first (zero-based) tier of smelter melted by a plasma torch: Mk5.
+const PLASMA_TIER: u8 = 4;
 
-/// Draws the Smelter's live hearth fire, dancing flames, spinning air-blower wheel, molten metal pour into the front
-/// ingot mold, freshly cast ingot, rising sparks, and (on electric Mk3–Mk5 tiers) copper induction coils.
+/// Draws the Smelter's live hearth fire, dancing flames, spinning air-blower wheel (from Mk2: Mk1 has bellows), molten
+/// metal pour into the front ingot mold, freshly cast ingot, rising sparks, and the Mk5 torch's plasma. The shapes they
+/// belong to are authored in `tools/sculta/families/smelter.mjs`, as are the molten pools (`molten` material).
 pub(super) fn draw_smelter(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
     let working = p.status == Status::Working;
     let output_full = p.status == Status::OutputFull;
-    let electric = p.energy() == Energy::Electric;
     let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
 
     // Spinning brass forced-draft air blower wheel on the right flank (rotates about X via pitch).
-    let spin = if working { anim_angle(time * 12.0) } else { 0.0 };
-    push_round(out, loc(0.455, -0.06, -0.10), yaw, Axis::X, [0.03, 0.17, 0.17], 1.0, [tex::MAT_BRASS; 3], false);
-    for k in 0..2 {
-        let a = spin + k as f32 * std::f32::consts::FRAC_PI_2;
-        push_shape(
-            out,
-            Form::Lean(a),
-            loc(0.476 + f64::from(k) * 0.006, -0.06, -0.10),
-            yaw,
-            [0.012, 0.15, 0.032],
-            [tex::STEEL; 3],
-            false,
-        );
-    }
-
-    // Electric tiers (Mk3–Mk5): glowing copper induction bus coils on the left flank and rear wall.
-    if electric {
-        let pulse = if working { 0.78 + 0.22 * anim_sin(time * 8.5) as f32 } else { 0.0 };
-        for ky in [-0.15, 0.05] {
-            // Left-flank induction coil bar + glowing filament (centered between left buckstays).
-            push_box(out, loc(-0.415, ky, -0.10), yaw, [0.05, 0.055, 0.38], 0.0, [tex::COPPER_INGOT; 3], false);
-            // Rear-wall induction coil bar + glowing filament (centered between rear buckstays).
-            push_box(out, loc(0.0, ky, -0.465), yaw, [0.42, 0.055, 0.05], 0.0, [tex::COPPER_INGOT; 3], false);
-            if working {
-                push_box(out, loc(-0.440, ky, -0.10), yaw, [0.016, 0.024, 0.32], 0.0, [tex::LAMP_YELLOW; 3], false);
-                mark_beacon_tinted(out, rgb(1.0, 0.56 * pulse, 0.18 + 0.25 * pulse));
-                push_box(out, loc(0.0, ky, -0.490), yaw, [0.34, 0.024, 0.016], 0.0, [tex::LAMP_YELLOW; 3], false);
-                mark_beacon_tinted(out, rgb(1.0, 0.56 * pulse, 0.18 + 0.25 * pulse));
-            }
+    if p.tier > 0 {
+        let spin = if working { anim_angle(time * 12.0) } else { 0.0 };
+        push_round(out, loc(0.455, -0.06, -0.10), yaw, Axis::X, [0.03, 0.17, 0.17], 1.0, [tex::MAT_BRASS; 3], false);
+        for k in 0..2 {
+            let a = spin + k as f32 * std::f32::consts::FRAC_PI_2;
+            push_shape(
+                out,
+                Form::Lean(a),
+                loc(0.476 + f64::from(k) * 0.006, -0.06, -0.10),
+                yaw,
+                [0.012, 0.15, 0.032],
+                [tex::STEEL; 3],
+                false,
+            );
         }
     }
-
     // Product texture for the freshly cast ingot in the front mold (falls back to iron ingot).
     let product_tex = p
         .batch_recipe()
@@ -330,6 +316,15 @@ pub(super) fn draw_smelter(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
     let flicker = 0.80 + 0.20 * (anim_sin(time * 19.0) * anim_cos(time * 31.0)) as f32;
     push_box(out, loc(0.0, -0.07, 0.28), yaw, [0.34, 0.30, 0.04], 0.0, [tex::LAMP_YELLOW; 3], false);
     mark_beacon_tinted(out, rgb(1.0, 0.58 * flicker, 0.14 * flicker));
+    // The dimmer crown of the fire, up in the arch.
+    push_box(out, loc(0.0, 0.105, 0.271), yaw, [0.26, 0.07, 0.03], 0.0, [tex::LAMP_YELLOW; 3], false);
+    mark_beacon_tinted(out, rgb(0.92, 0.36 * flicker, 0.05));
+    if p.tier >= PLASMA_TIER {
+        // A plasma column from the torch's tip down to the molten pool.
+        let w = (0.034 + 0.012 * anim_sin(time * 27.0) * anim_cos(time * 11.0)) as f32;
+        push_round(out, loc(0.0, 0.462, 0.0), yaw, Axis::Up, [w, 0.31, w], 0.6, [tex::LAMP_BLUE; 3], false);
+        mark_beacon_tinted(out, rgb(0.72, 0.94, 1.0));
+    }
     for k in 0..3 {
         let phase = time * (13.0 + f64::from(k) * 3.7) + f64::from(k) * 2.1;
         let h = 0.14 + 0.07 * anim_sin(phase).abs() as f32;

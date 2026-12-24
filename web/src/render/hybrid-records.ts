@@ -1,7 +1,7 @@
 // Reusable packed instance storage for Sculta's cross-chunk and dynamic batches. Rebase only the position words;
 // the other words are bitfields (including NaN bit patterns) and must never pass through floating-point arithmetic.
 
-/** Above this distance a complex authored mesh becomes its material-coloured bounds box. */
+/** Above this distance a complex authored mesh is drawn as its simplified far shape (mesh-lod.ts). */
 export const MESH_LOD_DISTANCE = 64;
 export const MESH_LOD_SQUARED = MESH_LOD_DISTANCE ** 2;
 
