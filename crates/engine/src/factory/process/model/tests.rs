@@ -256,6 +256,7 @@ fn boxed(p: &Part) -> bool {
             | Look::Winch
             | Look::SunTable
             | Look::Cells
+            | Look::Port
             | Look::Jack
             | Look::Thumper
             | Look::WaterWheel

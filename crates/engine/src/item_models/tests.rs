@@ -431,6 +431,16 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
                         .filter(|_| family.block == crate::block::QUARRY)
                         .map(|m| m.id),
                 )
+                // What stands on a port's deck, and its head: eight petals on the flower (`process/hangar_view.rs`).
+                .chain(
+                    [("rig", 1), ("head", if tier == 4 { 8 } else { 1 })]
+                        .into_iter()
+                        .filter(|_| family.block == crate::block::DRONE_PORT)
+                        .flat_map(|(name, n)| {
+                            let mesh = sculta::variant(family.block, name, tier).expect("an authored part");
+                            std::iter::repeat_n(mesh.id, n)
+                        }),
+                )
                 .collect::<Vec<_>>();
             let model = parts(item);
             let ids: Vec<_> =

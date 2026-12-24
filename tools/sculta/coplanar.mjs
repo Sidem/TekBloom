@@ -235,7 +235,7 @@ export function checkCoplanar(assets, materialNames) {
 export function assertNoCoplanarOverlaps(assets, materialNames) {
   const cross = checkCoplanar(assets, materialNames).filter((h) => !h.sameMat);
   if (!cross.length) return;
-  const lines = cross.slice(0, 20).map(
+  const lines = cross.slice(0, 80).map(
     (h) =>
       `  ${h.a === h.b ? h.a : `${h.a} <-> ${h.b}`}: ${h.matA} vs ${h.matB} ` +
       `n=${JSON.stringify(h.normal)} sep=${h.sep} area=${h.totalArea.toFixed(4)} at=${JSON.stringify(h.sampleAt)}`,
@@ -243,6 +243,6 @@ export function assertNoCoplanarOverlaps(assets, materialNames) {
   throw new Error(
     `Found ${cross.length} coplanar cross-material z-fighting overlap(s) (plane eps ${PLANE_EPS} blocks):\n` +
       lines.join('\n') +
-      (cross.length > 20 ? `\n  ... and ${cross.length - 20} more` : ''),
+      (cross.length > 80 ? `\n  ... and ${cross.length - 80} more` : ''),
   );
 }

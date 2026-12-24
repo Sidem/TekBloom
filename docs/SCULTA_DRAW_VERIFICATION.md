@@ -140,6 +140,23 @@ The power gallery with 200 more panels beside it (248 panels, 6 accumulators, 5 
 
 No headless frame went over 16.6 ms in either. Both builds remesh the same 11 chunks in 10 s of standing still.
 
+### Sensors, logic benches and drone ports (2026-12-24)
+
+The control gallery with 300 more sensors and 20 more ports of 8 drones each, 07538d1 against the build with these three, two runs each in turn, RTX 3060, uncapped. The new build also held unrelated, uncommitted sound work.
+
+| | 07538d1 | With these three |
+|---|---|---|
+| Chrome frame p50 | 1.5 / 1.5 ms | 1.6 / 1.7 ms |
+| Chrome frame p95 | 12.4 / 11.3 ms | 10.4 / 10.5 ms |
+| Draw calls | 625-627 | 663-665 |
+| GPU boxes and meshes | 0.10-0.11 ms | 0.32 ms |
+| GPU frame | 4.1 / 4.2 ms | 4.3 / 4.3 ms |
+| Engine share, average (headless, still) | 0.25 / 0.25 ms | 0.28 / 0.30 ms |
+| Moving instances | 3,419 | 1,811 |
+| Cached records | 670 | 1,154 |
+
+No headless frame went over 16.6 ms in either, and both remesh the same 161 chunks in 10 s of standing still.
+
 ## Remaining gate
 
 The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.

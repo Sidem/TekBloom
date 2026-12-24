@@ -14,9 +14,9 @@ use crate::math::{hash3, sort_small_by_key, unit, IVec3, Vec3};
 use crate::view_cone::ViewCone;
 use crate::world::DAYLIGHT;
 
+use super::chunk_index::ChunkIndex;
 use super::miner::MinerStatus;
 use super::miner_model;
-use super::static_view::ChunkIndex;
 use super::{generator, Factory};
 
 #[cfg(test)]

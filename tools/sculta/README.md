@@ -57,6 +57,8 @@ hillside and a terraced cut, and every Mk paused in all four headings; Forester 
 Hoist Winches round 40-block shafts, and Silos from empty to full.
 `npm run art:gallery -- --power` writes `TekBloom-Power.ocworld`: six solar fields with an Accumulator each, from empty
 to full and one feeding a winch, Power Breakers closed, open and on a signal channel, and two wired Long-Distance Poles.
+`npm run art:gallery -- --control` writes `TekBloom-Control.ocworld`: Sensors in all nine modes on and off and in a wired
+chain, Logic Benches idle, stopped and solved, and Drone Ports Mk1–Mk5 with drones at home, out building and without power.
 Moving meshes have a stream of their own (`mesh_instance_ptr`, not `instance_ptr`); cached hulls come from `static_box_ptr`.
 For a belt-focused spawn view, use `node tools/sculta/gallery.mjs --belts` and
 import `TekBloom-Belt-Gallery.ocworld` from `artifacts/sculta/`.

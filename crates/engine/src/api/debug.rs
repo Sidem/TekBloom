@@ -60,10 +60,13 @@ impl Game {
         self.ports_as_seen(block, turn)
     }
 
-    /// Scene building: wires a pole to a machine or pole, or lays track between two rail nodes, at once.
+    /// Scene building: wires a pole to a machine or pole, strings a signal wire from a sensor or a bench's input post, or
+    /// lays track between two rail nodes, at once.
     pub fn connect_at(&mut self, ax: i32, ay: i32, az: i32, bx: i32, by: i32, bz: i32) {
         let (pole, to) = (IVec3::new(ax, ay, az), IVec3::new(bx, by, bz));
-        self.sim.apply(self.local, Action::Connect { pole, to });
+        let signal = self.sim.factory.gives_signal(pole);
+        let wire = if signal { Action::ConnectSignal { from: pole, to } } else { Action::Connect { pole, to } };
+        self.sim.apply(self.local, wire);
     }
 
     /// Scene building: gives one `item` (a locomotive or wagon) and puts it on the rail node at once.

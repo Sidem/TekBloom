@@ -20,6 +20,7 @@ pub mod box_locks;
 mod buffer;
 mod cable;
 mod capsule;
+mod chunk_index;
 mod describe;
 pub mod dispatch;
 pub mod efficiency;
@@ -147,6 +148,7 @@ pub use belt_curve::{belt_facing, bend_of, clean_facing, BENDS, BEND_LEFT, BEND_
 pub use belt_items::{ItemAim, ItemKey};
 pub use buffer::Buffer;
 pub(crate) use capsule::push_capsule;
+pub(crate) use chunk_index::{bin_boxes, ChunkIndex, ChunkMembers};
 pub use describe::{fmt_int, hud_bar, hud_items, hud_keys, hud_stats, hud_status};
 pub use facts::facts;
 pub use lines::{power_line, sag_point, wire};
@@ -189,7 +191,6 @@ pub use sensor::{
 pub use setup::Setup;
 pub use signal::{push_signal, SignalHookup, MAX_INPUTS as SIGNAL_INPUTS, SIGNAL_REACH};
 pub use sites::{cut_takes, survey_site, survey_tunnel, touches_water, Job, Site, SiteSurvey, Sites, Tunnel, SECTIONS};
-pub(crate) use static_view::{bin_boxes, ChunkIndex, ChunkMembers};
 pub use trains::{car_at, car_box, CarAim, Spot, DROP_ALL, MAX_CARS};
 pub use underpass::{pass_fits, span as pass_span, PassPlan};
 pub use wiring::Hookup;

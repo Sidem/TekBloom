@@ -25,7 +25,8 @@
     "solar": { "colour": "#23579F" },
     "charge": { "colour": "#27C9DE", "glow": 0.5 },
     "charge_flow": { "colour": "#C9FBFF", "glow": 1 },
-    "beacon": { "colour": "#FF3B2E", "glow": 0.9 }
+    "beacon": { "colour": "#FF3B2E", "glow": 0.9 },
+    "lamp_warm": { "colour": "#FFD58A", "glow": 0.6 }
   },
   "status": { "off": "#2E3838", "working": "#5CE65C", "full": "#FFD23F", "problem": "#FF4D3D" }
 }

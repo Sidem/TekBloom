@@ -8,7 +8,7 @@
 //!   The buffer is one slot, so a port keeps construction drones or cargo drones (`drones/cargo.rs`), not both.
 //! - Reach (blocks, from the pad's centre), cargo range and fleet size come from [`TIERS`], by tier: Mk1 to Mk5.
 //!
-//! To change a tier: its row in [`TIERS`] (and the power in the spec's tier row).
+//! To change a tier: its row in [`TIERS`] (and the power in the spec's tier row). Its look: `hangar_view.rs`.
 
 use crate::block::tex;
 use crate::item::{ItemId, CARGO_DRONE, DRONE};
@@ -86,20 +86,10 @@ pub const HANGAR_SPEC: ProcessSpec = ProcessSpec {
     parts: &PORT_PARTS,
 };
 
-const PAD: [u16; 3] = [tex::DRONE_PORT_TOP, tex::DRONE_PORT_SIDE, tex::FRAME];
-
-/// A banded plinth, the landing pad, four corner masts with lamps and a status lamp.
-const PORT_PARTS: [Part; 10] = [
+/// A banded plinth under the Sculta house, and what stands on its deck.
+const PORT_PARTS: [Part; 2] = [
     part([0.0, -0.42, 0.0], [2.96, 0.16, 2.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.3, 0.0], [2.8, 0.12, 2.8], Look::Tex(PAD)),
-    part([-1.29, -0.08, -1.29], [0.2, 0.36, 0.2], Look::Tex([tex::DRONE_PORT_SIDE; 3])),
-    part([1.29, -0.08, -1.29], [0.2, 0.36, 0.2], Look::Tex([tex::DRONE_PORT_SIDE; 3])),
-    part([-1.29, -0.08, 1.29], [0.2, 0.36, 0.2], Look::Tex([tex::DRONE_PORT_SIDE; 3])),
-    part([1.29, -0.08, 1.29], [0.2, 0.36, 0.2], Look::Tex([tex::DRONE_PORT_SIDE; 3])),
-    part([-1.3, 0.14, -1.3], [0.14, 0.1, 0.14], Look::Lamp),
-    part([1.3, 0.14, -1.3], [0.14, 0.1, 0.14], Look::Lamp),
-    part([-1.3, 0.14, 1.3], [0.14, 0.1, 0.14], Look::Lamp),
-    part([1.3, 0.14, 1.3], [0.14, 0.1, 0.14], Look::Lamp),
+    part([0.0, 0.7, 0.0], [2.9, 1.0, 2.9], Look::Port),
 ];
 
 impl Processor {

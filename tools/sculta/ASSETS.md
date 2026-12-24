@@ -76,9 +76,9 @@ the filter was revised to be immediately distinguishable from the splitter and a
 - [~] Accumulator · `factory/process/solar_view.rs` · four caged glass cells under copper bus bars (2,296 triangles); the `charge` column (176) stands as high as the charge, a `pulse` ring (384) runs up it while charging and down while giving; the item shows it mostly full; user review and visual/GPU gate pending
 - [~] Power Breaker · `factory/pole_breaker.rs` · switch cabinet with two copper blade `arm`s (96 each) on ribbed insulators, closed flat or thrown open to a V, and a green or red `lens` (148) on top (cabinet 976); wires hang from its own studs; user review and visual/GPU gate pending
 - [~] Long-Distance Pole · `factory/pole_tower.rs` · petrol and ivory lattice pylon with cross-arms, insulator strings, ladder and red lights (2,364 triangles, one cached mesh at any distance); wires keep their old attachment points; user review and visual/GPU gate pending
-- [ ] Sensor · `factory/sensor/view.rs`
-- [ ] Logic Bench
-- [ ] Drone Port Mk1–Mk5
+- [~] Sensor · `factory/sensor/view.rs` · field instrument in a petrol case (1,284 triangles) whose lid is the sign of its mode; a caged `lens` (144) is green for yes and red for no, a `needle` (32) shows the reading on both sides of the dial, a `lever` (120) stands on a switch and an `antenna` (196) carries the colour of its radio channel; user review and visual/GPU gate pending
+- [~] Logic Bench · `factory/process/bench/view.rs` · timber workbench with patch cables, valves, drawers and a work lamp (2,268 triangles); every post shows its letter and a `lamp` (88), a program `drum` (492) turns once a run, and the strip of 16 lights along the front fills green or stops red; user review and visual/GPU gate pending
+- [~] Drone Port Mk1–Mk5 · `factory/process/hangar_view.rs` · timber stage with a windsock, steel pad with a wind gauge, charging deck with a radar dish, carrier deck with a control cab and scanner bar, and a flower whose eight petals open when drones leave (1,420–2,184 triangles/Mk, `rig` 336–1,380, `head` 120–340); drones at home wait on the deck; the drones' own models are still boxes; user review and visual/GPU gate pending
 - [ ] Upgrader
 - [ ] Recycler
 - [ ] Glass Kiln

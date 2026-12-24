@@ -31,7 +31,7 @@ impl Factory {
                 pole.hit_model(&mut out, here);
             }
             Slot::Pipe(i) => self.pipework[i as usize].model(&mut out, here, 0.0),
-            Slot::Sensor(i) => self.sensors[i as usize].model(&mut out, here, 0.0),
+            Slot::Sensor(i) => self.sensors[i as usize].hit_model(&mut out, here),
             Slot::Node(i) => self.nodes[i as usize].model(&mut out, here, 0.0),
             Slot::Rail(i) => self.rails[i as usize].model(&mut out, here, 0.0),
             _ => return None,

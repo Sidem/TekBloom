@@ -437,7 +437,8 @@ impl Machine for Sensor {
     }
 
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, _: f64) {
-        self.draw(out, rel);
+        self.write_static(out, rel);
+        self.write_dynamic(out, rel);
     }
 }
 

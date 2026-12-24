@@ -39,6 +39,12 @@ if (pending.length) {
   engine = await loadSculta();
 }
 assert.equal(new Set(recipes.map(a=>a.id)).size, recipes.length);
+// Sculta keeps only the last part of a name, so a repeated one would silently drop the earlier part.
+for (const {name, source} of recipes) {
+  const parts = [...source.matchAll(/^\s*([A-Za-z_]\w*)\s*=/gm)].map((m) => m[1]);
+  const twice = parts.filter((part, i) => parts.indexOf(part) !== i);
+  assert.equal(twice.length, 0, name + ' names two parts alike: ' + twice.join(', '));
+}
 const rounded = n => +n.toFixed(6);
 const rust = n => Number.isInteger(rounded(n)) ? rounded(n).toFixed(1) : String(rounded(n));
 // Sculta can export repeated, rotated parts as shared geometry with a rigid GLTF quaternion.

@@ -1,7 +1,7 @@
 //! Drawing the construction and cargo drones (presentation only; the flight is core state: `drones/`); the personal
-//! drones are `companion_view.rs`. Each drone is a few boxes, blended between its last two ticks,
-//! bobbing a little, with a lamp underneath and the block it carries slung below. To change the look:
-//! `push_drone`.
+//! drones are `companion_view.rs`, where a port's drones wait is `factory/process/hangar_view.rs`. Each drone is a few
+//! boxes, blended between its last two ticks, bobbing a little, with a lamp underneath and the block it carries slung
+//! below. To change the look: `push_drone`.
 
 use crate::block::tex;
 use crate::factory::{push_box, push_capsule};
@@ -10,6 +10,8 @@ use crate::{Game, TICK};
 
 /// Drones further than this from the eye are not drawn.
 const DRAW_RANGE: f64 = 160.0;
+/// Drones waiting on a port further than this are not drawn: there can be many ports, with up to eight each.
+const PARKED_RANGE: f64 = 64.0;
 /// Drop pods further than this from the eye are not drawn (they fall from high up and are seen from afar).
 const POD_RANGE: f64 = 400.0;
 
@@ -36,10 +38,16 @@ impl Game {
             let at = pos - eye + Vec3::new(0.0, f64::from(bob), 0.0);
             let yaw = (time * 0.4) as f32;
             push_drone(&mut self.instances, at, yaw, false);
-            // A cargo drone is a drone with a crate slung under it (amber-lidded while it carries a load).
-            let lid = if c.load.count > 0 { tex::CARGO_DRONE } else { tex::FRAME };
-            push_box(&mut self.instances, at + Vec3::new(0.0, -0.32, 0.0), yaw, [0.5, 0.3, 0.5], 0.0, [lid; 3], false);
+            push_crate(&mut self.instances, at, yaw, c.load.count > 0);
         }
+        let (factory, out) = (&self.sim.factory, &mut self.instances);
+        let near = |middle: Vec3| (middle - eye).length() <= PARKED_RANGE;
+        factory.parked_drones(near, |at, yaw, cargo| {
+            push_drone(out, at - eye, yaw, false);
+            if cargo {
+                push_crate(out, at - eye, yaw, false);
+            }
+        });
         self.write_town_instances(eye, alpha);
         self.write_pod_instances(eye, alpha);
         self.write_companions(eye, alpha, time);
@@ -59,6 +67,12 @@ impl Game {
         }
         self.orbit_fx.write(&mut self.smoke, eye, time * TICK);
     }
+}
+
+/// The crate slung under a cargo drone, amber-lidded while it carries a load.
+fn push_crate(out: &mut Vec<f32>, at: Vec3, yaw: f32, loaded: bool) {
+    let lid = if loaded { tex::CARGO_DRONE } else { tex::FRAME };
+    push_box(out, at + Vec3::new(0.0, -0.32, 0.0), yaw, [0.5, 0.3, 0.5], 0.0, [lid; 3], false);
 }
 
 pub(crate) fn push_drone(out: &mut Vec<f32>, at: Vec3, yaw: f32, carried: bool) {
