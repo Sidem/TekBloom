@@ -3,6 +3,11 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {initSync,Game} from '../../web/src/wasm/engine.js';
+if (process.argv.includes('--earthworks')) {
+  const {writeEarthworksGallery} = await import('./gallery-earthworks.mjs');
+  writeEarthworksGallery();
+  process.exit(0);
+}
 if (process.argv.includes('--water')) {
   const {writeWaterGallery} = await import('./gallery-water.mjs');
   writeWaterGallery();

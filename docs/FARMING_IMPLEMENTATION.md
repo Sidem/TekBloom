@@ -23,8 +23,8 @@ Run `node scripts/plan.mjs brief <ID>` for local decisions and dependency status
 | FRUIT | Fruit from trees replaces wild berries | FOOD-RETUNE |
 | ORCHARD | Farm Depot collects fruit from planted trees | FRUIT |
 | MEAL-EFFECTS | One timed food effect per player | FRUIT |
-| FARM-VERIFY | Verify the survival and factory progression before release | FARM-SCALE, ORCHARD, MEAL-EFFECTS |
-| FARM-RELEASE | Release integration and migration verification | FARM-VERIFY |
+| FARM-VERIFY | Verify the survival and factory progression (v0.21.0 shipped without it) | FARM-SCALE, ORCHARD, MEAL-EFFECTS |
+| FARM-RELEASE | Done: live as v0.21.0 on 2026-12-14 | |
 | WILD-CATCH | Optional habitat and herd capture | WILD and FARM-RELEASE |
 
 FOOD-PULL and REST are already complete. The first four tasks can be designed independently. Integrate changes to shared recipe tables, tech indices and save readers in series. Rebase before allocating IDs. Keep DEFENCE-SPEC separate from this update.

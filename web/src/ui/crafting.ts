@@ -26,7 +26,7 @@ import type { TodoList } from './todo';
 
 const ICON_PX = 64;
 /** A tile's height and the grid's gap, in px: the same numbers as `.craft-grid` in crafting.css. */
-export const TILE_H = 80;
+export const TILE_H = 88;
 export const TILE_GAP = 6;
 const FILTERS = [
   { id: 'unlocked', label: 'Unlocked' },

@@ -69,7 +69,7 @@ Each step is one task, one session or two, finished green with `npm run check` a
     pass; Torch, Sign, Camp Stove and Bed complete section 1 with a `--camp` gallery + verification
     pass. Section 2 begins with Blast Furnace Mk1–Mk5, Crusher Mk1–Mk3, Ore Washer Mk1–Mk3, Boiler
     and Steam Turbine (`--industry` gallery + verification pass), then Pump Mk1–Mk3, Pipe, Outlet and
-    Water Wheel (`--water` gallery + verification pass).
+    Water Wheel (`--water` gallery + verification pass) and Quarry Mk1–Mk3 (`--earthworks`).
 6. **SCULTA-ICONS, one model everywhere.** Icons, held items, dropped items and items on belts come from the mesh:
    either the icon painter draws meshes, or the build bakes an icon atlas from Sculta's iso view export. Grip comes
    from the hand anchor or the mesh bounds (`avatars/grasp.rs`). Done when the held Smelter matches the placed one.

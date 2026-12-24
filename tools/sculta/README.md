@@ -52,6 +52,8 @@ steam plant powering live loads, all in working/idle states and all four heading
 `npm run art:gallery -- --water` writes `TekBloom-Water.ocworld`: three live Pump → Pipe → Outlet →
 Water Wheel loops (one per pump Mk), a six-way pipe junction, a steam run, a mixed (faulty) network,
 and idle Pumps, Outlets and Water Wheels, the last two in all four headings.
+`npm run art:gallery -- --earthworks` writes `TekBloom-Earthworks.ocworld`: Quarry Mk1–Mk3 digging real pits, a
+hillside and a terraced cut, and every Mk paused in all four headings.
 For a belt-focused spawn view, use `node tools/sculta/gallery.mjs --belts` and
 import `TekBloom-Belt-Gallery.ocworld` from `artifacts/sculta/`.
 `npm run art:gallery -- --families belt,smelter` writes

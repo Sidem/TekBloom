@@ -240,7 +240,7 @@ function renderItemGroup(group: string, items: ItemAmount[], hooks: CardRenderer
   for (const it of items) {
     const slot = el('span', 'tcard-slot');
     slot.title = `${it.amount} ${hooks.itemName(it.itemId)}`;
-    slot.append(iconCanvas(hooks.itemIcon(it.itemId), 22), el('span', 'tcard-scount', formatSlotCount(it.amount)));
+    slot.append(iconCanvas(hooks.itemIcon(it.itemId), 26), el('span', 'tcard-scount', formatSlotCount(it.amount)));
     list.append(slot);
   }
   box.append(list);

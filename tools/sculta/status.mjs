@@ -1,4 +1,5 @@
-// Sculta redesign progress: counts the checklist in ASSETS.md (`- [x]` done, `- [ ]` open, per `##` section) and,
+// Sculta redesign progress: counts the checklist in ASSETS.md (`- [x]` done, `- [~]` live but review pending,
+// `- [ ]` open, per `##` section) and,
 // with --probe, asks the engine for every 3D model it draws so nothing is missing from the list. Needs
 // `npm run build:wasm` for --probe. Exit 1 when the probe finds a model asset the checklist does not name.
 // Probe: each placeable block is placed alone on a concrete pad high in the sky; a block whose chunk gets static
@@ -13,20 +14,25 @@ const list = readFileSync(path.join(root, 'tools/sculta/ASSETS.md'), 'utf8');
 const CONTEXT = ['Loading Dock', 'Unloading Dock', 'Town Depot', 'Forester', 'Elevator Anchor', 'Fishing Platform'];
 
 // Progress, per section and overall.
-let section = '', total = 0, done = 0;
+let section = '', total = 0, done = 0, live = 0;
 const rows = [];
 for (const line of list.split(/\r?\n/)) {
   const head = /^## (.+)/.exec(line);
-  if (head) { section = head[1]; rows.push({ section, done: 0, total: 0 }); continue; }
-  const box = /^- \[([ x])\]/.exec(line);
+  if (head) { section = head[1]; rows.push({ section, done: 0, live: 0, total: 0 }); continue; }
+  const box = /^- \[([ x~])\]/.exec(line);
   if (!box || !rows.length) continue;
   const row = rows[rows.length - 1];
   row.total++; total++;
   if (box[1] === 'x') { row.done++; done++; }
+  if (box[1] === '~') { row.live++; live++; }
 }
-const bar = (d, t) => '#'.repeat(Math.round((20 * d) / Math.max(t, 1))).padEnd(20, '.');
-for (const r of rows.filter((r) => r.total)) console.log(`${bar(r.done, r.total)} ${String(r.done).padStart(3)}/${String(r.total).padEnd(3)} ${r.section}`);
-console.log(`${bar(done, total)} ${String(done).padStart(3)}/${String(total).padEnd(3)} all (${Math.round((100 * done) / Math.max(total, 1))}%)`);
+const bar = (d, l, t) => {
+  const cells = (n) => Math.round((20 * n) / Math.max(t, 1));
+  return ('#'.repeat(cells(d)) + '~'.repeat(cells(d + l) - cells(d))).padEnd(20, '.');
+};
+const line = (r, name) => console.log(`${bar(r.done, r.live, r.total)} ${String(r.done).padStart(3)} done ${String(r.live).padStart(3)} live of ${String(r.total).padEnd(3)} ${name}`);
+for (const r of rows.filter((r) => r.total)) line(r, r.section);
+line({ done, live, total }, 'all (live = in the game, review pending)');
 if (!process.argv.includes('--probe')) process.exit(0);
 
 // Completeness: every model the engine draws must be named in ASSETS.md (a tier "X Mk3" may be named as "X").

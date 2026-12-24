@@ -114,7 +114,7 @@
   place-items: center;
   flex-shrink: 0;
 }
-.qj-dico { width: 42px; height: 42px; }
+.qj-dico { width: 48px; height: 48px; }
 .qj-dmeta { flex: 1; min-width: 0; }
 .qj-dkicker { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
 .qj-dch { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--qj-accent, var(--accent)); }

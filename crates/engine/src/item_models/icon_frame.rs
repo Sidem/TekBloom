@@ -1,5 +1,6 @@
 //! Where an item's icon sits in its box: the screen bounds of its model as the icon draws it, so every icon, a thin
-//! tool as much as a block, is scaled to fill its box (`web/src/ui/hud.ts` `itemIcon` uses `scale` and `centre`).
+//! tool as much as a block, is scaled to fit its box (`web/src/ui/item-icon.ts` paints it so once, measures what shows
+//! and scales that up to the box).
 //! The projection is the icon's: x runs right-down, z left-down, y up; a full cube spans 1 across and 1 down,
 //! centred on 0, and keeps the size it always had (`ICON_FILL`). Invariant: `span` is positive for every item.
 //! A round body's outline is the hull of its two rims (`outline_points`), as the icon paints it.
@@ -9,7 +10,7 @@
 use super::{parts, Axis, Form, Part};
 use crate::item::{self, ItemId};
 
-/// The share of the icon box an icon's longer side fills; the rest is an even margin.
+/// The share of the icon box an icon's longer side fills in this frame, which must never clip it; the rest is margin.
 pub const ICON_FILL: f32 = 0.86;
 
 /// An icon's screen bounds in cube units: the longer of its width and height, and its centre (right, down).

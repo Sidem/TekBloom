@@ -110,8 +110,8 @@
 }
 
 .slot canvas {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
 }
 
 .slot .key {
@@ -120,6 +120,7 @@
   left: 5px;
   font-size: 10px;
   color: var(--muted);
+  text-shadow: 0 0 2px #000, 0 0 3px #000;
 }
 
 .slot .count {
@@ -128,7 +129,7 @@
   bottom: 2px;
   font-size: 13px;
   font-weight: 700;
-  text-shadow: 0 1px 2px #000;
+  text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 2px #000;
 }
 
 /* A tool's wear bar (showAmount in hud.ts): --wear is the share of uses left, green when fresh, red at the end. */
@@ -243,8 +244,8 @@
   }
 
   .slot canvas {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
   }
 
   #hotbar {

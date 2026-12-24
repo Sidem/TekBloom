@@ -108,6 +108,11 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
             Mesh { id: 181, centre: [0.0, -0.0275, 0.0], size: [0.86, 0.925, 0.86] },
             Mesh { id: 182, centre: [0.0, -0.0275, 0.0], size: [0.86, 0.925, 0.86] },
         ],
+        block::QUARRY => &[
+            Mesh { id: 198, centre: [0.01875, 0.3225, 0.004067], size: [0.9925, 1.645, 1.021866] },
+            Mesh { id: 199, centre: [0.0, 0.212304, 0.004776], size: [0.955, 1.424609, 0.964553] },
+            Mesh { id: 200, centre: [0.0, 0.2825, -0.012434], size: [0.955, 1.565, 0.979867] },
+        ],
         block::RESEARCH_CENTER => &[
             Mesh { id: 3, centre: [0.0, 0.025, 0.0], size: [1.87, 1.65, 1.87] },
             Mesh { id: 13, centre: [0.0, 0.025, 0.0], size: [1.87, 1.65, 1.87] },
@@ -241,6 +246,68 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
                 Mesh { id: 127, centre: [0.216, 0.4, 0.0], size: [0.568, 1.3, 0.24] },
                 Mesh { id: 128, centre: [0.216, 0.4, 0.0], size: [0.568, 1.3, 0.24] },
                 Mesh { id: 129, centre: [0.216, 0.4, 0.0], size: [0.568, 1.3, 0.24] },
+            ]),
+        ],
+        block::QUARRY => &[
+            ("post", &[
+                Mesh { id: 201, centre: [0.0, 0.0, 0.0], size: [0.275, 1.0, 0.275] },
+                Mesh { id: 202, centre: [0.0, 0.0, 0.0], size: [0.28, 1.0, 0.3] },
+                Mesh { id: 203, centre: [0.0, 0.0, 0.0], size: [0.27, 1.0, 0.27] },
+            ]),
+            ("beam", &[
+                Mesh { id: 204, centre: [0.0, 0.01875, 0.0], size: [1.0, 0.2825, 0.245] },
+                Mesh { id: 205, centre: [0.0, 0.02675, 0.0], size: [1.0, 0.3085, 0.2] },
+                Mesh { id: 206, centre: [0.0, 0.01475, 0.0], size: [1.0, 0.2905, 0.23] },
+            ]),
+            ("wale", &[
+                Mesh { id: 207, centre: [0.0, 0.0, 0.0], size: [1.0, 0.23, 0.2] },
+                Mesh { id: 208, centre: [0.0, 0.0, 0.0], size: [1.0, 0.235, 0.19] },
+                Mesh { id: 209, centre: [0.0, 0.0, 0.0], size: [1.0, 0.15, 0.165] },
+            ]),
+            ("stem", &[
+                Mesh { id: 210, centre: [0.0, 0.0, 0.0], size: [0.076, 1.0, 0.065818] },
+                Mesh { id: 211, centre: [0.0, 0.0, 0.0], size: [0.44, 1.0, 0.44] },
+                Mesh { id: 212, centre: [0.025, 0.0, 0.0], size: [0.2, 1.0, 0.19] },
+            ]),
+            ("foot", &[
+                Mesh { id: 213, centre: [0.0, 0.13, 0.0], size: [0.62, 0.26, 0.62] },
+                Mesh { id: 214, centre: [0.0, 0.17, 0.0], size: [0.6, 0.34, 0.6] },
+                Mesh { id: 215, centre: [0.0, 0.15, 0.0], size: [0.58, 0.3, 0.58] },
+            ]),
+            ("cap", &[
+                Mesh { id: 216, centre: [0.277525, -0.263848, -0.277525], size: [0.92505, 1.147697, 0.92505] },
+                Mesh { id: 217, centre: [0.235, -0.2565, -0.235], size: [0.85, 0.927, 0.85] },
+                Mesh { id: 218, centre: [0.172569, -0.161707, -0.172569], size: [0.835139, 0.903413, 0.835139] },
+            ]),
+            ("truck", &[
+                Mesh { id: 219, centre: [0.0, 0.0375, 0.0], size: [0.36, 0.325, 0.92] },
+                Mesh { id: 220, centre: [0.0, 0.0425, 0.0], size: [0.36, 0.335, 1.02] },
+                Mesh { id: 221, centre: [0.0, 0.0375, 0.0], size: [0.36, 0.325, 1.03] },
+            ]),
+            ("trolley", &[
+                Mesh { id: 222, centre: [0.0, 0.355, 0.0], size: [0.8, 0.71, 0.82] },
+                Mesh { id: 223, centre: [0.0, 0.395, 0.0], size: [0.835, 0.95, 0.835] },
+                Mesh { id: 224, centre: [0.0, 0.345, 0.0], size: [0.875, 0.77, 0.875] },
+            ]),
+            ("tool", &[
+                Mesh { id: 225, centre: [0.0, 0.685, 0.0], size: [0.344, 0.65, 0.344] },
+                Mesh { id: 226, centre: [0.059354, 0.82, 0.0], size: [0.581292, 0.22, 0.671218] },
+                Mesh { id: 227, centre: [0.0, 0.5225, 0.0], size: [0.395, 0.775, 0.735] },
+            ]),
+            ("cutter", &[
+                Mesh { id: 228, centre: [0.0, 0.22, 0.0], size: [0.5, 0.44, 0.5] },
+                Mesh { id: 229, centre: [0.0, 0.46, 0.0], size: [0.661588, 0.92, 0.65] },
+                Mesh { id: 230, centre: [0.0, 0.0, 0.0], size: [0.4, 0.405, 0.405] },
+            ]),
+            ("guide", &[
+                Mesh { id: 234, centre: [0.0, 0.565, 0.070888], size: [0.775529, 0.93, 0.26321] },
+                Mesh { id: 235, centre: [0.0, 0.56, 0.046246], size: [0.34, 0.92, 0.312493] },
+                Mesh { id: 236, centre: [0.0, 0.565, 0.051246], size: [0.2, 0.93, 0.302493] },
+            ]),
+            ("drum", &[
+                Mesh { id: 231, centre: [0.0, 0.0, 0.0], size: [0.66, 0.503, 0.4984] },
+                Mesh { id: 232, centre: [0.0, 0.0, 0.0], size: [0.37, 0.47, 0.47] },
+                Mesh { id: 233, centre: [0.0, 0.0, 0.0], size: [0.23, 0.39, 0.384075] },
             ]),
         ],
         block::SIGN => &[
@@ -448,4 +515,4 @@ pub(super) fn anchors(id: BlockId) -> &'static [&'static [Anchor]] {
 /// Every block with Sculta meshes, for tests.
 #[cfg(test)]
 #[rustfmt::skip]
-pub(super) const ALL: &[BlockId] = &[block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::FILTER, block::LIFT, block::MERGER, block::MINER, block::WASHER, block::OUTLET, block::PIPE, block::POWER_BELT, block::CABLE, block::POLE, block::PUMP, block::RESEARCH_CENTER, block::LAB, block::SIGN, block::SMELTER, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN, block::WATER_WHEEL];
+pub(super) const ALL: &[BlockId] = &[block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::FILTER, block::LIFT, block::MERGER, block::MINER, block::WASHER, block::OUTLET, block::PIPE, block::POWER_BELT, block::CABLE, block::POLE, block::PUMP, block::QUARRY, block::RESEARCH_CENTER, block::LAB, block::SIGN, block::SMELTER, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN, block::WATER_WHEEL];

@@ -43,6 +43,7 @@ const PLACED: &[Placed] = &[
     Placed { block: block::ASSEMBLER, facing: 0, joined: 0 },
     Placed { block: block::STORAGE, facing: 0, joined: 0 },
     Placed { block: block::SMELTER, facing: 2, joined: 0 },
+    Placed { block: block::QUARRY, facing: 0, joined: 0 },
     Placed { block: block::PIPE, facing: 1, joined: ALONG_X },
     Placed { block: block::OUTLET, facing: 2, joined: 0 },
     Placed { block: block::SENSOR, facing: 0, joined: 0 },
@@ -121,8 +122,13 @@ fn model(world: &mut World, p: &Placed, tier: u8) -> Vec<Part> {
     f.relink();
     let mut out = Vec::new();
     f.write_instances(&mut out, pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.0, 64.0);
-    // With neighbours, only what stands in the piece's own cell (a joint's flange on its faces included).
-    let own = |r: &&[f32]| around.is_empty() || r[..3].iter().all(|c| c.abs() <= 0.501);
+    // With neighbours, only what stands in the piece's own cell (a joint's flange on its faces included); of a quarry
+    // only its station, not the rig over the pit.
+    let own = |r: &&[f32]| match (p.block, around.is_empty()) {
+        (block::QUARRY, _) => r[0].abs() <= 0.45 && r[1] <= 1.0 && r[2].abs() <= 0.45,
+        (_, true) => true,
+        _ => r[..3].iter().all(|c| c.abs() <= 0.501),
+    };
     let mut parts: Vec<Part> = out
         .chunks_exact(INSTANCE_FLOATS)
         .filter(own)

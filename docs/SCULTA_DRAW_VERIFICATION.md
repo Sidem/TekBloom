@@ -95,6 +95,20 @@ The differences are about the size of the run-to-run noise. The frame stays over
 
 Page open to playable: 3.7-3.9 s in both builds. All terrain in: 17.4-18.9 s against 17.6-20.7 s; last mesh drawn: 20.8-22.4 s against 21.7-23.5 s (4 loads each, taken before the far shapes; 4 more with them: playable 3.6-3.8 s, terrain 16.3-19.2 s, last mesh 18.7-22.3 s). The engine alone generates it in about 4.7 s, so the rest is the streaming budget per frame (`WORK_BUDGET_MS` in `main.ts`).
 
+## Quarries (2026-12-24)
+
+The earthworks gallery: 17 quarries, 5 digging and 12 paused, all in view. v0.23.4 against the Sculta quarries, two runs each in turn, RTX 3060, uncapped, 15 s settled.
+
+| | v0.23.4 | Sculta quarries |
+|---|---|---|
+| Chrome frame p50 | 1.4 / 1.1 ms | 1.4 / 1.6 ms |
+| Draw calls | 103-106 | 191 |
+| GPU boxes and meshes (not settled) | 0.14 ms | 0.24-0.25 ms |
+| Engine share, median (headless, still) | 0.07-0.08 ms | 0.14-0.16 ms |
+| Moving instances | 782 | 1,331 |
+
+No headless frame went over 16.6 ms in either. The rig is drawn anew every frame, so its cost grows with the number of quarries, not with how many work.
+
 ## Remaining gate
 
 The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.

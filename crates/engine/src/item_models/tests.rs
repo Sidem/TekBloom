@@ -405,6 +405,12 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
                     sculta::parts(family.block, tier)
                         .flat_map(|moving| std::iter::repeat_n(moving.mesh.id, moving.motion.copies as usize)),
                 )
+                // The quarry turns its drum itself, by the line it pays out (`quarry/model.rs`).
+                .chain(
+                    sculta::variant(family.block, "drum", tier)
+                        .filter(|_| family.block == crate::block::QUARRY)
+                        .map(|m| m.id),
+                )
                 .collect::<Vec<_>>();
             let model = parts(item);
             let ids: Vec<_> =
