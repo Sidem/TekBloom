@@ -4,6 +4,19 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-24 · v0.24.0 · New models for everything
+- All the machines that still had their old boxy models have new ones now, and so do the vehicles, drones, tools, worn gear and almost every item. They're based on real equipment, e.g. the pumpjack, the refinery columns, the cooling tower and the robot arms in the Assembler. How they work, what they cost and where belts connect didn't change.
+- Some models from the last updates changed again. I took the flower petals off because it got to be too much, and the machines only have a small accent in the orange of the logo.
+- Trains are modern high-speed trains, with wagons to match.
+- The Launch Site builds a rocket like Super Heavy and Starship, next to a tower with catch arms. Watch a launch from a bit further away.
+- Cattle, sheep, pigs, chickens and the people in towns have realistic bodies instead of simple shapes. Grazing animals bend their necks down to the grass.
+- More machines show what they're doing. Solar Panels lean after the sun, the cells of an Accumulator fill up with its charge, a Power Breaker opens its two arms when it cuts the power, and drones wait on the deck of their Drone Port.
+- The Upgrader turns the press head in the color of the kit it uses, and the Recycler pulls items into its rolls and drops the coins into a tray.
+- Drone Port Mk1–Mk5 are five different ports, from a wooden stage to a landing deck with wind screens that fold in.
+- Items on belts, on the ground and in your hand have the same model as their icon.
+- Fixed the wires of a Power Breaker hanging a block above it, and its placement preview showing a pole.
+- The first start after this update downloads about 2.5 MB more.
+
 ## 2026-12-24 · v0.23.5 · Large-factory performance, smooth inventory hover, and new earthworks machines
 - Much smoother frame rates in large factories: far belt items and storage box labels simplify at a distance, quarry rigs plus miner and generator bodies stay cached on the GPU, dynamic 3D meshes are batched separately from plain boxes, and tree felling or quarry digging no longer forces whole columns of nearby chunks and static machines to relight and re-upload.
 - Fixed laggy mouse movement in the inventory and build screens (especially with high-polling gaming mice or slower CPUs) by coalescing item tooltips and build cards to one update per frame and removing per-frame layout hit-tests.
