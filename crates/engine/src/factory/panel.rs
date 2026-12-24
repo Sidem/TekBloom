@@ -210,7 +210,12 @@ impl Factory {
         if let Some(&Slot::Quarry(i)) = self.at.get(&pos) {
             if let Some(m) = super::QuarryMode::from_u8(mode) {
                 if valid_width(width) {
-                    self.quarries[i as usize].set(width, depth, paused, m);
+                    let q = &mut self.quarries[i as usize];
+                    let before = (q.width, q.depth, q.mode);
+                    q.set(width, depth, paused, m);
+                    if (q.width, q.depth, q.mode) != before {
+                        self.layout_gen = self.layout_gen.wrapping_add(1);
+                    }
                 }
             }
         }

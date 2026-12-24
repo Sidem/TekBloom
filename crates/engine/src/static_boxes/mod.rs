@@ -245,15 +245,14 @@ impl StaticBoxes {
 
         // Fast path: geometry unchanged, only lighting changed -> relight cached buffers in place.
         if let Some(cached) = self.chunks.get_mut(&c).filter(|cached| cached.fingerprint == fp) {
-            let (deps, hit_budget) = light_buffers(&mut cached.cubes, &mut cached.round, origin, world);
-            let changed = deps != cached.light_deps;
+            let (deps, hit_budget, lit_changed) = light_buffers(&mut cached.cubes, &mut cached.round, origin, world);
             cached.light_deps = deps;
             if hit_budget {
                 self.budget_retry.insert(c);
             } else {
                 self.budget_retry.remove(&c);
             }
-            if changed {
+            if lit_changed {
                 pack(&cached.cubes, &mut cached.packed_cubes);
                 pack(&cached.round, &mut cached.packed_round);
                 self.events.push_back(StaticBoxEvent::Upsert(c));
@@ -288,7 +287,7 @@ impl StaticBoxes {
         let (factory_cube_end, factory_round_end) = split(&scratch[..factory_end]);
         split(&scratch[factory_end..]);
 
-        let (light_deps, hit_budget) = light_buffers(&mut cubes, &mut round, origin, world);
+        let (light_deps, hit_budget, _) = light_buffers(&mut cubes, &mut round, origin, world);
         let (mut packed_cubes, mut packed_round) = (Vec::new(), Vec::new());
         pack(&cubes, &mut packed_cubes);
         pack(&round, &mut packed_round);
@@ -387,8 +386,13 @@ fn expand_bounds(b: &mut [f32; 6], rec: &[f32]) {
     }
 }
 
-/// Lights `cubes` and `round` (chunk-local centres relative to `origin`) and returns `(light_deps, hit_budget)`.
-fn light_buffers(cubes: &mut [f32], round: &mut [f32], origin: Vec3, world: &mut World) -> (Vec<(IVec3, u32)>, bool) {
+/// Lights `cubes` and `round` (chunk-local centres relative to `origin`) and returns `(light_deps, hit_budget, lit_changed)`.
+fn light_buffers(
+    cubes: &mut [f32],
+    round: &mut [f32],
+    origin: Vec3,
+    world: &mut World,
+) -> (Vec<(IVec3, u32)>, bool, bool) {
     let mut hit_budget = false;
     let mut deps: Vec<(IVec3, u32)> = Vec::new();
     let mut last_dep = IVec3::new(i32::MIN, i32::MIN, i32::MIN);
@@ -406,7 +410,7 @@ fn light_buffers(cubes: &mut [f32], round: &mut [f32], origin: Vec3, world: &mut
         }
         lit
     };
-    factory::light_boxes(cubes, origin, &mut sample);
-    factory::light_boxes(round, origin, &mut sample);
-    (deps, hit_budget)
+    let changed_cubes = factory::light_boxes(cubes, origin, &mut sample);
+    let changed_round = factory::light_boxes(round, origin, &mut sample);
+    (deps, hit_budget, changed_cubes || changed_round)
 }

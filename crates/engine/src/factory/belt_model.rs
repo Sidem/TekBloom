@@ -10,7 +10,7 @@ use crate::entities::push_item_model;
 use crate::item;
 use crate::math::Vec3;
 
-use super::belt::{ride_unit, Belt, BeltItem, BELT_HEIGHT, BELT_TIERS, ITEM_DETAIL_RANGE};
+use super::belt::{ride_unit, Belt, BeltItem, BELT_HEIGHT, BELT_TIERS, CARRIER_RANGE, ITEM_DETAIL_RANGE};
 use super::belt_shape::Shape;
 use super::links::{Link, Slot};
 use super::render::{mark_belt_scroll, push_box, push_mesh};
@@ -172,7 +172,9 @@ impl Belt {
         }
         let base = rel - Vec3::new(0.0, 0.5, 0.0);
         let yaw = self.dir as f32 * FRAC_PI_2;
-        let near = rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= ITEM_DETAIL_RANGE * ITEM_DETAIL_RANGE;
+        let d2 = rel.x * rel.x + rel.y * rel.y + rel.z * rel.z;
+        let near = d2 <= ITEM_DETAIL_RANGE * ITEM_DETAIL_RANGE;
+        let carriers = d2 <= CARRIER_RANGE * CARRIER_RANGE;
         let straight_flat = self.shape == Shape::Flat && self.curve_from.is_none();
         let dir = super::DIRS[self.dir as usize];
         for it in &self.items {
@@ -189,8 +191,10 @@ impl Belt {
             let unit = ride_unit(it.item);
             let size = def.size.map(|s| s * unit);
             let pos = base + Vec3::new(x as f64, (y + BELT_HEIGHT + size[1] * 0.5) as f64, z as f64);
-            if let Some((h, swing)) = self.climb(it.p) {
-                self.push_carrier(out, &local(self.dir, base), yaw, h + BELT_HEIGHT, swing);
+            if carriers {
+                if let Some((h, swing)) = self.climb(it.p) {
+                    self.push_carrier(out, &local(self.dir, base), yaw, h + BELT_HEIGHT, swing);
+                }
             }
             // Only near the camera: a modelled item is many boxes, and far belts hold thousands of them.
             if !near || !push_item_model(out, it.item, pos, yaw, unit as f64) {

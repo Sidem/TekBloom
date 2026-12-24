@@ -25,6 +25,8 @@ export interface InfoTile {
 export class CraftInfo {
   readonly el = h('div', 'craft-info hidden');
   private anchor: HTMLElement = this.el;
+  private pending: { t: InfoTile; section: string; anchor?: HTMLElement } | null = null;
+  private raf = 0;
 
   constructor(
     private readonly game: Game,
@@ -32,12 +34,30 @@ export class CraftInfo {
   ) {}
 
   hide(): void {
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+    this.pending = null;
     this.el.classList.add('hidden');
+  }
+
+  /** Coalesces rapid hover changes across build tiles to at most one DOM/layout update per frame. */
+  show(t: InfoTile, section: string, anchor?: HTMLElement): void {
+    this.pending = { t, section, anchor };
+    if (!this.raf) {
+      this.raf = requestAnimationFrame(() => {
+        this.raf = 0;
+        const p = this.pending;
+        this.pending = null;
+        if (p && p.t.root.isConnected) this.render(p.t, p.section, p.anchor);
+      });
+    }
   }
 
   /** Fills the card for `t` (in the build menu section `section`) and places it beside the tile, or beside `anchor`
    * when the tile sits in something bigger that the card should not cover (the Mk popover). */
-  show(t: InfoTile, section: string, anchor?: HTMLElement): void {
+  private render(t: InfoTile, section: string, anchor?: HTMLElement): void {
     this.anchor = anchor ?? t.root;
     const g = this.game;
     const out = t.item;

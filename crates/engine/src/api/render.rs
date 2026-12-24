@@ -220,6 +220,16 @@ impl Game {
         self.packed.round.len() / PACKED_WORDS
     }
 
+    /// Byte offset of this frame's dynamic authored Sculta meshes, split out of `instance_ptr()` so neither the cube
+    /// pass nor JS mesh batching scans plain boxes.
+    pub fn mesh_instance_ptr(&self) -> usize {
+        self.packed.meshes.as_ptr() as usize
+    }
+
+    pub fn mesh_instance_count(&self) -> usize {
+        self.packed.meshes.len() / PACKED_WORDS
+    }
+
     /// Skinned 22-bone player avatar & POV-hand records for `web/src/render/avatars.ts` (`avatar_floats()` each).
     pub fn avatar_ptr(&self) -> usize {
         self.avatars.skins.as_ptr() as usize

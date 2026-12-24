@@ -57,8 +57,12 @@ pub fn ride_unit(item: ItemId) -> f32 {
     }
 }
 
-/// Beyond this many blocks from the camera, an item riding a belt is one plain box, not its model.
-pub const ITEM_DETAIL_RANGE: f64 = 24.0;
+/// Beyond this many blocks from the camera, an item riding a belt is one plain box, not its multi-part model.
+pub const ITEM_DETAIL_RANGE: f64 = 16.0;
+/// Beyond this many blocks from the camera, lift/drop carrier trays are omitted (the riding item still shows).
+pub const CARRIER_RANGE: f64 = 64.0;
+/// Beyond this many blocks from the camera, riding belt items are sub-pixel (~1 px) and omitted; the scrolling belt reads.
+pub const BELT_ITEM_RANGE: f64 = 96.0;
 /// Where items wait on a belt with nothing in front of it (still fully on the belt).
 /// Fixed (not from `ITEM_SIZE`: the drawn size must not move the simulation), so a big item's box pokes a little
 /// past the belt's end.

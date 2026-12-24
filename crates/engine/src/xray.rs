@@ -42,7 +42,7 @@ impl Game {
     /// packed static chunks near `eye` and inside `cone`, or empties them when inactive.
     pub(crate) fn write_xray(
         &mut self,
-        (box_span, round_span): (Range<usize>, Range<usize>),
+        (box_span, round_span, mesh_span): (Range<usize>, Range<usize>, Range<usize>),
         eye: Vec3,
         cone: &ViewCone,
     ) {
@@ -55,10 +55,12 @@ impl Game {
         let r2 = RADIUS * RADIUS;
         let mut total = 0usize;
         let mut capped = false;
-        for (src, dst) in [
-            (&self.packed.boxes[box_span], &mut self.packed.xray),
-            (&self.packed.round[round_span], &mut self.packed.xray_round),
+        for (src, is_round) in [
+            (&self.packed.boxes[box_span], false),
+            (&self.packed.meshes[mesh_span], false),
+            (&self.packed.round[round_span], true),
         ] {
+            let dst = if is_round { &mut self.packed.xray_round } else { &mut self.packed.xray };
             for rec in src.chunks_exact(PACKED_WORDS) {
                 let (rx, ry, rz) = (f32::from_bits(rec[0]), f32::from_bits(rec[1]), f32::from_bits(rec[2]));
                 if rx * rx + ry * ry + rz * rz > r2 {

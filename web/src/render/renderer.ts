@@ -411,7 +411,7 @@ export class Renderer {
     // Before the solid boxes, so the depth buffer holds only terrain and the view shows exactly what the ground hides.
     drawCalls += this.boxes.drawXray(this.viewProj, sky, fog, f.xray, f.xrayCount, f.xrayRound, f.xrayRoundCount, f.xrayRadius, f.xrayFade, f.beltScroll);
     drawCalls += this.boxes.drawStatic(this.viewProj, this.planes, f.eye, sky, fog, f.beltScroll);
-    drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.boxes, f.boxCount, f.round, f.roundCount, undefined, f.beltScroll);
+    drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.boxes, f.boxCount, f.round, f.roundCount, undefined, f.beltScroll, f.meshes, f.meshCount);
     drawCalls += this.avatars.draw(this.viewProj, sky, fog, f.avatars, f.avatarCount);
     t.mark('grass');
     drawCalls += this.grass.draw(this.viewProj, f.eye, sky, fog, f.seasonGround, ground, wv, this.grassQuality)[0];

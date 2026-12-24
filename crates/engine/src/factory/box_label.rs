@@ -42,7 +42,9 @@ pub const LABELS: [(&str, ItemId); 11] = [
 
 /// Within this many blocks a label is the item's model; farther, one plain box in its colours (it is a few pixels
 /// there, and a wall of boxes stays cheap).
-pub const DETAIL: f64 = 48.0;
+pub const DETAIL: f64 = 28.0;
+/// Beyond this many blocks from the camera, storage box lid labels are sub-pixel and omitted (`static_view.rs`).
+pub const DRAW_RANGE: f64 = 96.0;
 /// The plate on the lid (side, thickness) and the item's slot on it (width, height), in blocks. `draw_item` fits an
 /// item's diagonal to the width (it is made for displays that turn), so the slot is wider than it looks.
 const PLATE: [f32; 2] = [0.7, 0.03];

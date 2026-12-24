@@ -4,6 +4,12 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-24 · v0.23.5 · Large-factory performance, smooth inventory hover, and new earthworks machines
+- Much smoother frame rates in large factories: far belt items and storage box labels simplify at a distance, quarry rigs plus miner and generator bodies stay cached on the GPU, dynamic 3D meshes are batched separately from plain boxes, and tree felling or quarry digging no longer forces whole columns of nearby chunks and static machines to relight and re-upload.
+- Fixed laggy mouse movement in the inventory and build screens (especially with high-polling gaming mice or slower CPUs) by coalescing item tooltips and build cards to one update per frame and removing per-frame layout hit-tests.
+- Redesigned Quarry Mk1–Mk3 (timber cable rig with chisel, steel gantry with auger, ivory portal with twin-wheel cutter), Forester Mk1–Mk3 (timber sled derrick, steel hydraulic crawler, ivory telescoping walker), Hoist Winch (drum and depth dial follow the rider) and Silo (live fullness pointer).
+- Enlarged item icons across the hotbar, inventory, build menu, recipe cards and quest panels so every machine and part reads clearly at a glance.
+
 ## 2026-12-24 · v0.23.4 · New smelters, storage boxes and water machines
 - Every smelter Mk is now its own kind of furnace with a glowing hearth: a brick bloomery with bellows, a shaft furnace, an induction crucible, a tilting converter and a plasma crucible.
 - Storage Box Mk1–Mk5 are five different containers now: a plank crate, an iron-bound trunk, a freight container, a drawer cabinet and a vault.

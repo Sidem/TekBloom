@@ -13,6 +13,7 @@
   border: 1px solid var(--panel-border);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.58);
   pointer-events: none;
+  contain: layout style;
   display: flex;
   flex-direction: column;
   gap: 7px;

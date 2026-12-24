@@ -101,6 +101,7 @@ export class DroneSlots {
     private readonly game: Game,
     private readonly icon: (item: number) => HTMLCanvasElement,
     private readonly roots: HTMLElement[],
+    private readonly isOpen: () => boolean,
   ) {
     this.button = button('secondary-btn ds-toggle', 'Drone', () => this.setPicking(!this.picking));
     this.button.title = 'Pick slots for your personal drone: send their stacks to storage, or fill empty ones (or Alt-click a slot)';
@@ -126,7 +127,7 @@ export class DroneSlots {
   private tick(): void {
     const ready = this.game.drone_ready();
     this.button.classList.toggle('hidden', !ready);
-    const open = this.roots[0]?.offsetParent != null;
+    const open = this.isOpen();
     if ((!open || !ready) && (this.picking || this.marked.size > 0)) this.setPicking(false);
     const key = `${this.game.inventory_version()}|${[...this.marked].join()}|${this.picking}`;
     if (key !== this.drawn) {

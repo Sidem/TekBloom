@@ -33,6 +33,8 @@ const _: () = assert!(crate::block::tex::COUNT <= 1024, "word 6 holds a texture 
 pub struct Packed {
     pub boxes: Vec<u32>,
     pub round: Vec<u32>,
+    /// Authored Sculta rigid meshes split out of `boxes` so neither the cube draw nor JS mesh grouping scans plain boxes.
+    pub meshes: Vec<u32>,
     pub ghost: Vec<u32>,
     pub ghost_round: Vec<u32>,
     pub red: Vec<u32>,
@@ -47,23 +49,25 @@ pub struct Packed {
 
 impl Game {
     /// Packs this frame's box lists for the host (the end of `Game::update`), returning the word ranges inside
-    /// `packed.boxes` and `packed.round` that came from `factory_span` so `write_xray` copies them without re-packing.
-    pub(crate) fn pack_boxes(&mut self, factory_span: Range<usize>) -> (Range<usize>, Range<usize>) {
+    /// `packed.boxes`, `packed.round` and `packed.meshes` that came from `factory_span` so `write_xray` copies them
+    /// without re-packing.
+    pub(crate) fn pack_boxes(&mut self, factory_span: Range<usize>) -> (Range<usize>, Range<usize>, Range<usize>) {
         let p = &mut self.packed;
         p.boxes.clear();
         p.round.clear();
+        p.meshes.clear();
         let len = self.instances.len();
         let start = (factory_span.start * INSTANCE_FLOATS).min(len);
         let end = (factory_span.end * INSTANCE_FLOATS).clamp(start, len);
-        pack_split_append(&self.instances[..start], &mut p.boxes, &mut p.round);
-        let (box_from, round_from) = (p.boxes.len(), p.round.len());
-        pack_split_append(&self.instances[start..end], &mut p.boxes, &mut p.round);
-        let (box_to, round_to) = (p.boxes.len(), p.round.len());
-        pack_split_append(&self.instances[end..], &mut p.boxes, &mut p.round);
+        pack_split_three_append(&self.instances[..start], &mut p.boxes, &mut p.round, &mut p.meshes);
+        let (box_from, round_from, mesh_from) = (p.boxes.len(), p.round.len(), p.meshes.len());
+        pack_split_three_append(&self.instances[start..end], &mut p.boxes, &mut p.round, &mut p.meshes);
+        let (box_to, round_to, mesh_to) = (p.boxes.len(), p.round.len(), p.meshes.len());
+        pack_split_three_append(&self.instances[end..], &mut p.boxes, &mut p.round, &mut p.meshes);
         pack_split(&self.ghosts.boxes, &mut p.ghost, &mut p.ghost_round);
         pack_split(&self.ghosts.red, &mut p.red, &mut p.red_round);
         pack_split(&self.ghosts.marks, &mut p.marks, &mut p.marks_round);
-        (box_from..box_to, round_from..round_to)
+        (box_from..box_to, round_from..round_to, mesh_from..mesh_to)
     }
 }
 
@@ -79,6 +83,21 @@ fn pack_split_append(records: &[f32], boxes: &mut Vec<u32>, round: &mut Vec<u32>
     for rec in records.chunks_exact(INSTANCE_FLOATS) {
         let r: &[f32; INSTANCE_FLOATS] = rec.try_into().expect("chunks_exact");
         let to = if whole_mode(r[11]) & ROUND != 0 { &mut *round } else { &mut *boxes };
+        to.extend_from_slice(&pack_one(r));
+    }
+}
+
+fn pack_split_three_append(records: &[f32], boxes: &mut Vec<u32>, round: &mut Vec<u32>, meshes: &mut Vec<u32>) {
+    for rec in records.chunks_exact(INSTANCE_FLOATS) {
+        let r: &[f32; INSTANCE_FLOATS] = rec.try_into().expect("chunks_exact");
+        let mode = whole_mode(r[11]);
+        let to = if mode >> MESH_SHIFT != 0 {
+            &mut *meshes
+        } else if mode & ROUND != 0 {
+            &mut *round
+        } else {
+            &mut *boxes
+        };
         to.extend_from_slice(&pack_one(r));
     }
 }

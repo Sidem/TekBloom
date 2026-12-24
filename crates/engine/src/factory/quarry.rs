@@ -262,6 +262,16 @@ impl Quarry {
         let per = (dig.width * dig.width) as u32;
         ((self.next / per + 1).min(dig.layers()), dig.layers())
     }
+
+    /// Static quarry hull and pit shoring/gantry frame (cached per chunk in `static_boxes/`).
+    pub(super) fn write_static(&self, out: &mut Vec<f32>, rel: Vec3) {
+        model::draw_static(self, out, rel);
+    }
+
+    /// Moving quarry gantry bridge, drum, stem, cutter, lamp and cable lines.
+    pub(super) fn write_dynamic(&self, out: &mut Vec<f32>, rel: Vec3, time: f64) {
+        model::draw_dynamic(self, out, rel, time);
+    }
 }
 
 impl Factory {

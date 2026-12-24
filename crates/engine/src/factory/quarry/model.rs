@@ -130,7 +130,43 @@ impl Pieces<'_> {
     }
 }
 
-pub(super) fn draw(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
+/// Static quarry geometry (station casing, guide mast, corner posts, shoring wales and runway beams) relative to
+/// `rel` (the station's cell centre). Cached in per-chunk `static_boxes` via `bin_boxes` (`static_view.rs`).
+pub(super) fn draw_static(q: &Quarry, out: &mut Vec<f32>, rel: Vec3) {
+    let centre = q.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5);
+    let at = |p: Vec3| rel + (p - centre);
+    let yaw = f32::from(q.facing) * FRAC_PI_2;
+    let dig = q.dig_box();
+    let (lo, hi) = dig.bounds();
+    let (x0, x1, z0, z1) = (lo.x as f64, hi.x as f64 + 1.0, lo.z as f64, hi.z as f64 + 1.0);
+    let beam = dig.top as f64 + GANTRY;
+    let tint = u16::from(tiers::family(QUARRY).map_or(q.tier, |f| f.colour(q.tier)));
+    let mut p = Pieces { out, tier: q.tier, tint };
+    p.mesh(sculta::body(QUARRY, q.tier), rel, yaw, 0.0, [1.0; 3]);
+    let near = q.pos.as_vec3() + Vec3::new(0.5, 0.0, 0.5) + DIRS[q.facing as usize].as_vec3() * 0.5;
+    p.put("guide", at(Vec3::new(near.x, beam, near.z)), yaw, 0.0);
+
+    // Corner posts: full depth for `Shaft`, base to crest for `Hillside`, on the rim for the stepped pits.
+    let foot = match q.mode {
+        QuarryMode::Shaft | QuarryMode::Hillside => dig.bottom as f64,
+        QuarryMode::Terraced | QuarryMode::Ramp => dig.top as f64,
+    };
+    for (x, z, turn) in [(x0, z1, 0.0), (x0, z0, FRAC_PI_2), (x1, z0, PI), (x1, z1, PI + FRAC_PI_2)] {
+        p.put("foot", at(Vec3::new(x, foot, z)), 0.0, 0.0);
+        p.run("post", at(Vec3::new(x, foot, z)), at(Vec3::new(x, beam, z)), POST_BAY, 1.0, 0.0);
+        p.put("cap", at(Vec3::new(x, beam, z)), turn, 0.0);
+    }
+
+    // Shoring collars round the pit, and the runway's four beams.
+    for y in collars(q.mode, dig.bottom, dig.top) {
+        frame(&mut p, "wale", WALE_BAY, [x0, x1, z0, z1], |x, z| at(Vec3::new(x, y, z)));
+    }
+    frame(&mut p, "beam", BEAM_BAY, [x0, x1, z0, z1], |x, z| at(Vec3::new(x, beam, z)));
+}
+
+/// Moving and status-dependent quarry parts (Mk studs, status lamp, winch drum, travelling bridge, trucks, trolley,
+/// stem, cutter and cable lines), camera-relative.
+pub(super) fn draw_dynamic(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
     let rig = &RIGS[usize::from(q.tier).min(RIGS.len() - 1)];
     let centre = q.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5);
     let at = |p: Vec3| rel + (p - centre);
@@ -152,37 +188,18 @@ pub(super) fn draw(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
     let h = a + (b - a) * (done / TRAVEL).min(1.0) + Vec3::new(0.5, 1.0, 0.5);
     let tool = h.y + plunge(q.tier, done);
 
-    // The station: its casing, Mk studs, status lamp, and the drum turned by the line it has paid out to the tool.
+    // Near Mk studs, status lamp, and the drum turned by the line it has paid out to the tool.
     tier_mark::ring(out, loc([0.0, -0.42, 0.0]), yaw, [0.47, 0.47], q.tier);
     push_round(out, loc(rig.lamp), yaw, Axis::Up, [0.10, 0.13, 0.10], 1.0, [lamp(q.status); 3], false);
     let tint = u16::from(tiers::family(QUARRY).map_or(q.tier, |f| f.colour(q.tier)));
     let mut p = Pieces { out, tier: q.tier, tint };
-    p.mesh(sculta::body(QUARRY, q.tier), rel, yaw, 0.0, [1.0; 3]);
     let near = |out: f64, y: f64| {
         let p = q.pos.as_vec3() + Vec3::new(0.5, 0.0, 0.5) + DIRS[q.facing as usize].as_vec3() * (0.5 - out);
         Vec3::new(p.x, y, p.z)
     };
     let (meet, top) = (Vec3::new(h.x, bridge + rig.meet, h.z), near(GUIDE, bridge + rig.meet));
-    p.put("guide", at(near(0.0, beam)), yaw, 0.0);
     let paid = (meet - top).length() + (bridge - tool);
     p.put("drum", loc(rig.drum), yaw, (paid / rig.wound).rem_euclid(std::f64::consts::TAU) as f32);
-
-    // Corner posts: full depth for `Shaft`, base to crest for `Hillside`, on the rim for the stepped pits.
-    let foot = match q.mode {
-        QuarryMode::Shaft | QuarryMode::Hillside => dig.bottom as f64,
-        QuarryMode::Terraced | QuarryMode::Ramp => dig.top as f64,
-    };
-    for (x, z, turn) in [(x0, z1, 0.0), (x0, z0, FRAC_PI_2), (x1, z0, PI), (x1, z1, PI + FRAC_PI_2)] {
-        p.put("foot", at(Vec3::new(x, foot, z)), 0.0, 0.0);
-        p.run("post", at(Vec3::new(x, foot, z)), at(Vec3::new(x, beam, z)), POST_BAY, 1.0, 0.0);
-        p.put("cap", at(Vec3::new(x, beam, z)), turn, 0.0);
-    }
-
-    // Shoring collars round the pit, and the runway's four beams.
-    for y in collars(q.mode, dig.bottom, dig.top) {
-        frame(&mut p, "wale", WALE_BAY, [x0, x1, z0, z1], |x, z| at(Vec3::new(x, y, z)));
-    }
-    frame(&mut p, "beam", BEAM_BAY, [x0, x1, z0, z1], |x, z| at(Vec3::new(x, beam, z)));
 
     // The travelling bridge: twin girders on two trucks, across the way it faces.
     let along_z = DIRS[q.facing as usize].z != 0;
@@ -226,6 +243,11 @@ pub(super) fn draw(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
     let (thick, layer) = rig.line;
     push_strand(out, loc(rig.lead), at(top), thick, layer);
     push_strand(out, at(top), at(meet), thick, layer);
+}
+
+pub(super) fn draw(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
+    draw_static(q, out, rel);
+    draw_dynamic(q, out, rel, time);
 }
 
 /// Four runs of module `name` round the rectangle `[x0, x1, z0, z1]`, whose corners `at` places.

@@ -16,16 +16,25 @@ const MAX_USES = 6;
 
 export class ItemTooltip {
   readonly el = h('div', 'itip hidden');
+  private readonly iconCanvas: HTMLCanvasElement;
+  private readonly iconCtx: CanvasRenderingContext2D;
+  private readonly usesCache = new Map<number, string>();
   private anchor: HTMLElement | null = null;
+  private pendingTarget: Element | null = null;
+  private raf = 0;
   private lastKey = '';
+  private lastCheck = 0;
   private openBoxTotals: (() => Map<number, number> | null) | null = null;
 
   constructor(
     private readonly game: Game,
     private readonly icon: (item: number) => HTMLCanvasElement,
   ) {
+    this.iconCanvas = h('canvas', 'itip-icon');
+    this.iconCanvas.width = this.iconCanvas.height = ICON_PX;
+    this.iconCtx = this.iconCanvas.getContext('2d')!;
     document.body.append(this.el);
-    document.addEventListener('pointermove', (e) => this.track(e.clientX, e.clientY), { passive: true });
+    document.addEventListener('pointermove', (e) => this.scheduleTrack(e.target as Element | null), { passive: true });
     document.addEventListener('pointerdown', () => queueMicrotask(() => this.refresh()), { passive: true });
     document.addEventListener('pointerleave', () => this.hide());
     window.addEventListener('blur', () => this.hide());
@@ -41,6 +50,11 @@ export class ItemTooltip {
 
   /** Hides the info box (e.g. when a screen closes). */
   hide(): void {
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+    this.pendingTarget = null;
     this.anchor = null;
     this.lastKey = '';
     this.el.classList.add('hidden');
@@ -52,29 +66,52 @@ export class ItemTooltip {
       this.hide();
       return;
     }
-    this.showFor(this.anchor);
+    this.showFor(this.anchor, true);
   }
 
-  private track(x: number, y: number): void {
+  /** Coalesces high-frequency pointer moves (125–1000 Hz mice) to at most one hit check and layout read per frame. */
+  private scheduleTrack(target: Element | null): void {
     if (document.pointerLockElement) {
       if (this.anchor) this.hide();
       return;
     }
-    const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-item]');
+    this.pendingTarget = target;
+    if (!this.raf) {
+      this.raf = requestAnimationFrame(() => {
+        this.raf = 0;
+        this.flushTrack();
+      });
+    }
+  }
+
+  private flushTrack(): void {
+    if (document.pointerLockElement) {
+      if (this.anchor) this.hide();
+      return;
+    }
+    const target = this.pendingTarget;
+    this.pendingTarget = null;
+    const hit = target?.isConnected ? target.closest<HTMLElement>('[data-item]') : null;
     if (!hit || !Number(hit.dataset.item)) {
       if (this.anchor) this.hide();
       return;
     }
+    const sameAnchor = hit === this.anchor;
     this.anchor = hit;
-    this.showFor(hit);
+    this.showFor(hit, !sameAnchor);
   }
 
-  private showFor(el: HTMLElement): void {
+  private showFor(el: HTMLElement, force: boolean): void {
     const item = Number(el.dataset.item || 0);
     if (!item) {
       this.hide();
       return;
     }
+    const now = performance.now();
+    // Moving inside the same slot without inventory/click changes needs neither storage scans nor layout reads;
+    // refresh live world storage totals at most twice a second while hovering still.
+    if (!force && this.lastKey && now - this.lastCheck < 500) return;
+    this.lastCheck = now;
     const g = this.game;
     const slotCount = Number(el.dataset.count || 0);
     const slotKind = el.dataset.slot ?? '';
@@ -83,11 +120,12 @@ export class ItemTooltip {
     const boxTotals = slotKind === 'box' ? this.openBoxTotals?.() : null;
     const boxCount = boxTotals?.get(item) ?? 0;
     const key = `${item}|${slotCount}|${slotKind}|${invCount}|${storageCount}|${boxCount}`;
-    if (key !== this.lastKey) {
+    const changed = key !== this.lastKey;
+    if (changed) {
       this.lastKey = key;
       this.render(item, slotCount, slotKind, invCount, storageCount, boxCount);
     }
-    this.position(el);
+    if (force || changed) this.position(el);
   }
 
   private render(item: number, slotCount: number, slotKind: string, invCount: number, storageCount: number, boxCount: number): void {
@@ -96,9 +134,8 @@ export class ItemTooltip {
 
     // Header: icon, name, optional Mk tier badge, and item kind pill.
     const head = h('div', 'itip-head');
-    const c = h('canvas', 'itip-icon');
-    c.width = c.height = ICON_PX;
-    c.getContext('2d')!.drawImage(this.icon(item), 0, 0);
+    this.iconCtx.clearRect(0, 0, ICON_PX, ICON_PX);
+    this.iconCtx.drawImage(this.icon(item), 0, 0);
     const titleWrap = h('div', 'itip-title-wrap');
     const title = h('h4', 'itip-title', g.item_name(item));
     const tier = g.item_tier(item);
@@ -111,7 +148,7 @@ export class ItemTooltip {
     const kind = g.item_kind_name(item);
     titleWrap.append(title);
     if (kind) titleWrap.append(h('span', 'itip-kind', kind));
-    head.append(c, titleWrap);
+    head.append(this.iconCanvas, titleWrap);
     parts.push(head);
 
     // What a food is made of, by energy.
@@ -178,9 +215,10 @@ export class ItemTooltip {
       parts.push(sec);
     }
 
-    // Used to craft (compact).
-    const usesRaw = g.item_uses(item);
-    if (usesRaw.length > 0) {
+    // Used to craft (compact; static across the session, so cached per item).
+    let usesLine = this.usesCache.get(item);
+    if (usesLine === undefined) {
+      const usesRaw = g.item_uses(item);
       const outs = new Set<number>();
       for (let k = 0; k + 1 < usesRaw.length; k += 2) {
         const out =
@@ -192,11 +230,16 @@ export class ItemTooltip {
       if (outs.size > 0) {
         const list = [...outs];
         const names = list.slice(0, MAX_USES).map((id) => g.item_name(id)).join(', ');
-        const more = list.length > MAX_USES ? ` +${list.length - MAX_USES} more` : '';
-        const sec = h('div', 'itip-sec');
-        sec.append(h('span', 'itip-sec-label', 'Used to make'), h('p', 'itip-line', `${names}${more}`));
-        parts.push(sec);
+        usesLine = `${names}${list.length > MAX_USES ? ` +${list.length - MAX_USES} more` : ''}`;
+      } else {
+        usesLine = '';
       }
+      this.usesCache.set(item, usesLine);
+    }
+    if (usesLine) {
+      const sec = h('div', 'itip-sec');
+      sec.append(h('span', 'itip-sec-label', 'Used to make'), h('p', 'itip-line', usesLine));
+      parts.push(sec);
     }
 
     this.el.replaceChildren(...parts);

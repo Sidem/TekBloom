@@ -399,6 +399,19 @@ impl Machine for Miner {
 
     /// A drill rig on the ore it works: see `miner_model.rs`.
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, time: f64) {
+        self.write_static(out, rel);
+        self.write_dynamic(out, rel, time);
+    }
+}
+
+impl Miner {
+    /// Static miner hull (cached per chunk in `static_boxes/`).
+    pub(super) fn write_static(&self, out: &mut Vec<f32>, rel: Vec3) {
+        miner_model::write_static(out, rel, self.drill, self.tier, self.is_coal());
+    }
+
+    /// Animated and status-dependent miner parts.
+    pub(super) fn write_dynamic(&self, out: &mut Vec<f32>, rel: Vec3, time: f64) {
         let lamp = match self.status {
             MinerStatus::Running => tex::LAMP_GREEN,
             MinerStatus::OutputFull => tex::LAMP_YELLOW,
@@ -419,6 +432,6 @@ impl Machine for Miner {
             output_full: self.status == MinerStatus::OutputFull,
             is_coal: self.is_coal(),
         };
-        miner_model::write(out, rel, &look, time);
+        miner_model::write_dynamic(out, rel, &look, time);
     }
 }

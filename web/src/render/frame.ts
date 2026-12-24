@@ -13,6 +13,8 @@ export function boxViews(game: Game, memory: WebAssembly.Memory, floats: number)
     boxCount: game.instance_count(),
     round: view(game.round_ptr(), game.round_count()),
     roundCount: game.round_count(),
+    meshes: view(game.mesh_instance_ptr(), game.mesh_instance_count()),
+    meshCount: game.mesh_instance_count(),
     avatars: new Float32Array(memory.buffer, game.avatar_ptr(), game.avatar_count() * game.avatar_floats()),
     avatarCount: game.avatar_count(),
     ghost: view(game.ghost_ptr(), game.ghost_count()),
@@ -75,6 +77,9 @@ export interface FrameInfo {
   /** The round bodies among them, copied out (`round_ptr`), drawn with the cylinder mesh. */
   round: Float32Array;
   roundCount: number;
+  /** Dynamic authored Sculta meshes split out of `boxes` (`mesh_instance_ptr`). */
+  meshes: Float32Array;
+  meshCount: number;
   /** Skinned 22-bone player avatar & POV-arm records (`avatar_ptr`, `avatars.ts`). */
   avatars: Float32Array;
   avatarCount: number;

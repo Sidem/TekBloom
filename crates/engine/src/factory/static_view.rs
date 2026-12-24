@@ -13,11 +13,12 @@ use crate::math::{IVec3, Vec3};
 use crate::view_cone::ViewCone;
 use crate::world::chunk_of;
 
+use super::belt::BELT_ITEM_RANGE;
 use super::lines::wire;
 use super::pipes::Part;
 use super::rail::write_track;
-use super::render::{models, models_in_view, INSTANCE_FLOATS, MODEL_REACH};
-use super::{router_model, tier_mark, Factory, Machine};
+use super::render::{models_in_view, INSTANCE_FLOATS, MODEL_REACH};
+use super::{box_label, router_model, tier_mark, Factory, Machine};
 
 /// Half the diagonal of a 32³ chunk plus a small overhang margin, for coarse chunk-sphere culling.
 const CHUNK_HALF_DIAG: f64 = 30.0;
@@ -57,6 +58,8 @@ pub(crate) struct ChunkMembers {
     pub(crate) collar_poles: Vec<u32>,
     pub(crate) processors: Vec<u32>,
     pub(crate) smoke_processors: Vec<u32>,
+    pub(crate) miners: Vec<u32>,
+    pub(crate) generators: Vec<u32>,
     pub(crate) storages: Vec<u32>,
     pub(crate) routers: Vec<u32>,
     pub(crate) pipework: Vec<u32>,
@@ -78,6 +81,8 @@ impl ChunkMembers {
         !(self.belts.is_empty()
             && self.poles.is_empty()
             && self.processors.is_empty()
+            && self.miners.is_empty()
+            && self.generators.is_empty()
             && self.storages.is_empty()
             && self.routers.is_empty()
             && self.pipework.is_empty()
@@ -95,6 +100,8 @@ impl ChunkMembers {
         self.collar_poles.clear();
         self.processors.clear();
         self.smoke_processors.clear();
+        self.miners.clear();
+        self.generators.clear();
         self.storages.clear();
         self.routers.clear();
         self.pipework.clear();
@@ -179,6 +186,19 @@ impl ChunkIndex {
                 | (u64::from(p.channel()) << 24)
                 | (u64::from(p.is_compact()) << 32);
             mix(&mut m.factory_fp, bits);
+        }
+        for (i, miner) in f.miners.iter().enumerate() {
+            let m = self.chunks.entry(chunk_of(miner.pos)).or_default();
+            m.miners.push(i as u32);
+            mix_ivec3(&mut m.factory_fp, miner.pos);
+            let bits = u64::from(miner.drill) | (u64::from(miner.tier) << 4) | (u64::from(miner.is_coal()) << 8);
+            mix(&mut m.factory_fp, bits);
+        }
+        for (i, g) in f.generators.iter().enumerate() {
+            let m = self.chunks.entry(chunk_of(g.pos)).or_default();
+            m.generators.push(i as u32);
+            mix_ivec3(&mut m.factory_fp, g.pos);
+            mix(&mut m.factory_fp, u64::from(g.tier));
         }
         for (i, s) in f.storages.iter().enumerate() {
             let m = self.chunks.entry(chunk_of(s.pos)).or_default();
@@ -291,6 +311,14 @@ impl Factory {
             let cell = p.cells().into_iter().min_by_key(dist2).unwrap_or(p.pos);
             emit_fibre(top(at, 0.9), top(cell, 0.7));
         }
+        // Static quarry hulls, corner posts, shoring wales and runway beams span multiple chunks; bin each piece.
+        for q in &self.quarries {
+            let base = (chunk_of(q.pos) * CHUNK_SIZE).as_vec3();
+            let rel = q.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - base;
+            scratch.clear();
+            q.write_static(scratch, rel);
+            bin_boxes(scratch, base, chunks, false);
+        }
     }
 
     /// Writes all static factory boxes for one chunk `m` relative to `origin` (`chunk * 32`).
@@ -315,6 +343,14 @@ impl Factory {
         for &i in &m.processors {
             let p = &self.processors[i as usize];
             p.write_static(out, rel(p.pos));
+        }
+        for &i in &m.miners {
+            let miner = &self.miners[i as usize];
+            miner.write_static(out, rel(miner.pos));
+        }
+        for &i in &m.generators {
+            let g = &self.generators[i as usize];
+            g.write_static(out, rel(g.pos));
         }
         for &i in &m.storages {
             let s = &self.storages[i as usize];
@@ -351,6 +387,12 @@ impl Factory {
         cone: &ViewCone,
     ) {
         let range2 = range * range;
+        let belt_range = range.min(BELT_ITEM_RANGE);
+        let belt_range2 = belt_range * belt_range;
+        let belt_chunk_max2 = (belt_range + CHUNK_HALF_DIAG).powi(2);
+        let box_label_range = range.min(box_label::DRAW_RANGE);
+        let box_label_range2 = box_label_range * box_label_range;
+        let box_label_chunk_max2 = (box_label_range + CHUNK_HALF_DIAG).powi(2);
         let chunk_max2 = (range + CHUNK_HALF_DIAG).powi(2);
         let near_max2 = (tier_mark::DETAIL + CHUNK_HALF_DIAG).powi(2);
         let half = f64::from(CHUNK_SIZE) * 0.5;
@@ -360,14 +402,16 @@ impl Factory {
             if dist2 > chunk_max2 || !cone.sees(mid, CHUNK_HALF_DIAG + MODEL_REACH) {
                 continue;
             }
-            for &i in &m.belts {
-                let b = &self.belts[i as usize];
-                if b.items.is_empty() {
-                    continue;
-                }
-                let rel = b.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
-                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, BELT_REACH) {
-                    b.write_items(out, rel);
+            if dist2 <= belt_chunk_max2 {
+                for &i in &m.belts {
+                    let b = &self.belts[i as usize];
+                    if b.items.is_empty() {
+                        continue;
+                    }
+                    let rel = b.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+                    if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= belt_range2 && cone.sees(rel, BELT_REACH) {
+                        b.write_items(out, rel);
+                    }
                 }
             }
             if dist2 <= near_max2 {
@@ -400,11 +444,27 @@ impl Factory {
                     p.write_dynamic(out, rel, time);
                 }
             }
-            for &i in &m.storages {
-                let s = &self.storages[i as usize];
-                let rel = s.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+            for &i in &m.miners {
+                let miner = &self.miners[i as usize];
+                let rel = miner.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
                 if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, 2.0) {
-                    s.write_dynamic(out, rel);
+                    miner.write_dynamic(out, rel, time);
+                }
+            }
+            for &i in &m.generators {
+                let g = &self.generators[i as usize];
+                let rel = g.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, 2.0) {
+                    g.write_dynamic(out, rel, time);
+                }
+            }
+            if dist2 <= box_label_chunk_max2 {
+                for &i in &m.storages {
+                    let s = &self.storages[i as usize];
+                    let rel = s.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+                    if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= box_label_range2 && cone.sees(rel, 2.0) {
+                        s.write_dynamic(out, rel);
+                    }
                 }
             }
             for &i in &m.dynamic_pipes {
@@ -415,11 +475,14 @@ impl Factory {
                 }
             }
         }
-        models_in_view(&self.miners, out, eye, time, range, cone);
-        models_in_view(&self.generators, out, eye, time, range, cone);
         models_in_view(&self.labs, out, eye, time, range, cone);
-        // Not culled: a quarry's drill hangs down to the depth it digs, far past `MODEL_REACH`; quarries are few.
-        models(&self.quarries, out, eye, time, range);
+        // Not culled: a quarry's moving bridge and drill hang across its pit, past `MODEL_REACH`; quarries are few.
+        for q in &self.quarries {
+            let rel = q.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+            if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 {
+                q.write_dynamic(out, rel, time);
+            }
+        }
         models_in_view(&self.sensors, out, eye, time, range, cone);
         self.write_signal_wires(out, eye, range, Some(cone));
         self.write_beams(out, eye, time, range);

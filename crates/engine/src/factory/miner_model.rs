@@ -165,7 +165,21 @@ fn frame_angles([x, y, z]: [Vec3; 3]) -> (f32, f32, f32) {
     }
 }
 
-pub(super) fn write(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
+/// Static miner hull (authored Sculta body + borehole throat; cached per chunk in `static_boxes/`).
+pub(super) fn write_static(out: &mut Vec<f32>, rel: Vec3, drill: u8, tier: u8, is_coal: bool) {
+    let (block, tier) = if is_coal { (COAL_MINER, 0) } else { (MINER, tier) };
+    let Some(body) = sculta::body(block, tier) else { return };
+    let sign = if drill.is_multiple_of(2) { 1.0 } else { -1.0 };
+    let mut f = Frame { out, at: rel, axis: drill as usize / 2, sign, shake: 0.0 };
+    let tint = u16::from(tier).min(7);
+    f.mesh(body, [0.0, 0.0, 0.0], 0.0, tint);
+    // Dark drilled shaft throat recessed inside the authored borehole casing ring.
+    f.round([0.0, 0.461, 0.0], 0.07, 0.35, 1.0, 0.0, [tex::SOOT; 3], false);
+}
+
+/// Animated and status-dependent miner parts (pistons, yoke, drill bit, ore chunks, Mk studs, rotor, lamp), plus the
+/// legacy body fallback when no Sculta body exists.
+pub(super) fn write_dynamic(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
     // Rhythmic drill bite cycle: brisk plunge into the ore, brief vibrating cut at full depth, then retract to clear.
     let (spin, fan, scroll, stroke, shiver) = if look.running {
         let cyc = (time * 1.45).fract();
@@ -196,10 +210,7 @@ pub(super) fn write(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
     let authored = sculta::body(block, tier);
     let (_, swapped) = f.mesh_basis();
 
-    if let Some(body) = authored {
-        f.mesh(body, [0.0, 0.0, 0.0], 0.0, tint);
-        // Dark drilled shaft throat recessed inside the authored borehole casing ring.
-        f.round([0.0, 0.461, 0.0], 0.07, 0.35, 1.0, 0.0, [tex::SOOT; 3], false);
+    if authored.is_some() {
         // Twin extending steel hydraulic piston rods aligned with the authored cylinder housings.
         for s in [-0.34, 0.34] {
             let pos = if swapped { [0.0, 0.12 + stroke * 0.5, s] } else { [s, 0.12 + stroke * 0.5, 0.0] };

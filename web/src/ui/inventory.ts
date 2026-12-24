@@ -86,8 +86,11 @@ export class InventoryPanel {
   /** Whether Shift was held for the slot click being handled. */
   private shift = false;
   private readonly controls = new SlotControls();
-  /** The pointer's last position, to find the slot under it (`showControls`). */
+  /** The pointer's last position and hovered slot, to update the controls bar without per-frame hit tests. */
   private pointer: [number, number] = [-1, -1];
+  private hoveredSlot: HTMLElement | null = null;
+  private controlsDirty = true;
+  private cursorShown = false;
   private boxKey = '';
   /** Dragging a stack out of the panel throws it. */
   private readonly drag: DragThrow;
@@ -178,7 +181,7 @@ export class InventoryPanel {
     const sortPack = button('secondary-btn', 'Sort', () => game.sort_inventory());
     sortPack.title = `Merge stacks and order the backpack by kind: ${game.sort_kinds()} (the hotbar stays as you set it)`;
     const packHead = h('div', 'inv-box-head');
-    const drone = new DroneSlots(game, icon, this.slots.map((s) => s.root));
+    const drone = new DroneSlots(game, icon, this.slots.map((s) => s.root), () => this.isOpen);
     this.pickup = new PickupList(game, icon);
     packHead.append(h('h3', '', 'Backpack'), this.packMatch, this.packPager.el, this.pickup.button, drone.button, sortPack);
     this.packPager.onChange = () => this.showPackPage();
@@ -217,7 +220,7 @@ export class InventoryPanel {
       if (e.button === 2 && e.shiftKey && this.holding()) game.throw_cursor();
       else this.close(true);
     });
-    this.backdrop.addEventListener('pointermove', (e) => this.moveCursor(e.clientX, e.clientY));
+    this.backdrop.addEventListener('pointermove', (e) => this.moveCursor(e.clientX, e.clientY, e.target as Element | null));
     this.backdrop.addEventListener('contextmenu', (e) => e.preventDefault());
     bindInventoryKeys({
       isOpen: () => this.isOpen,
@@ -264,6 +267,8 @@ export class InventoryPanel {
     this.backdrop.classList.remove('hidden');
     this.version = -1;
     this.boxKey = '';
+    this.hoveredSlot = null;
+    this.controlsDirty = true;
     this.update();
     this.dialog.focus();
   }
@@ -359,17 +364,26 @@ export class InventoryPanel {
     this.figure.update([...this.gear.map((_, i) => g.worn_item(i) !== 0), g.offhand_count() > 0]);
     this.gearUpgrades.update();
     this.drawSlot(this.cursor, g.cursor_item(), g.cursor_count());
-    this.cursor.root.classList.toggle('hidden', g.cursor_count() === 0);
+    const holding = g.cursor_count() > 0;
+    this.cursor.root.classList.toggle('hidden', !holding);
+    if (holding && !this.cursorShown) this.applyCursorPos();
+    this.cursorShown = holding;
 
     if (!this.box && !this.beside) this.menu.update();
+    this.controlsDirty = true;
     this.showControls();
     this.tooltip.refresh();
   }
 
-  /** The controls bar for the slot under the pointer (looked up every frame: machine slots are rebuilt as they change)
-   * and the held stack. */
+  /** The controls bar for the slot under the pointer and the held stack (avoids per-frame `elementFromPoint`). */
   private showControls(): void {
-    const el = document.elementFromPoint(...this.pointer)?.closest<HTMLElement>('[data-slot]');
+    const detached = this.hoveredSlot !== null && !this.hoveredSlot.isConnected;
+    if (!this.controlsDirty && !detached && !this.beside) return;
+    if (detached) {
+      this.hoveredSlot = document.elementFromPoint(...this.pointer)?.closest<HTMLElement>('[data-slot]') ?? null;
+    }
+    this.controlsDirty = false;
+    const el = this.hoveredSlot;
     const kind = (el?.dataset.slot ?? null) as SlotContext['kind'];
     const item = Number(el?.dataset.item || 0);
     const held = this.holding() ? this.game.cursor_item() : 0;
@@ -480,7 +494,7 @@ export class InventoryPanel {
         else if (this.holding()) ctrl.putOne();
       } else if (e.button === 2) rightClick(e.shiftKey);
       else click();
-      this.moveCursor(e.clientX, e.clientY);
+      this.moveCursor(e.clientX, e.clientY, e.target as Element | null);
       this.update();
     });
     return { root, icon, count, item: -1, n: -1 };
@@ -490,9 +504,19 @@ export class InventoryPanel {
     drawSlot(this.game, this.icon, s, item, n);
   }
 
-  /** Follows the pointer (on moves and clicks): the held stack, and where `showControls` looks. */
-  private moveCursor(x: number, y: number): void {
+  /** Follows the pointer (on moves and clicks): the held stack, and which slot `showControls` describes. */
+  private moveCursor(x: number, y: number, target: Element | null = null): void {
     this.pointer = [x, y];
+    if (this.cursorShown) this.applyCursorPos();
+    const hit = target?.closest<HTMLElement>('[data-slot]') ?? null;
+    if (hit !== this.hoveredSlot) {
+      this.hoveredSlot = hit;
+      this.controlsDirty = true;
+    }
+  }
+
+  private applyCursorPos(): void {
+    const [x, y] = this.pointer;
     this.cursor.root.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
   }
 }

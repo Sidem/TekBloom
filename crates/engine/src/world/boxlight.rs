@@ -143,10 +143,10 @@ impl World {
     }
 
     /// The loaded chunks whose light can change when block `p` goes from `(old, old_shape)` to `(new, new_shape)`.
-    /// Sky light changes within a full light's reach of `p` and of the sky column under it; block light (and its colour
-    /// through stained glass) only where a source shines through `p`, so only with one within `light::MARGIN`, and
-    /// then anywhere below. `boxlight/tests.rs` lights the chunks around random edits before and after: every chunk
-    /// whose light changed must be in here.
+    /// Sky light changes within a full light's reach (`light::FULL`) of `p` and of the sky column under it; block light
+    /// (and its colour through stained glass) only where a source shines through `p`, within `m` blocks in each axis
+    /// (never down to bedrock unless the sky column reaches there). `boxlight/tests.rs` lights the chunks around random
+    /// edits before and after: every chunk whose light changed must be in here.
     pub(super) fn light_reach(&self, p: IVec3, old: BlockId, old_shape: u8, new: BlockId, new_shape: u8) -> Vec<IVec3> {
         let (m, sky_only) = match light::reach_shaped(old, old_shape, new, new_shape) {
             // Stained glass lets light through as air does, but tints the sky under it and lamp light through it.
@@ -154,36 +154,75 @@ impl World {
             (0, _) => return Vec::new(),
             reach => reach,
         };
-        let (m, bottom) = if !sky_only && self.shines_within(p, m, old, new) {
-            (m, 0)
-        } else {
-            let sky = i32::from(light::FULL);
-            (sky, self.sky_column_end(p) - sky)
-        };
-        let (lo, hi) = (chunk_of(p - IVec3::new(m, 0, m)), chunk_of(p + IVec3::new(m, m, m)));
+        let sky = i32::from(light::FULL);
+        let sky_bottom = (self.sky_column_end(p) - sky).max(0);
+        let has_block = !sky_only && self.shines_within(p, m, old, new);
         let mut reached = Vec::new();
-        for cz in lo.z..=hi.z {
-            for cx in lo.x..=hi.x {
-                for cy in chunk_of(IVec3::new(p.x, bottom.max(0), p.z)).y..=hi.y.min(WORLD_HEIGHT_CHUNKS - 1) {
-                    let c = IVec3::new(cx, cy, cz);
-                    if self.chunks.contains_key(&c) {
-                        reached.push(c);
+        let mut push_box = |lo: IVec3, hi: IVec3| {
+            let (c0, c1) = (chunk_of(lo), chunk_of(hi));
+            for cz in c0.z..=c1.z {
+                for cx in c0.x..=c1.x {
+                    for cy in c0.y.max(0)..=c1.y.min(WORLD_HEIGHT_CHUNKS - 1) {
+                        let c = IVec3::new(cx, cy, cz);
+                        if self.chunks.contains_key(&c) && !reached.contains(&c) {
+                            reached.push(c);
+                        }
                     }
                 }
             }
+        };
+        // Sky column reach (horizontal `sky`, vertical from `sky_column_end - sky` up to `p.y + sky`).
+        push_box(IVec3::new(p.x - sky, sky_bottom, p.z - sky), p + IVec3::new(sky, sky, sky));
+        // Block-light reach (only within `m` blocks of `p` in all axes, when a source can actually shine through `p`).
+        if has_block {
+            push_box(IVec3::new(p.x - m, (p.y - m).max(0), p.z - m), p + IVec3::new(m, m, m));
         }
         reached
     }
 
-    /// Whether a light source can shine through `p`: `old` or `new` shines, or a loaded chunk within `r` blocks holds
-    /// a block that does.
+    /// Whether a light source can shine through `p`: `old` or `new` shines, or block light can actually reach `p`.
+    /// When `p` and all six face neighbours have fresh cached light with zero block light, no source reaches `p`.
     fn shines_within(&self, p: IVec3, r: i32, old: BlockId, new: BlockId) -> bool {
         let shines = |b: BlockId| DEFS[b as usize].light != 0;
+        if shines(old) || shines(new) {
+            return true;
+        }
+        // Fast exact check: if `p` and all 6 neighbours have fresh cached light and none carries block light,
+        // no block light can be blocked or let through by editing `p`.
+        const CHECK: [IVec3; 7] = [
+            IVec3::new(0, 0, 0),
+            IVec3::new(1, 0, 0),
+            IVec3::new(-1, 0, 0),
+            IVec3::new(0, 1, 0),
+            IVec3::new(0, -1, 0),
+            IVec3::new(0, 0, 1),
+            IVec3::new(0, 0, -1),
+        ];
+        let mut all_fresh_dark = true;
+        for off in CHECK {
+            let q = p + off;
+            if !(0..WORLD_HEIGHT).contains(&q.y) {
+                continue;
+            }
+            let Some(e) = self.light_cache.get(&chunk_of(q)) else {
+                all_fresh_dark = false;
+                break;
+            };
+            let Some(cells) = e.lit.as_deref().filter(|_| !e.stale) else {
+                all_fresh_dark = false;
+                break;
+            };
+            let (x, y, z) = local_of(q);
+            if (cells[index(x, y, z)] >> 4) != 0 {
+                return true;
+            }
+        }
+        if all_fresh_dark {
+            return false;
+        }
         let (lo, hi) = (chunk_of(p - IVec3::new(r, r, r)), chunk_of(p + IVec3::new(r, r, r)));
         let holds = |c: IVec3| self.chunks.get(&c).is_some_and(|e| e.chunk.holds(HOLDS_LIGHT));
-        shines(old)
-            || shines(new)
-            || (lo.z..=hi.z).any(|z| (lo.y..=hi.y).any(|y| (lo.x..=hi.x).any(|x| holds(IVec3::new(x, y, z)))))
+        (lo.z..=hi.z).any(|z| (lo.y..=hi.y).any(|y| (lo.x..=hi.x).any(|x| holds(IVec3::new(x, y, z)))))
     }
 
     /// Marks `reached` (from [`Self::light_reach`]) dirty and their cached box light stale.
@@ -219,7 +258,10 @@ impl World {
             return false;
         };
         let lit = self.light_chunk(at);
-        let gen = if lit.is_some() { Some(self.next_light_gen()) } else { None };
+        let unchanged = lit
+            .as_deref()
+            .is_some_and(|new| self.light_cache.get(&at).and_then(|e| e.lit.as_deref()).is_some_and(|old| old == new));
+        let gen = if lit.is_some() && !unchanged { Some(self.next_light_gen()) } else { None };
         if let Some(e) = self.light_cache.get_mut(&at) {
             e.stale = false;
             if let (Some(cells), Some(g)) = (lit, gen) {
@@ -240,6 +282,12 @@ impl World {
             _ => return,
         }
         let cells = self.lit_interior();
+        if let Some(e) = self.light_cache.get_mut(&c) {
+            if e.lit.as_deref() == Some(&cells[..]) {
+                e.stale = false;
+                return;
+            }
+        }
         let gen = self.next_light_gen();
         let used = self.light_clock;
         let e = self.light_cache.entry(c).or_insert(Entry { lit: None, used, stale: false, gen });

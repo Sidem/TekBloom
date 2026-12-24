@@ -1,6 +1,6 @@
 use crate::block::{
-    ASSEMBLER, BELT, BOILER, CABLE, FAST_BELT, FIBRE_NODE, FILTER, LAMP, LIFT, LONG_POLE, MERGER, PIPE, POLE, PUMP,
-    RAIL, SMELTER, SPLITTER, UNDERPASS_IN,
+    ASSEMBLER, BELT, BOILER, CABLE, FAST_BELT, FIBRE_NODE, FILTER, GENERATOR, LAMP, LIFT, LONG_POLE, MERGER, MINER,
+    PIPE, POLE, PUMP, QUARRY, RAIL, SMELTER, SPLITTER, UNDERPASS_IN,
 };
 use crate::factory::{is_round, INSTANCE_FLOATS};
 use crate::math::{IVec3, Vec3};
@@ -58,6 +58,9 @@ fn static_plus_dynamic_matches_write_instances_in_count_and_round_split() {
     place(&mut g, SMELTER, IVec3::new(6, 0, 0), 0, 0);
     place(&mut g, ASSEMBLER, IVec3::new(8, 0, 0), 0, 0);
     place(&mut g, BOILER, IVec3::new(12, 0, 0), 0, 0);
+    place(&mut g, MINER, IVec3::new(6, 0, 4), 0, 2);
+    place(&mut g, GENERATOR, IVec3::new(8, 0, 4), 0, 1);
+    place(&mut g, QUARRY, IVec3::new(10, 0, 4), 1, 2);
     settle(&mut g);
 
     let eye = g.render_eye;

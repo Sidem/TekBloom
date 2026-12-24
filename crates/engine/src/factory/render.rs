@@ -348,24 +348,31 @@ fn packed(mode: u32, light: u8) -> f32 {
     mode as f32 + 4.0 * f32::from(light)
 }
 
-/// Applies cell light `lit` and the glowing flag to one instance record `rec`.
+/// Applies cell light `lit` and the glowing flag to one instance record `rec`; returns true if either field changed.
 #[inline]
-fn apply_light(rec: &mut [f32], lit: u8) {
-    rec[MODE_LIGHT] = ((rec[MODE_LIGHT] as u32 & !LIGHT_MASK) | (u32::from(lit) << 2)) as f32;
+fn apply_light(rec: &mut [f32], lit: u8) -> bool {
+    let next_ml = ((rec[MODE_LIGHT] as u32 & !LIGHT_MASK) | (u32::from(lit) << 2)) as f32;
+    let mut changed = next_ml.to_bits() != rec[MODE_LIGHT].to_bits();
+    rec[MODE_LIGHT] = next_ml;
     if rec[GLOW] < BEACON {
         let (t0, t1, t2) = (rec[8] as u16, rec[9] as u16, rec[10] as u16);
         let g = is_glowing(t0) || (t1 != t0 && is_glowing(t1)) || (t2 != t0 && t2 != t1 && is_glowing(t2));
-        rec[GLOW] = f32::from(u8::from(g));
+        let next_glow = f32::from(u8::from(g));
+        changed |= next_glow.to_bits() != rec[GLOW].to_bits();
+        rec[GLOW] = next_glow;
     }
+    changed
 }
 
 /// Lights every box in `boxes` (records of [`INSTANCE_FLOATS`], centres relative to `eye`) with the light
 /// of the cell its centre is in, from `light` (`World::light_at`), and flags glowing layers. A cell with no light at
 /// all (inside solid rock) borrows the best of its neighbours, so only a box really in the dark is dark.
+/// Returns whether any box's light or glow value changed.
 #[inline(never)]
-pub fn light_boxes(boxes: &mut [f32], eye: Vec3, mut light: impl FnMut(IVec3) -> u8) {
+pub fn light_boxes(boxes: &mut [f32], eye: Vec3, mut light: impl FnMut(IVec3) -> u8) -> bool {
     const AROUND: [(i32, i32, i32); 6] = [(0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)];
     let mut last: Option<(IVec3, u8)> = None;
+    let mut changed = false;
     for rec in boxes.chunks_exact_mut(INSTANCE_FLOATS) {
         let cell = (eye + Vec3::new(rec[0] as f64, rec[1] as f64, rec[2] as f64)).floor();
         let lit = match last {
@@ -376,8 +383,9 @@ pub fn light_boxes(boxes: &mut [f32], eye: Vec3, mut light: impl FnMut(IVec3) ->
             },
         };
         last = Some((cell, lit));
-        apply_light(rec, lit);
+        changed |= apply_light(rec, lit);
     }
+    changed
 }
 
 /// The brighter of two light bytes, sky and block light each.

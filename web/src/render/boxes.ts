@@ -307,12 +307,15 @@ export class BoxPipeline {
     return calls;
   }
 
-  /** Draws `count` instances from `boxes` and `roundCount` from `round` (views into wasm memory). Expects textures on unit 0. */
+  /** Draws `count` instances from `boxes`, `roundCount` from `round`, and authored meshes (from `meshes` if pre-split,
+   * else scanned out of `boxes`). Expects textures on unit 0. */
   draw(
     viewProj: Float32Array, sky: Sky, fog: Fog, boxes: Float32Array, count: number,
     round: Float32Array, roundCount: number, ghost: Vec4 = SOLID, beltScroll: Vec4 = ZERO_SCROLL,
+    meshes?: Float32Array, meshCount?: number,
   ): number {
-    if (count === 0 && roundCount === 0) return 0;
+    const mCount = meshes ? (meshCount ?? 0) : count;
+    if (count === 0 && roundCount === 0 && mCount === 0) return 0;
     const gl = this.gl;
     this.bindShared(viewProj, sky, fog, ghost, beltScroll);
     gl.uniform3f(this.u.u_offset, 0, 0, 0);
@@ -328,7 +331,7 @@ export class BoxPipeline {
       this.drawPass(this.round, round, roundCount);
       calls++;
     }
-    calls += this.meshes.drawDynamic(boxes, count, this.u, this.prog, ghost[3] > 0);
+    calls += this.meshes.drawDynamic(meshes ?? boxes, mCount, this.u, this.prog, ghost[3] > 0);
     return calls;
   }
 
