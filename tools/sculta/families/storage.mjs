@@ -1,5 +1,5 @@
 // Storage Box Mk1-Mk5 (STORAGE, 1x1x1): five kinds of container, each plainly made to hold things. Mk1 a plank crate,
-// Mk2 an iron-bound trunk, Mk3 a corrugated freight container, Mk4 a cabinet of drawers, Mk5 a Bloom vault.
+// Mk2 an iron-bound trunk, Mk3 a corrugated freight container, Mk4 a cabinet of drawers, Mk5 a vault.
 // It has no facing, so front and back (+-Y) match, and so do the flanks (+-X): most details are one box running right
 // through. The lid is flat at z = .50 for stacking and the live label plate (.70 square, box_label.rs); the base stays
 // .90 wide at z = -.43, where the Mk studs stand (tier_mark.rs), under a collar in the tier's colour.
@@ -124,38 +124,38 @@ const kinds = [
     box('top', [.90, .90, .06], [0, 0, .47], 'timber', .04),
     corners('cap', [.10, .10, .085], .432, .4535, 'steel'),
   ),
-  // Mk5: a vault with a flower-shaped door front and back, and windows onto the stacked goods on the flanks.
+  // Mk5: a vault with a bolted round door front and back, and barred windows onto the stacked goods on the flanks.
   () => join(
     base('petrol', 'tier'),
     box('shell', [.90, .90, .72], [0, 0, .01], 'ivory', .09),
-    corners('timberPost', [.10, .10, .70], .392, .01, 'timber'),
-    corners('postIron', [.125, .125, .05], .392, .20, 'copper'),
-    corners('postIronLow', [.125, .125, .05], .392, -.20, 'copper'),
+    corners('timberPost', [.10, .10, .70], .392, .01, 'petrol'),
+    corners('postIron', [.125, .125, .05], .392, .20, 'steel'),
+    corners('postIronLow', [.125, .125, .05], .392, -.20, 'steel'),
     SIDES.map((s, i) => join(
-      solid('doorRing' + i, `pipe(.325,.27,.06,segs=20) | rot(90,0,0) | move(0,${s * .448},.0)`, 'copper'),
-      cyl('door' + i, .275, .04, [0, s * .442, 0], 'petrol', 20, 'y'),
-      // Five folded petals, poppy under ivory, round the lock wheel.
-      repeat(5, (k) => join(
-        solid('fold' + i + k, `extrude2d([(-.05,.07),(.05,.07),(.092,.17),(.055,.245),(-.055,.245),(-.092,.17)],-.01,.01) | rot(90,0,0) | rot(0,${k * 72},0) | move(0,${s * .465},0)`, 'poppy'),
-        solid('petal' + i + k, `extrude2d([(-.032,.078),(.032,.078),(.066,.165),(.036,.222),(-.036,.222),(-.066,.165)],-.01,.01) | rot(90,0,0) | rot(0,${k * 72},0) | move(0,${s * .474},0)`, 'ivory'),
-      )),
-      cyl('lockGlow' + i, .088, .05, [0, s * .462, 0], 'tier_lamp', 14, 'y'),
-      cyl('lockHub' + i, .058, .066, [0, s * .465, 0], 'copper', 12, 'y'),
+      solid('doorRing' + i, `pipe(.325,.27,.06,segs=20) | rot(90,0,0) | move(0,${s * .448},.0)`, 'steel'),
+      cyl('door' + i, .275, .04, [0, s * .442, 0], 'zinc', 20, 'y'),
+      // Eight bolts round it, the hinge on one side, the wheel that locks it.
+      repeat(8, (k) => solid('bolt' + i + k, `cyl(.020,.05,segs=6) | rot(90,0,0) | move(.232,0,0) | rot(0,${k * 45 + 22.5},0) | move(0,${s * .449},0)`, 'graphite')),
+      box('hinge' + i, [.050, .050, .22], [s * -.315, s * .452, 0], 'graphite'),
+      cyl('lockGlow' + i, .150, .05, [0, s * .4475, 0], 'tier_lamp', 16, 'y'),
+      cyl('lockFace' + i, .132, .05, [0, s * .4505, 0], 'petrol', 16, 'y'),
+      solid('wheel' + i, `pipe(.110,.088,.016,segs=16) | rot(90,0,0) | move(0,${s * .487},0)`, 'poppy'),
+      repeat(3, (k) => solid('wheelSpoke' + i + k, `box(.19,.012,.018) | rot(0,${k * 60},0) | move(0,${s * (.486 + k * .0005)},0)`, 'steel')),
+      cyl('lockHub' + i, .034, .066, [0, s * .463, 0], 'steel', 12, 'y'),
       // Window: a dark recess, crates and ingots behind the bars.
-      box('frame' + i, [.03, .54, .44], [s * .448, 0, .0], 'copper', .0),
+      box('frame' + i, [.03, .54, .44], [s * .448, 0, .0], 'steel', .0),
       box('pane' + i, [.03, .47, .37], [s * .453, 0, .0], 'glass'),
       [['timber', -.13, -.10, .17, .16], ['timber_light', .09, -.115, .20, .13], ['timber', .13, .035, .16, .14], ['copper', -.10, .02, .19, .06], ['copper', -.10, .09, .13, .05]]
         .map(([m, y, z, w, h], k) => box('goods' + i + k, [.02, w, h], [s * .462, y, z], m)),
       repeat(2, (k) => box('bar' + i + k, [.024, .022, .40], [s * .474, k ? .08 : -.08, 0], 'steel')),
     )),
-    box('lidRim', [.94, .94, .05], [0, 0, .385], 'copper', .07),
+    box('lidRim', [.94, .94, .05], [0, 0, .385], 'steel', .07),
     box('lid', [.91, .91, .085], [0, 0, .4425], 'ivory', .09),
-    box('lidInlay', [.92, .30, .03], [0, 0, .442], 'timber'),
-    box('lidInlayY', [.30, .92, .03], [0, 0, .442], 'timber'),
-    // The same flower in low relief on the lid.
-    pipe('lidRing', .40, .365, .02, [0, 0, .49], 'copper', 24),
-    repeat(5, (k) => solid('lidPetal' + k, `extrude2d([(-.045,.09),(.045,.09),(.10,.23),(.055,.33),(-.055,.33),(-.10,.23)],.48,.497) | rot(0,0,${k * 72})`, 'petrol')),
-    cyl('lidHub', .07, .02, [0, 0, .49], 'copper', 12),
+    box('lidInlay', [.92, .30, .03], [0, 0, .442], 'petrol'),
+    box('lidInlayY', [.30, .92, .03], [0, 0, .442], 'petrol'),
+    // Pressed ribs and a ring on the lid.
+    pipe('lidRing', .40, .365, .02, [0, 0, .49], 'steel', 24),
+    repeat(5, (k) => box('lidRib' + k, [.46 - Math.abs(k - 2) * .06, .030, .018], [0, -.20 + k * .10, .488], 'zinc')),
   ),
 ];
 

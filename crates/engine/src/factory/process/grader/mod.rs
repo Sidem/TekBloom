@@ -37,6 +37,7 @@ mod work;
 mod tests;
 
 pub use floors::{FloorStack, FLOOR_CHOICES, MAX_FLOOR_DEPTH, MAX_FLOOR_LAYERS};
+pub(crate) use view::draw_folded;
 pub(super) use view::draw_grader;
 
 use view::PARTS;

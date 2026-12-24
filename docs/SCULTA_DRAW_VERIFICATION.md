@@ -173,6 +173,22 @@ The workshop gallery with 20 more upgraders, 20 recyclers and 40 belt-fed kilns,
 
 No headless frame went over 16.6 ms in either, and both remesh the same 25 chunks in 10 s of standing still.
 
+### Everything else, realistic (2026-12-24)
+
+All remaining machines, trains, rocket, vehicles, drones, goods, tools, worn gear, animals and townsfolk (D-083; list in `tools/sculta/ASSETS.md`).
+Old = `3f9643e`, new = the working tree, same PC, alternated, two runs each, standing still:
+
+| | old | new |
+|---|---|---|
+| Engine, `factory` save, average frame | 1.78 / 1.79 ms | 1.61 / 1.63 ms |
+| Engine, `newray` save, average frame | 1.54 / 1.63 ms | 1.54 / 1.54 ms |
+| Chrome, `factory`, p50 / p95 | 2.0 / 6.4, 2.0 / 5.7 ms | 2.1 / 6.2, 2.2 / 5.7 ms |
+| Chrome, `factory`, GPU | 3.00 ms | 3.05 ms |
+| Draw calls, same view | 191 | 296 |
+| Mesh pack, raw / gzip | 4.61 / 1.32 MB | 10.71 / 3.34 MB |
+
+`art:verify` now also loads the five yards (`verify-yards.mjs`) and requires every body, part and item model to be drawn.
+A weak GPU has not been measured.
 ## Remaining gate
 
 The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.

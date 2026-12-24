@@ -12,10 +12,10 @@
 //!
 //! The core checks the site again when the depot is placed (`action/multiblock.rs`).
 
-use crate::block::TOWN_DEPOT;
-use crate::drone_view::push_drone;
+use crate::block::{PLANKS, TOWN_DEPOT};
+use crate::drone_view::{push_drone, push_slung, Fleet, HELD, HELD_AT};
 use crate::factory::{fmt_int, smoke};
-use crate::item::name;
+use crate::item::{name, ItemId};
 use crate::math::{anim_sin, IVec3, Vec3};
 use crate::settlements::{chimney_mouth, fleet, Town, Unfit, KINDS, STAGE_NAMES};
 use crate::{Game, TICK};
@@ -132,14 +132,16 @@ impl Game {
     /// from their finished buildings' chimneys.
     pub(crate) fn write_town_instances(&mut self, eye: Vec3, alpha: f64) {
         let time = (self.sim.tick as f64 + alpha) * TICK;
-        for t in &self.sim.settlements.towns {
+        for (n, t) in self.sim.settlements.towns.iter().enumerate() {
             if (t.pos.as_vec3() - eye).length() > DRAW_RANGE {
                 continue;
             }
             for (k, d) in t.drones.iter().enumerate() {
                 let bob = anim_sin(time * 6.0 + k as f64) * 0.04;
                 let at = d.prev + (d.pos - d.prev) * alpha + Vec3::new(0.0, bob, 0.0);
-                push_drone(&mut self.instances, at - eye, (time * 0.5) as f32, true);
+                let yaw = self.headings.face(Fleet::Town(n), k, d.pos - d.prev, time);
+                push_drone(&mut self.instances, at - eye, yaw, Some(time));
+                push_slung(&mut self.instances, ItemId::block(PLANKS), at - eye - HELD_AT, yaw, HELD);
             }
             for p in t.plots.iter().take(t.cursor as usize).filter(|p| p.chimney(t.kind) && !t.dormant) {
                 let mouth = p.corner(t.pos) + chimney_mouth(p.shape());

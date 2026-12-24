@@ -1,5 +1,13 @@
 # TekBloom — Living Industry asset pipeline
 
+## Style
+
+Start from the real machine: look up what does this job today, and keep its proportions, its working parts and its
+fittings. Clean, well kept and a little ahead of our time; no faces, flowers or other storybook shapes. Bodies in ivory,
+petrol and steel with copper for what carries heat or current; no pink. One small accent in the logo's orange (`poppy`),
+only where real equipment is painted (a guard, a hook, a hazard edge), or none. Things people can hold follow the real thing in
+size and make too. Trains are modern high-speed stock; the rocket is a Super Heavy with Starship.
+
 ## Reviewing the 15 machines and conveyor pilot
 
 Import `TekBloom-Mk-Research.ocworld` in the launcher. Five rows show Mk1 through
@@ -61,6 +69,8 @@ to full and one feeding a winch, Power Breakers closed, open and on a signal cha
 chain, Logic Benches idle, stopped and solved, and Drone Ports Mk1–Mk5 with drones at home, out building and without power.
 `npm run art:gallery -- --workshop` writes `TekBloom-Workshop.ocworld`: Upgraders raising a pole, a smelter and a drone port,
 Recyclers eating, full and without power, and belt-fed Glass Kilns in five colours, firing clay and out of fuel.
+`npm run art:gallery -- --yard=farm|town|plant|tech` writes `TekBloom-Yard-<name>.ocworld`: every machine of that trade, running
+and supplied, to walk round (`gallery-yard.mjs`).
 Moving meshes have a stream of their own (`mesh_instance_ptr`, not `instance_ptr`); cached hulls come from `static_box_ptr`.
 For a belt-focused spawn view, use `node tools/sculta/gallery.mjs --belts` and
 import `TekBloom-Belt-Gallery.ocworld` from `artifacts/sculta/`.
@@ -98,13 +108,18 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 ## Author once, parameterize tiers
 
 - `families/<family>.mjs`: one file per asset family, found automatically. It exports
-  `block` (the block's const name in `crates/engine/src/block`), `tiers` (any count), `budgetClass` (`belt`, `item`, `common`, `rare`),
+  `block` (the block's const name in `crates/engine/src/block`), `tiers` (any count), `budgetClass` (`budgets.mjs`),
   `body(tier)`, optional mutually exclusive static `variants` (e.g. a belt corner), optional
   separately budgeted `attachments` (e.g. a lift tray, placed only by existing item progress),
-  optional animated `parts` (a mesh and a motion per tier: spin, slide or hinge about a pivot, driven
-  by the clock while the machine works, or a gauge's `level`, driven by how full it is) and optional `anchors(tier)` (a smoke mouth, or where the product display stands); `registry.mjs` documents
+  optional animated `parts` (a mesh and a motion per tier: the kinds are listed
+  in `registry.mjs`; the clock drives them while the machine works, a `live` one always, a `level` by how full it is) and optional `anchors(tier)` (a smoke mouth, or where the product display stands); `registry.mjs` documents
   the fields. Author in Sculta coordinates (Z up); the build turns everything into the game frame.
   Hand-authored Mk1 shells sit beside it as `families/*.sculta`.
+- `items/<group>.mjs`: goods, parts, food, tools, gear and vehicles that are no block. It exports `items`, one entry per item
+  constant: a recipe, or `{mesh, budgetClass, dye, pieces}` where a piece is a mesh of its own with the `seats` it stands at (none
+  when the engine poses it), and `aliases` for an item that wears another's model in its own tier or `dye` colour. The engine
+  reads them through `sculta::item`; an item listed here needs no model in Rust.
+- `shapes.mjs`: the shapes recipes share (rods, plates, shells, cones, corners, rings of copies).
 - `ids.json`: stable mesh id per mesh name; `art:build` appends new meshes, ids are
   never reused. Commit it with the family.
 - `components.mjs`: component functions and tier parameters; materials come from the palette below.
@@ -142,10 +157,10 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 | 2 | Braced structures, collars, heavier vents; faster actuation |
 | 3 | Induction electrodes/cooling, servos, luminous instrumentation |
 | 4 | Precision rails, shields and datarings; shorter/quicker motion cycles |
-| 5 | Ivory crown modules; broader research petals |
+| 5 | Ivory crown modules |
 
 Colours follow the brand guide (D-080, `docs/ART_STYLE.md`): petrol and ivory bodies,
-poppy only on moving parts and petal folds, heat orange, power cyan and tier colours
+poppy as a small painted accent, heat orange, power cyan and tier colours
 unchanged. Accents that mark the tier use `tier` or `tier_lamp`, so they follow the
 tier-colour setting.
 

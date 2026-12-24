@@ -49,8 +49,16 @@ test('coplanar detector catches overlapping same-facing cross-material faces and
 test('every committed Sculta mesh in hybrid-meshes.bin has zero cross-material coplanar z-fighting overlaps', () => {
   const raw = fs.readFileSync('web/src/art/hybrid-meshes.bin');
   const pack = readMeshPack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  // The pack holds each mesh scaled to a unit box; its size in blocks is in the engine's tables.
+  const sizes = new Map();
+  for (const table of ['meshes', 'item_meshes']) {
+    const rust = fs.readFileSync(`crates/engine/src/factory/sculta/${table}.rs`, 'utf8');
+    for (const m of rust.matchAll(/mesh\((\d+), \[[^\]]*\], \[([^\]]*)\]\)/g)) sizes.set(+m[1], m[2].split(',').map(Number));
+  }
   const violations = [];
   for (const mesh of pack.meshes) {
+    const size = sizes.get(mesh.id);
+    assert.ok(size?.every((s) => s > 0), `mesh ${mesh.id} has no size in the engine's tables`);
     const view = new DataView(mesh.vertices);
     const count = mesh.vertices.byteLength / GPU_VERTEX;
     const data = new Array(count * 8);
@@ -66,7 +74,7 @@ test('every committed Sculta mesh in hybrid-meshes.bin has zero cross-material c
       data[i * 8 + 7] = view.getUint8(o + 14);
     }
     const tris = extractTriangles(
-      {name: 'mesh#' + mesh.id, center: [0, 0, 0], size: [1, 1, 1], data, indices: mesh.indices},
+      {name: 'mesh#' + mesh.id, center: [0, 0, 0], size, data, indices: mesh.indices},
       [0, 0, 0],
       'mesh#' + mesh.id,
     );

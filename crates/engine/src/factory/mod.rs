@@ -163,7 +163,8 @@ pub use pole::{
 };
 pub use pole_hang::ghost_hang;
 pub use ports::PortInfo;
-pub(crate) use process::EJECTOR_ICON;
+pub(crate) use process::grader::draw_folded as draw_folded_grader;
+pub(crate) use process::pose;
 pub use process::{
     channel_colour, channel_name, first_maker, forester_survey, makes, platform_fault, spec as process_spec, tenths,
     tenths_a_minute, ForesterPatch, ForesterSurvey, ThumperInfo, Want, PLATFORM_KW,

@@ -284,9 +284,8 @@ pub(super) fn euler(m: M3) -> (f64, f64, f64) {
     (m[2][0].atan2(m[0][0]), roll, (-m[1][2]).atan2(m[1][1]))
 }
 
-/// For tests: the shader's turn of a record with this yaw, roll and pitch.
-#[cfg(test)]
-fn compose(yaw: f64, roll: f64, pitch: f64) -> M3 {
+/// The shader's turn of a record with this yaw, roll and pitch ([`euler`] undoes it).
+pub(super) fn compose(yaw: f64, roll: f64, pitch: f64) -> M3 {
     mul(yaw_m(yaw), mul(rz_m(roll), rx_m(pitch)))
 }
 

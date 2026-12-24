@@ -4,12 +4,13 @@
 import { boxInFrustum } from './mat4.ts';
 import { authoredId, farMeshBounds, MeshRecords, MESH_LOD_SQUARED, RecordReader } from './hybrid-records.ts';
 import {
-  GPU_VERTEX, linearColour, MESH_MATERIALS, meshMaterials, readMeshPack, STATUS_STATES, type MeshMaterial,
+  GPU_VERTEX, linearColour, MESH_DYES, MESH_MATERIALS, meshMaterials, readMeshPack, STATUS_STATES, type MeshMaterial,
 } from './mesh-pack.ts';
 import { farShape } from './mesh-lod.ts';
 import palette from '../art/mesh-palette.json' with { type: 'json' };
 
 import { fetchMeshPack } from './mesh-pack-fetch.ts';
+const dyeTable = new Float32Array(Object.values(palette.dyes).slice(0, MESH_DYES).flatMap(linearColour));
 const statusTable = new Float32Array(
   STATUS_STATES.flatMap((s) => [...linearColour(palette.status[s]), s === 'off' ? 0 : 1]),
 );
@@ -24,7 +25,7 @@ export function setMeshTierColours(colours: readonly number[]): void {
 }
 
 type Location = WebGLUniformLocation | null;
-interface MaterialUniforms { mat: Location; tier: Location; status: Location; sent: number }
+interface MaterialUniforms { mat: Location; tier: Location; status: Location; dye: Location; sent: number }
 type Uniforms = { u_mesh: Location; u_round: Location; u_offset: Location };
 type Vec3 = readonly [number, number, number];
 interface Batch { vao: WebGLVertexArrayObject; instances: WebGLBuffer }
@@ -134,13 +135,14 @@ export class HybridMeshes {
     let u = this.programs.get(prog);
     if (!u) {
       const at = (name: string) => gl.getUniformLocation(prog, name);
-      u = { mat: at('u_meshMat'), tier: at('u_meshTier'), status: at('u_meshStatus'), sent: -1 };
+      u = { mat: at('u_meshMat'), tier: at('u_meshTier'), status: at('u_meshStatus'), dye: at('u_meshDye'), sent: -1 };
       this.programs.set(prog, u);
     }
     if (u.sent === tierVersion) return;
     gl.uniform4fv(u.mat, this.materials);
     gl.uniform3fv(u.tier, tierTable);
     gl.uniform4fv(u.status, statusTable);
+    gl.uniform3fv(u.dye, dyeTable);
     u.sent = tierVersion;
   }
 

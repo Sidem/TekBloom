@@ -8,14 +8,13 @@
 //!
 //! To add another sky-driven source: an `Energy` variant like this one's and a spec row.
 
-use crate::block::{tex, RECTENNA};
+use crate::block::RECTENNA;
 use crate::satellites::{Satellites, POWER};
 use crate::world::World;
 
 use super::super::footprint::{Footprint, Port};
 use super::super::power::Power;
 use super::super::power_mix::Source;
-use super::model::{part, Look, Part};
 use super::{Energy, Kinds, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// kW one power satellite beams to a field it covers.
@@ -38,20 +37,8 @@ pub const RECTENNA_SPEC: ProcessSpec = ProcessSpec {
     waiting: "Idle",
     map_colour: 0xf472b6,
     compute: 0,
-    parts: &RECTENNA_PARTS,
+    parts: &[],
 };
-
-const FIELD: Look = Look::Tex([tex::RECTENNA_TOP, tex::RECTENNA_SIDE, tex::FRAME]);
-const MAST: Look = Look::Tex([tex::RECTENNA_SIDE; 3]);
-
-/// A banded plinth, the field of diodes, a mast with a status lamp on top, and a post at two corners.
-const RECTENNA_PARTS: [Part; 5] = [
-    part([0.0, -0.42, 0.0], [4.96, 0.16, 4.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.28, 0.0], [4.8, 0.12, 4.8], FIELD),
-    part([0.0, 0.1, 0.0], [0.22, 0.8, 0.22], MAST),
-    part([0.0, 0.55, 0.0], [0.3, 0.12, 0.3], Look::Lamp),
-    part([-2.2, -0.1, -2.2], [0.2, 0.4, 0.2], MAST),
-];
 
 impl Processor {
     /// The status line of a rectenna (`None`: another processor).

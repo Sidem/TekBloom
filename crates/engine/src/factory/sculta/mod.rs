@@ -6,12 +6,16 @@
 //! uses the last; coordinates are machine-local blocks from the footprint centre, Y up. Processor and belt
 //! presentation consume the same registry.
 //! A part the machine poses itself is an attachment (`variant`), pushed with `Mesh::push`.
+//! Items that are no blocks have models of their own (`item`, generated from `tools/sculta/items`): goods, tools and the
+//! vehicles, whose pieces their views pose.
 //! To add a motion or anchor kind: a variant here, its name in `registry.mjs`, its use in `hybrid.rs`.
 
+mod item_meshes;
 mod meshes;
 
 use super::render::{mark_mesh, push_framed, Framed};
 use crate::block::{tex, BlockId};
+use crate::item::ItemId;
 use crate::math::Vec3;
 
 /// Rigid mesh metadata: geometry lives normalized in the host; centre and size are machine-local blocks.
@@ -23,6 +27,13 @@ pub(crate) struct Mesh {
 }
 
 impl Mesh {
+    /// The mesh stretched along its own x, y and z.
+    pub fn scaled(self, by: [f32; 3]) -> Mesh {
+        let (centre, size) =
+            ([0, 1, 2].map(|k| self.centre[k] * f64::from(by[k])), [0, 1, 2].map(|k| self.size[k] * by[k]));
+        Mesh { centre, size, ..self }
+    }
+
     /// Pushes the mesh with its recipe's origin at `at` and its own x, y and z along the unit vectors `axes`
     /// (right-handed), tinted by `tint` (`push_mesh`).
     pub fn push(self, out: &mut Vec<f32>, at: Vec3, axes: [Vec3; 3], tint: u16) {
@@ -33,15 +44,52 @@ impl Mesh {
     }
 }
 
+/// An item's model: its body, and the pieces its view poses.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ItemModel {
+    /// The tier colour its `tier` parts wear (`push_mesh`'s tint), for items that share a model.
+    pub tint: u16,
+    pub body: Mesh,
+    pub pieces: &'static [Piece],
+}
+
+/// A piece of an item's model, and where copies of it sit in the icon and the loose model.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Piece {
+    pub name: &'static str,
+    pub mesh: Mesh,
+    pub seats: &'static [[f64; 3]],
+}
+
+impl ItemModel {
+    /// The piece called `name`, with its origin where the view puts it.
+    pub fn piece(&self, name: &str) -> Option<Mesh> {
+        self.pieces.iter().find(|p| p.name == name).map(|p| p.mesh)
+    }
+}
+
+/// The Sculta model of `id`, an item that is no block.
+pub(crate) fn item(id: ItemId) -> Option<&'static ItemModel> {
+    item_meshes::model(id)
+}
+
 /// How an animated part moves while its machine works (`hybrid::draw_dynamic`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Kind {
     /// Turns about the vertical axis through its pivot, `rate` radians a second.
     Spin,
+    /// Turns about the vertical through its pivot to `base + amp * sin(phase)` radians.
+    Sway,
     /// Moves along `axis` by `amp * sin(phase)`.
     Slide,
     /// Tilts about the X axis through its pivot to `base + amp * sin(phase)` radians.
     Hinge,
+    /// Turns about `axis` through its pivot, `rate` radians a second.
+    Turn,
+    /// Turns about `axis` through its pivot to `base + amp * sin(phase)` radians.
+    Rock,
+    /// Goes `amp` along `axis` over and over, `rate` times a second (a stream of like pieces).
+    Run,
     /// Stands `amp` times how full the machine's output is along `axis`, working or not (a gauge's pointer).
     Level,
 }
@@ -56,11 +104,13 @@ pub(crate) struct Motion {
     pub rate: f64,
     pub amp: f64,
     pub base: f64,
-    /// Slide offset or hinge angle while the machine doesn't work.
+    /// Slide offset or hinge, sway or rock angle while the machine doesn't work.
     pub rest: f64,
     /// 1, 2 or 4 copies by quarter turns about the machine's vertical centre axis.
     pub copies: u8,
     pub stagger: f64,
+    /// Drawn only while the machine works.
+    pub live: bool,
 }
 
 /// One tier of an animated part.

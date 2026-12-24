@@ -12,14 +12,13 @@
 //!
 //! To make another hub: a spec row with `Energy::Optimizer` and its own numbers here.
 
-use crate::block::{tex, SWARM_HUB};
+use crate::block::SWARM_HUB;
 use crate::math::IVec3;
 
 use super::super::fibre::Data;
 use super::super::footprint::Footprint;
 use super::super::pole::dist2;
 use super::super::power::{Power, FULL_SPEED};
-use super::model::{part, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// TF it uses.
@@ -44,7 +43,7 @@ pub const HUB_SPEC: ProcessSpec = ProcessSpec {
     waiting: "Idle",
     map_colour: 0x5fd8ff,
     compute: -HUB_TF,
-    parts: &PARTS,
+    parts: &[],
 };
 
 impl Processor {
@@ -89,20 +88,6 @@ pub(in crate::factory) fn bonus_at(bonuses: &[(IVec3, u32)], pos: IVec3) -> u32 
     let near = bonuses.iter().filter(|(at, _)| dist2(*at, pos) <= HUB_RANGE * HUB_RANGE);
     near.map(|&(_, extra)| extra).max().unwrap_or(0)
 }
-
-/// A banded plinth, a dark body, a wide landing pad overhanging it on a short neck with two drones parked on it, a
-/// corner mast with a small dish, and a status lamp.
-const PARTS: [Part; 9] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.3, 0.0], [1.9, 1.0, 1.9], Look::Tex([tex::HUB_TOP, tex::HUB_SIDE, tex::FRAME])),
-    part([0.0, 0.3, 0.0], [1.2, 0.2, 1.2], Look::Tex([tex::FRAME; 3])),
-    part([0.0, 0.45, 0.0], [2.2, 0.1, 2.2], Look::Tex([tex::HUB_TOP, tex::FRAME, tex::FRAME])),
-    part([-0.45, 0.56, 0.35], [0.36, 0.12, 0.36], Look::Tex([tex::HUB_SIDE; 3])),
-    part([0.45, 0.56, -0.3], [0.36, 0.12, 0.36], Look::Tex([tex::HUB_SIDE; 3])),
-    part([-0.95, 0.85, -0.95], [0.08, 0.8, 0.08], Look::Tex([tex::FRAME; 3])),
-    part([-0.95, 1.2, -0.75], [0.36, 0.36, 0.05], Look::Tex([tex::HUB_TOP; 3])),
-    part([0.6, -0.3, 0.97], [0.14, 0.1, 0.04], Look::Lamp),
-];
 
 #[cfg(test)]
 mod tests;

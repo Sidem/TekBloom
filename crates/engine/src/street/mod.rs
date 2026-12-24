@@ -9,7 +9,7 @@
 //! Nothing is saved, hashed or sent beyond the blocks, so the save format and the state hash are unchanged but for the new
 //! ids.
 //!
-//! To change the look: `model.rs` (boxes inside the 1×1×4 column) and the lantern's place, [`LANTERN_OUT`] / [`LANTERN_Y`],
+//! To change the look: `tools/sculta/families/street_lamp.mjs` and `model.rs` (inside the 1×1×4 column) and the lantern's place, [`LANTERN_OUT`] / [`LANTERN_Y`],
 //! which the halo (`halos.rs`) shares.
 
 mod model;
@@ -22,6 +22,7 @@ use crate::sim::{PlayerId, Sim, SimEvent};
 use crate::world::World;
 
 pub use model::street_model;
+pub(crate) use model::GLASS;
 
 /// Cells a lamp stands in, post first and head last.
 pub const HEIGHT: i32 = 4;

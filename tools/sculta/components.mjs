@@ -1,17 +1,18 @@
 // Shared TekBloom palette and parametric component vocabulary. Sculta coordinates: Z up.
 import {readFileSync} from 'node:fs';
-/** An authored Sculta source in families/, e.g. read('assembler') for families/assembler.sculta. */
-export const read = name => readFileSync(new URL('./families/'+name+'.sculta', import.meta.url), 'utf8');
 /** Join recipe statements, skipping empty and false parts. */
 export const join = (...parts) => parts.flat(Infinity).filter(Boolean).join('\n');
 /** Material names from web/src/art/mesh-palette.json, the game's runtime colours (D-080). */
-export const palette = JSON.parse(readFileSync(new URL('../../web/src/art/mesh-palette.json', import.meta.url), 'utf8')).materials;
+const file = JSON.parse(readFileSync(new URL('../../web/src/art/mesh-palette.json', import.meta.url), 'utf8'));
+export const palette = file.materials;
+/** The names of the item colours a `dye` material can take, in the order the game numbers them. */
+export const dyes = Object.keys(file.dyes);
 const hex = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 /** sRGB 0..1 colour Sculta previews a material with; tier and status materials preview as Mk1 white and working green. */
 export const preview = key => {
   const m = palette[key];
   if(!m) throw new Error('Unknown material "'+key+'": add it to web/src/art/mesh-palette.json');
-  return hex(m.colour ?? (m.tier ? '#F2F2F2' : '#5CE65C'));
+  return hex(m.colour ?? (m.dye ? file.dyes.blue : m.tier ? '#F2F2F2' : '#5CE65C'));
 };
 // Static accents take the machine's tier colour; metals are finishes (D-080).
 export const mk = [

@@ -52,30 +52,33 @@ fn a_silos_pointer_climbs_as_it_fills() {
     assert!((height(&p) - empty - run).abs() < 1e-4 && (half - empty - run / 2.0).abs() < 0.02, "{empty} {half}");
 }
 
-/// The same for the locomotive and the wagon (`trains/model.rs`), their boxes taken as parts.
+/// Parts marked `live` (flames, light, falling water) show only while the machine works; all others always do.
 #[test]
-fn no_train_car_has_two_faces_in_one_plane() {
-    use crate::factory::trains::model::{LOCOMOTIVE_BOXES, WAGON_BOXES};
-    let mut clashes = Vec::new();
-    for (name, boxes) in [("locomotive", &LOCOMOTIVE_BOXES[..]), ("wagon", &WAGON_BOXES[..])] {
-        let parts: Vec<Part> = boxes
-            .iter()
-            .map(|&(x, y, z, size, layer, form)| Part {
-                form,
-                ..part([x as f32, y as f32, z as f32], size, Look::Tex([layer; 3]))
-            })
-            .collect();
-        for (i, a) in parts.iter().enumerate() {
-            for (j, b) in parts.iter().enumerate().skip(i + 1) {
-                if let Some(axis) = shared_face(a, b) {
-                    clashes.push(format!("{name} boxes {i} and {j} along {axis}"));
-                }
-            }
+fn live_parts_show_only_at_work() {
+    use crate::factory::process::hybrid;
+    use crate::factory::{sculta, INSTANCE_FLOATS};
+    use crate::math::IVec3;
+    let mut live = 0;
+    for spec in SPECS {
+        for tier in 0..tiers::family(spec.block).map_or(1, |f| f.items.len() as u8) {
+            let mut p = Processor::new(IVec3::ZERO, spec, tier);
+            let mut drawn = |status: Status| {
+                let mut out = Vec::new();
+                p.status = status;
+                hybrid::draw_dynamic(&p, &mut out, Vec3::ZERO, 0.0, 1.0);
+                out.len() / INSTANCE_FLOATS
+            };
+            let copies = |at_work: bool| {
+                let shown = sculta::parts(spec.block, tier).filter(|part| at_work || !part.motion.live);
+                shown.map(|part| usize::from(part.motion.copies)).sum::<usize>()
+            };
+            assert_eq!(drawn(Status::NoInput), copies(false), "block {} Mk{} idle", spec.block, tier + 1);
+            assert_eq!(drawn(Status::Working), copies(true), "block {} Mk{} at work", spec.block, tier + 1);
+            live += copies(true) - copies(false);
         }
     }
-    assert!(clashes.is_empty(), "coplanar faces:\n{}", clashes.join("\n"));
+    assert!(live > 0, "no live part at all");
 }
-
 /// Every machine that makes items has one product display and no other machine has one: a new maker can't ship
 /// without it.
 #[test]
@@ -249,7 +252,6 @@ fn boxed(p: &Part) -> bool {
             | Look::Product
             | Look::Rocket
             | Look::Pour
-            | Look::Instrument(_)
             | Look::Bench
             | Look::Upgrader
             | Look::Recycler
@@ -266,12 +268,11 @@ fn boxed(p: &Part) -> bool {
             | Look::Grader
             | Look::ArcFurnace
             | Look::BlastFurnace
-            | Look::ResearchCenter
             | Look::Smelter
             | Look::Constructor
             | Look::FarmRig
             | Look::Sprinkler
-            | Look::GrowLight
+            | Look::Feed
             | Look::Net
     )
 }
@@ -318,13 +319,20 @@ fn spans(at: [f32; 3], size: [f32; 3]) -> [f32; 4] {
 #[test]
 fn every_car_fits_through_both_docks() {
     use super::super::docks::{CAR_HALF, CAR_TOP, LOADING_DOCK_SPEC, UNLOADING_DOCK_SPEC};
-    use crate::factory::trains::model::{LOCOMOTIVE_BOXES, RAIL_TOP, WAGON_BOXES};
+    use crate::factory::sculta;
+    use crate::factory::trains::model::RAIL_TOP;
+    use crate::item::{LOCOMOTIVE, WAGON};
     const EPS: f32 = 1e-4;
     let rail = RAIL_TOP as f32;
-    for (x, y, _, size, ..) in LOCOMOTIVE_BOXES.iter().chain(WAGON_BOXES.iter()) {
-        let [x0, x1, _, y1] = spans([*x as f32, rail + *y as f32, 0.0], *size);
-        assert!(x0 >= -CAR_HALF && x1 <= CAR_HALF, "a car part sticks out sideways: {x}, {y}, {size:?}");
-        assert!(y1 <= CAR_TOP, "a car part is taller than a dock lets through: {x}, {y}, {size:?}");
+    for car in [LOCOMOTIVE, WAGON] {
+        let model = sculta::item(car).expect("an authored car");
+        let seated = model.pieces.iter().flat_map(|p| p.seats.iter().map(move |s| (p.mesh, *s)));
+        for (mesh, seat) in std::iter::once((model.body, [0.0; 3])).chain(seated) {
+            let at = [0, 1, 2].map(|k| (seat[k] + mesh.centre[k]) as f32);
+            let [x0, x1, y0, y1] = spans([at[0], rail + at[1], at[2]], mesh.size);
+            assert!(x0 >= -CAR_HALF && x1 <= CAR_HALF, "{car:?} sticks out sideways: {x0} {x1}");
+            assert!(y1 <= CAR_TOP && y0 >= rail - EPS, "{car:?} is too tall or below the rails: {y0} {y1}");
+        }
     }
     for spec in [LOADING_DOCK_SPEC, UNLOADING_DOCK_SPEC] {
         assert_eq!(spec.parts.iter().filter(|p| matches!(p.look, Look::Pour)).count(), 1, "{} pours", spec.verb);
@@ -332,27 +340,6 @@ fn every_car_fits_through_both_docks() {
             let [x0, x1, y0, y1] = spans(p.at, p.size);
             let inside = x0 < CAR_HALF - EPS && x1 > -CAR_HALF + EPS && y0 < CAR_TOP - EPS && y1 > rail + EPS;
             assert!(!inside, "{} has a part in the cars' way: {:?} {:?}", spec.verb, p.at, p.size);
-        }
-    }
-}
-
-#[test]
-fn powered_fittings_move_only_while_working() {
-    use crate::math::IVec3;
-    for spec in SPECS {
-        for part in spec.parts {
-            let Look::Instrument(drive) = part.look else { continue };
-            let mut p = Processor::new(IVec3::ZERO, spec, 0);
-            let draw = |p: &Processor, t| {
-                let mut out = Vec::new();
-                drive.draw(p, &mut out, Vec3::ZERO, 0.5, t);
-                assert!(out.iter().all(|n| n.is_finite()));
-                out
-            };
-            p.status = Status::NoInput;
-            assert_eq!(draw(&p, 0.0), draw(&p, 0.32), "idle {}", spec.block);
-            p.status = Status::Working;
-            assert_ne!(draw(&p, 0.0), draw(&p, 0.32), "working {}", spec.block);
         }
     }
 }

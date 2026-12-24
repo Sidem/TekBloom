@@ -16,7 +16,7 @@
 //!
 //! To add a destination kind: a `Pick` like `Land`, its list in `kinds.rs` and a branch in [`pad_index`].
 
-use crate::block::{tex, BlockId, LANDING_PAD, POD_LAUNCHER};
+use crate::block::{BlockId, LANDING_PAD, POD_LAUNCHER};
 use crate::inventory::Stack;
 use crate::item::{ItemId, DROP_POD};
 use crate::math::{IVec3, Vec3};
@@ -326,25 +326,8 @@ fn pad_index(
         .min_by_key(|&k| dist(&processors[k]))
 }
 
-const SLAB: Look = Look::Tex([tex::POD_PAD_TOP, tex::POD_SIDE, tex::FRAME]);
-const BODY: Look = Look::Tex([tex::POD_LAUNCH_TOP, tex::POD_SIDE, tex::FRAME]);
-const MARK: Look = Look::Channel;
+/// A launcher's mark in its channel's colour, in the frame on its front, so it can be read from afar.
+const LAUNCHER_PARTS: [Part; 1] = [part([0.0, -0.42, 1.065], [0.52, 0.28, 0.03], Look::Channel)];
 
-/// A banded plinth, a squat body, a dark launch tube on top with a capsule's nose just showing, a mark on the front
-/// face in its channel's colour (so it can be read from afar) and a status lamp.
-const LAUNCHER_PARTS: [Part; 6] = [
-    part([0.0, -1.35, 0.0], [2.96, 0.3, 2.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.45, 0.0], [2.4, 1.5, 2.4], BODY),
-    part([0.0, 0.7, 0.0], [1.3, 0.8, 1.3], Look::Tex([tex::POD_LAUNCH_TOP, tex::STEEL, tex::FRAME])),
-    part([0.0, 1.3, 0.0], [0.7, 0.4, 0.7], Look::Tex([tex::DROP_POD; 3])),
-    part([0.0, -0.9, 1.22], [0.5, 0.25, 0.1], MARK),
-    part([1.1, -1.1, 1.1], [0.14, 0.1, 0.14], Look::Lamp),
-];
-
-/// A banded plinth, a flat ringed pad with a steel kerb, a mark in its channel's colour on the front edge and a status lamp.
-const PAD_PARTS: [Part; 4] = [
-    part([0.0, -0.42, 0.0], [2.96, 0.16, 2.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.2, 0.0], [2.8, 0.28, 2.8], SLAB),
-    part([0.0, -0.02, 1.35], [0.5, 0.1, 0.2], MARK),
-    part([1.2, -0.02, 1.2], [0.12, 0.08, 0.12], Look::Lamp),
-];
+/// A pad's mark in its channel's colour, on the plate at its front edge.
+const PAD_PARTS: [Part; 1] = [part([0.0, 0.26, 1.33], [0.5, 0.03, 0.14], Look::Channel)];

@@ -3,7 +3,8 @@
 // and the fragment shader colours it (coat palettes and 3D piebald patterns by phenotype, TekBloom lighting and
 // fog). Instance layout: animals.ts `STRIDE` floats from the engine's `animal_view.rs`.
 
-import { KNEE_FRAC } from './animal-meshes';
+import { KNEE_FRAC, ZONE } from './animal-meshes';
+import { NECK_BEND } from './animal-poses';
 import { FOG, HELD_LIGHT, LIGHT } from './shaders';
 import { SHADOW_GLSL } from './shadow-glsl';
 
@@ -27,7 +28,8 @@ uniform vec3 u_skyLight;
 uniform float u_time;
 uniform float u_restDrop;
 uniform vec2 u_headPivot;
-uniform vec4 u_graze;  // neck direction (rad), stretch (m), pitch (rad), neck root length (m): animal-poses.ts
+uniform vec2 u_poll;
+uniform vec3 u_graze;  // how much longer the neck grows, the angles the neck and the head turn by: animal-poses.ts
 
 out vec3 v_norm;
 out vec3 v_local;
@@ -57,13 +59,20 @@ vec2 legCycle(float p) {
   return vec2(mix(-1.0, 1.0, s * s * (3.0 - 2.0 * s)), sin(PI * s));
 }
 
-// The grazing head (rel from the head pivot): the neck stretches past its root and tips down until the muzzle
-// reaches the grass. Same motion as animal-poses.ts headStretch, which fits the stretch: change both together.
-vec2 grazeHead(vec2 rel, float g) {
-  vec2 dir = vec2(cos(u_graze.x), sin(u_graze.x));
-  float along = dot(rel, dir);
-  rel += dir * (u_graze.y * g * smoothstep(0.0, u_graze.w, along));
-  return rot2(rel, u_graze.z * g);
+// A point of the grazing neck or head (rel from the head pivot; poll likewise): the neck bends along an arc that starts
+// in the shoulder and grows longer and thinner, the head turns on its end. z = the angle the point turned by. Same
+// motion as animal-poses.ts grazePoint, which fits the stretch: change both together.
+vec3 grazeHead(vec2 rel, vec2 poll, float g, bool neck) {
+  float len = length(poll), k = 1.0 + u_graze.x * g, bend = min(u_graze.y * g, -0.001);
+  vec2 dir = poll / len, up = vec2(-dir.y, dir.x);
+  float s = neck ? dot(rel, dir) : len;
+  float t = clamp(s / len, 0.0, 1.0), arc = min(t / ${NECK_BEND}, 1.0), a = bend * arc;
+  float r = ${NECK_BEND} * len * k / bend, straight = (t - ${NECK_BEND} * arc) * len * k + (s - t * len);
+  vec2 along = vec2(cos(a), sin(a));
+  vec2 c = r * vec2(along.y, 1.0 - along.x) + along * straight;
+  if (neck) c += vec2(-along.y, along.x) * dot(rel, up) * mix(1.0, inversesqrt(k), sin(PI * t));
+  vec2 at = dir * c.x + up * c.y;
+  return neck ? vec3(at, a) : vec3(at + rot2(rel - poll, u_graze.z * g), u_graze.z * g);
 }
 
 void main() {
@@ -101,7 +110,7 @@ void main() {
 
   // Eyes close toward their centre when lying down, and blink for a quarter second every few seconds otherwise.
   v_lid = 0.0;
-  if (zone > 4.5) {
+  if (int(zone + 0.5) == ${ZONE.eye}) {
     float blink = 1.0 - smoothstep(0.0, 0.03, abs(fract(u_time / 4.3 + patSeed * 7.0) - 0.5));
     v_lid = max(smoothstep(0.45, 0.85, resting), blink);
     // Shut, it narrows to a wider dark lid line.
@@ -118,7 +127,8 @@ void main() {
     // HORN_CREST scales curved horns (0 = polled!) or tall crimson rooster comb!
     float hScale = hornSize * mix(0.25, 1.0, ageFrac);
     if (spIdx > 2.5) hScale = mix(0.35, 1.15, hornSize) * mix(0.65, 1.35, isMale);
-    vec3 anchor = vec3(u_headPivot.x + 0.16, u_headPivot.y + 0.22, 0.0);
+    // Towards the crown of the head, inside it.
+    vec3 anchor = vec3(u_poll + (spIdx > 2.5 ? vec2(0.01, 0.028) : vec2(0.0)), 0.0);
     pos = mix(anchor, pos, clamp(hScale, 0.0, 1.35));
   } else if (partId == 8 || partId == 9) {
     // EAR_SHAPE tilts sculpted ears from perked upright to charmingly droopy.
@@ -131,8 +141,8 @@ void main() {
   }
 
   // Juvenile proportions: calves/lambs/piglets/chicks have slightly larger heads & gentler builds.
-  if (partId == 1 || partId == 7 || partId == 8 || partId == 9) {
-    float headBoost = mix(1.22, 1.0, ageFrac);
+  float headBoost = mix(1.22, 1.0, ageFrac);
+  if (partId == 1 || partId >= 7) {
     pos = vec3(u_headPivot.x, u_headPivot.y, 0.0) + (pos - vec3(u_headPivot.x, u_headPivot.y, 0.0)) * headBoost;
   }
 
@@ -146,12 +156,13 @@ void main() {
 
   // Head and neck: grazing stretches it down to the grass, sweeps it side to side and tugs up to tear each bite;
   // courting lifts it; lying down lowers it and turns it to one side.
-  if (partId == 1 || partId == 7 || partId == 8 || partId == 9) {
+  if (partId == 1 || partId >= 7) {
     float tear = grazing * pow(max(0.0, sin(u_time * 5.0 + patSeed * 12.0)), 6.0) * 0.16;
     float pitch = tear + courting * 0.14 - resting * 0.3 + nod * 0.05;
-    vec2 rel = rot2(grazeHead(pos.xy - u_headPivot, grazing), pitch);
+    vec3 bent = grazeHead(pos.xy - u_headPivot, (u_poll - u_headPivot) * headBoost, grazing, partId == 10);
+    vec2 rel = rot2(bent.xy, pitch);
     pos.xy = u_headPivot + rel;
-    norm.xy = rot2(norm.xy, u_graze.z * grazing + pitch);
+    norm.xy = rot2(norm.xy, bent.z + pitch);
     float turn = grazing * sin(u_time * 0.8 + patSeed * 9.0) * 0.3 + resting * 0.75 * side;
     vec2 xz = rot2(vec2(pos.x - u_headPivot.x, pos.z), turn);
     pos.xz = vec2(u_headPivot.x + xz.x, xz.y);
@@ -291,12 +302,12 @@ vec3 coatColor(int sp, float tone, float spotAmt, float patSeed, vec3 lp) {
     baseCol = mix(vec3(0.94, 0.91, 0.84), vec3(0.56, 0.52, 0.46), tone);
     patchCol = mix(vec3(0.24, 0.21, 0.19), vec3(0.96, 0.95, 0.92), step(0.5, tone));
   } else if (sp == 2) {
-    // Pig: rosy pink -> Tamworth ginger -> saddleback dark charcoal; contrasting belt/spots!
-    vec3 c0 = vec3(0.91, 0.68, 0.65);
+    // Pig: pale Landrace skin -> Tamworth ginger -> saddleback dark charcoal; contrasting belt/spots!
+    vec3 c0 = vec3(0.86, 0.70, 0.62);
     vec3 c1 = vec3(0.76, 0.44, 0.30);
     vec3 c2 = vec3(0.32, 0.28, 0.27);
     baseCol = tone < 0.5 ? mix(c0, c1, tone * 2.0) : mix(c1, c2, (tone - 0.5) * 2.0);
-    patchCol = tone < 0.5 ? vec3(0.26, 0.22, 0.21) : vec3(0.93, 0.76, 0.72);
+    patchCol = tone < 0.5 ? vec3(0.26, 0.22, 0.21) : vec3(0.86, 0.72, 0.64);
   } else {
     // Chicken: white Leghorn -> golden Buff -> Rhode Island chestnut -> black Australorp; speckled plumage!
     vec3 c0 = vec3(0.94, 0.91, 0.83);
@@ -324,23 +335,27 @@ void main() {
   int sp = int(mod(floor(v_genes.w + 0.5), 4.0));
   int zone = int(v_zone + 0.5);
   vec3 c;
-  if (zone == 0) {
+  if (zone == ${ZONE.coat}) {
     c = coatColor(sp, v_genes.x, v_genes.y, v_genes.z, v_local);
-  } else if (zone == 1) {
-    // Muzzle / face / udder / pig snout:
-    c = (sp == 1) ? mix(vec3(0.22, 0.20, 0.19), vec3(0.80, 0.74, 0.64), 1.0 - v_genes.x)
-      : (sp == 2) ? vec3(0.94, 0.66, 0.66)
-      : vec3(0.88, 0.68, 0.64);
-  } else if (zone == 2 || zone == 5) {
+    // Hide, fleece and plumage are never one flat colour: a fine grain over a broad unevenness.
+    c *= 0.90 + 0.10 * noise3(v_local * (sp == 1 ? 42.0 : 60.0)) + 0.08 * noise3(v_local * 7.0 + 3.7);
+  } else if (zone == ${ZONE.skin}) {
+    // A sheep's bare face, a pig's snout, a cow's muzzle and udder: darker on dark animals.
+    c = (sp == 1) ? mix(vec3(0.22, 0.20, 0.19), vec3(0.78, 0.71, 0.61), 1.0 - v_genes.x)
+      : (sp == 2) ? vec3(0.76, 0.54, 0.48)
+      : mix(vec3(0.76, 0.61, 0.52), vec3(0.23, 0.20, 0.19), smoothstep(0.3, 0.75, v_genes.x));
+  } else if (zone == ${ZONE.hoof} || zone == ${ZONE.eye}) {
     // Hooves & glossy dark eyes:
     c = vec3(0.11, 0.10, 0.11);
-  } else if (zone == 3) {
-    // Ivory curved horns on cattle/sheep; golden beak/legs & crimson comb on chicken:
-    c = (sp == 3) ? (v_local.y > 0.50 || v_local.y < 0.43 && v_local.x > 0.15 ? vec3(0.84, 0.16, 0.15) : vec3(0.92, 0.68, 0.18))
-      : vec3(0.84, 0.78, 0.64);
+  } else if (zone == ${ZONE.horn}) {
+    // Horns; a chicken's beak, shanks and toes:
+    c = (sp == 3) ? vec3(0.80, 0.60, 0.26) : mix(vec3(0.80, 0.73, 0.58), vec3(0.30, 0.26, 0.23), smoothstep(0.0, 0.2, abs(v_local.z) - 0.12));
+  } else if (zone == ${ZONE.comb}) {
+    c = vec3(0.70, 0.15, 0.12);
   } else {
     // Soft lighter underbelly / folded wing accent:
-    c = mix(coatColor(sp, v_genes.x, 0.0, v_genes.z, v_local), vec3(0.94, 0.90, 0.84), 0.38);
+    c = mix(coatColor(sp, v_genes.x, 0.0, v_genes.z, v_local), vec3(0.94, 0.90, 0.84), sp == 3 ? 0.12 : 0.30);
+    if (sp == 3) c *= 0.93 + 0.07 * smoothstep(0.25, 0.75, abs(fract((v_local.y + v_local.x * 0.35) * 26.0) - 0.5) * 2.0);
   }
 
   // Subtle organic hemisphere rim shading for smooth non-voxel depth:
@@ -355,8 +370,8 @@ void main() {
   float shade = sunShadow(v_rel);
   vec3 light = v_amb * tint + v_sun * shade;
   vec3 lit = c * light;
-  // An open eye shines with a wet highlight where it faces the viewer; a closed one doesn't.
-  if (zone == 5) lit += light * (0.7 * smoothstep(0.75, 0.97, dot(n, normalize(-v_rel))) * (1.0 - v_lid));
+  // An open eye shines with a small wet highlight of the sky; a closed one doesn't.
+  if (zone == 5) lit += light * (0.5 * smoothstep(0.95, 0.985, dot(n, normalize(normalize(-v_rel) + vec3(0.0, 0.5, 0.0)))) * (1.0 - v_lid));
   o_color = vec4(applyFog(lit, v_rel), 1.0);
 }
 `;

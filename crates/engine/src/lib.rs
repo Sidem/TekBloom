@@ -284,6 +284,8 @@ pub struct Game {
     /// The personal drone's hands (`drone_hands.rs`) and every player's drone as drawn (`companion_view.rs`).
     drone_hands: drone_hands::DroneHands,
     companions: companion_view::Companions,
+    /// Which way each construction, cargo and town drone looks (`drone_view.rs`).
+    headings: drone_view::Headings,
     /// Livestock as drawn: eased positions, headings, poses and leg phases (`animal_view.rs`).
     animal_view: animal_view::AnimalView,
     /// The people of towns near the camera (`townsfolk/`).
@@ -450,6 +452,7 @@ impl Game {
             gather: Default::default(),
             drone_hands: Default::default(),
             companions: Default::default(),
+            headings: Default::default(),
             animal_view: Default::default(),
             townsfolk: Default::default(),
             cargo_from: None,

@@ -156,7 +156,7 @@ fn tracks_and_nodes_draw_whole_boxes_and_tilt_with_the_grade() {
         ramp.chunks_exact(INSTANCE_FLOATS).all(|b| b[12] > 0.2 && b[12] < 0.4),
         "a third climbs at about 18 degrees"
     );
-    assert_eq!(node.chunks_exact(INSTANCE_FLOATS).count(), 1 + 3, "a plate, and the stub of a bare node");
+    assert_eq!(node.chunks_exact(INSTANCE_FLOATS).count(), 2, "a plate, and the stub of a bare node");
     // Pieces beyond the range are not drawn.
     let mut far = Vec::new();
     write_track(&mut far, &Curve::new(v(0, 0, 0), E, v(12, 0, 0), E), Vec3::new(500.0, 0.0, 0.0), 20.0);

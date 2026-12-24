@@ -6,7 +6,7 @@
 export const VERSION = 2;
 export const GPU_VERTEX = 16;
 /** Materials the mesh shader's table holds (`u_meshMat` in box-glsl.ts); a pack with more shows an error. */
-export const MESH_MATERIALS = 32;
+export const MESH_MATERIALS = 96;
 
 export interface PackedMesh { id: number; vertices: ArrayBuffer; indices: Uint16Array }
 export interface MeshPack { materials: string[]; meshes: PackedMesh[] }
@@ -39,7 +39,10 @@ export function readMeshPack(buffer: ArrayBuffer): MeshPack {
 }
 
 /** One palette entry (art/mesh-palette.json). */
-export interface MeshMaterial { colour?: string; glow?: number; tier?: boolean; status?: boolean; heat?: boolean }
+export interface MeshMaterial { colour?: string; glow?: number; tier?: boolean; status?: boolean; heat?: boolean; dye?: boolean }
+
+/** Colours of the palette's `dyes` list the shader holds (`u_meshDye`); a tint carries an index in its bits 5..9. */
+export const MESH_DYES = 32;
 
 /** The four status-lamp states a dynamic part's tint carries (`factory/process/hybrid.rs`). */
 export const STATUS_STATES = ['off', 'working', 'full', 'problem'] as const;
@@ -55,13 +58,13 @@ export function linearColour(hex: string): [number, number, number] {
 
 /**
  * The shader's material table for the pack's names: rgb, then w = glow + 2 * kind (kind 0 own colour, 1 tier colour,
- * 2 status lamp, 3 heat). A name the palette lacks shows magenta, so it is seen at once.
+ * 2 status lamp, 3 heat, 4 the item's dye). A name the palette lacks shows magenta, so it is seen at once.
  */
 export function meshMaterials(names: string[], palette: Record<string, MeshMaterial>): Float32Array {
   const table = new Float32Array(names.length * 4);
   names.forEach((name, i) => {
     const m = palette[name];
-    const kind = !m ? 0 : m.heat ? 3 : m.status ? 2 : m.tier ? 1 : 0;
+    const kind = !m ? 0 : m.dye ? 4 : m.heat ? 3 : m.status ? 2 : m.tier ? 1 : 0;
     table.set([...(m?.colour ? linearColour(m.colour) : m ? [1, 1, 1] : [1, 0, 1]), (m?.glow ?? 0) + 2 * kind], i * 4);
   });
   return table;

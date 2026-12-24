@@ -1,7 +1,7 @@
 //! The recycler eating (`Look::Recycler`, `tools/sculta/families/recycler.mjs`): two toothed rolls in the hopper pull what
-//! it is destroying under, the flywheel turns with them, coins slide out of its mouth, and its two eyes are the status
+//! it is destroying under, the flywheel turns with them, coins slide out of its mouth, and the light beside its mouth is the status
 //! lamp. The rolls keep their place when it stops (`Processor::eased`; it has no product display) and turn with the
-//! power it gets. Items, coins and rolls are drawn near the camera only, the eyes and the wheel at any range.
+//! power it gets. Items, coins and rolls are drawn near the camera only, the light and the wheel at any range.
 //! Presentation only. The constants match the recipe's measures.
 
 use std::f64::consts::TAU;
@@ -42,7 +42,7 @@ pub(in crate::factory::process) fn draw_recycler(p: &Processor, out: &mut Vec<f3
     let working = p.status == Status::Working;
     let rate = if working { SPEED * f64::from(p.speed) / 1000.0 } else { 0.0 };
     let turn = p.eased(time, |turn, dt| (turn + rate * dt) % TAU);
-    if let Some(m) = variant(RECYCLER, "eyes", 0) {
+    if let Some(m) = variant(RECYCLER, "glow", 0) {
         m.push(out, centre, frame, lit);
     }
     if let Some(m) = variant(RECYCLER, "wheel", 0) {

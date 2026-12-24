@@ -26,15 +26,17 @@ import {verifyControl} from './verify-control.mjs';
 import {controlFamilies} from './gallery-control.mjs';
 import {verifyWorkshop} from './verify-workshop.mjs';
 import {workshopFamilies} from './gallery-workshop.mjs';
+import {verifyYards} from './verify-yards.mjs';
+/** The families in the Research and Gallery worlds; the rest stand in their own worlds, checked below. */
+const galleryFamilies=['belt','smelter','assembler','research_center'];
 const w=initSync({module:fs.readFileSync('web/src/wasm/engine_bg.wasm')});
 for(const name of ['Research','Gallery']){
   const g=Game.load(zlib.gunzipSync(fs.readFileSync('artifacts/sculta/TekBloom-Mk-'+name+'.ocworld')),4);
-  const staticIds=new Set(), dynamicIds=new Set(), pitch=new Map(), yaw=new Map();
-  function collect(ptr,count,ids,poses=false,turns=false){
+  const staticIds=new Set(), dynamicIds=new Set(), yaw=new Map();
+  function collect(ptr,count,ids,turns=false){
     const v=new Uint32Array(w.memory.buffer,ptr,count*8);
     for(let n=6;n<v.length;n+=8)if(v[n]&0x40000000){
       const id=(v[n]>>>20)&1023;ids.add(id);
-      if(poses){let values=pitch.get(id);if(!values)pitch.set(id,values=new Set());values.add(v[n-1]&8191);}
       if(turns){let values=yaw.get(id);if(!values)yaw.set(id,values=new Set());values.add(v[n-2]>>>16);}
     }
   }
@@ -44,16 +46,16 @@ for(const name of ['Research','Gallery']){
     assert.equal(g.machine_name(x,141,-6*t),t===0?'Conveyor Belt Mk1':'Belt Mk'+(t+1));
   for(let i=0;i<120;i++){
     g.update(1/60);g.begin_work();while(g.work_step()){}while(g.next_event()){}
-    while(g.next_static_box_event())collect(g.static_box_ptr(),g.static_box_count(),staticIds,false,true);
+    while(g.next_static_box_event())collect(g.static_box_ptr(),g.static_box_count(),staticIds,true);
     collect(g.mesh_instance_ptr(),g.mesh_instance_count(),dynamicIds,true);
   }
-  const stat=recipes.filter(a=>a.part==='body'&&!['lift','underpass',...routerFamilies,...starterFamilies,...starterPowerFamilies,...campFamilies,...industryFamilies,...waterFamilies,...earthworksFamilies,...powerFamilies,...controlFamilies,...workshopFamilies].includes(a.family));
-  const dyn=recipes.filter(a=>a.motion&&!starterFamilies.includes(a.family)&&!starterPowerFamilies.includes(a.family)&&!campFamilies.includes(a.family)&&!industryFamilies.includes(a.family)&&!waterFamilies.includes(a.family)&&!earthworksFamilies.includes(a.family)&&!powerFamilies.includes(a.family)&&!controlFamilies.includes(a.family)&&!workshopFamilies.includes(a.family));
+  const stat=recipes.filter(a=>a.part==='body'&&galleryFamilies.includes(a.family));
+  const dyn=recipes.filter(a=>a.motion&&(name==='Research'||!a.motion.live)&&galleryFamilies.includes(a.family)); // live parts show at work only
   for(const a of stat)assert(staticIds.has(a.id),'Missing static '+a.name);
   for(const a of dyn)assert(dynamicIds.has(a.id),'Missing dynamic '+a.name);
   for(const a of stat.filter(a=>a.family==='belt'))
     assert.deepEqual([...yaw.get(a.id)].sort((a,b)=>a-b),[0,16384,32768,49152],'Missing rotation '+a.name);
-  if(name==='Research')for(const a of recipes.filter(a=>a.part==='shutter'))assert(pitch.get(a.id).size>1,'Inactive '+a.name);
+  if(name==='Research')for(const a of recipes.filter(a=>a.family==='research_center'&&a.part==='dome'))assert(yaw.get(a.id).size>1,'Inactive '+a.name);
   console.log(name,staticIds.size+' static mesh IDs',dynamicIds.size+' animated mesh IDs, 15 machine and 16 belt Mk/rotation placements verified');
   if(name==='Gallery'){
     // The real held footprint preview must emit authored geometry into both packed tint streams.
@@ -136,6 +138,7 @@ verifyEarthworks(w);
 verifyPower(w);
 verifyControl(w);
 verifyWorkshop(w);
+verifyYards(w,new Set(['lift','underpass',...galleryFamilies,...routerFamilies,...starterFamilies,...starterPowerFamilies,...campFamilies,...industryFamilies,...waterFamilies,...earthworksFamilies,...powerFamilies,...controlFamilies,...workshopFamilies]));
 // The real engine's item ABI, selected-hand stream, dropped entity stream and riding items must preserve mesh IDs.
 const g=Game.new_creative(42,4);
 const step=n=>{for(let i=0;i<n;i++){
@@ -152,7 +155,10 @@ for(const [family,label,count] of [['smelter','Smelter',5],['assembler','Assembl
     const item=g.machine_item(block,tier);
     const model=g.item_model(item), stride=g.item_model_floats(), ids=new Set();
     for(let i=10;i<model.length;i+=stride)if(model[i]>5){ids.add(model[i]-5);assert.equal(model[i-2]&7,tier);}
-    assert.deepEqual([...ids].sort((a,b)=>a-b),recipes.filter(a=>a.family===family&&a.tier===tier&&!a.variant).map(a=>a.id).sort((a,b)=>a-b));
+    // An item shows its machine at rest: everything the family always shows, and nothing of another family; posed pieces (`variant`) may join in, also Mk1's.
+    const own=recipes.filter(a=>a.family===family&&a.tier===tier);
+    for(const a of own.filter(a=>!a.variant&&!a.motion?.live))assert(ids.has(a.id),'Missing in the item model '+a.name);
+    for(const id of ids)assert(own.some(a=>a.id===id)||recipes.some(a=>a.id===id&&a.family===family&&a.variant),label+' Mk'+(tier+1)+' shows a foreign mesh '+id);
   }
 }
 const smelter=named('Smelter'), expected=recipes.filter(a=>a.family==='smelter'&&a.tier===0).map(a=>a.id);

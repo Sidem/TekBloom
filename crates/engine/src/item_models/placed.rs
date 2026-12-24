@@ -4,8 +4,8 @@
 //! the icon's viewer (who looks from +x and +z, above) and the neighbours a joining piece is shown with (a pipe between
 //! two pipes is a straight length), keeping only what stands in its own cell then. A model bigger than a
 //! block is scaled down to fit the item cube; every model stands on the cube's floor, centred on its bounds.
-//! Built once, on first use. Add a row to give another machine its placed look; a machine whose placed model does not
-//! read at hotbar size gets a hand-built icon in `machines.rs` instead.
+//! Built once, on first use. Every machine with a Sculta body is here by itself; a row in `PLACED` is only for one that
+//! is turned or joined, or that has no body.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use super::icon_frame::outline_points;
 use super::{Form, Part};
 use crate::block::{self, tex, BlockId};
-use crate::factory::{sculta, shape_of, tiers, Factory, FACES, INSTANCE_FLOATS};
+use crate::factory::{draw_folded_grader, sculta, shape_of, tiers, Factory, FACES, INSTANCE_FLOATS};
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 use crate::world::World;
@@ -31,31 +31,12 @@ struct Placed {
 const ALONG_X: u8 = 0b11;
 
 const PLACED: &[Placed] = &[
-    Placed { block: block::CRUSHER, facing: 0, joined: 0 },
-    Placed { block: block::TOWN_DEPOT, facing: 0, joined: 0 },
-    Placed { block: block::CHIP_FAB, facing: 0, joined: 0 },
-    Placed { block: block::DATACENTER, facing: 0, joined: 0 },
-    Placed { block: block::AI_LAB, facing: 0, joined: 0 },
-    Placed { block: block::WEATHER_STATION, facing: 0, joined: 0 },
-    Placed { block: block::CRACKER, facing: 0, joined: 0 },
-    Placed { block: block::RESEARCH_CENTER, facing: 0, joined: 0 },
-    Placed { block: block::ASSEMBLER, facing: 0, joined: 0 },
-    Placed { block: block::STORAGE, facing: 0, joined: 0 },
     Placed { block: block::SMELTER, facing: 2, joined: 0 },
-    Placed { block: block::QUARRY, facing: 0, joined: 0 },
+    Placed { block: block::SITE_GRADER, facing: 1, joined: 0 },
     Placed { block: block::PIPE, facing: 1, joined: ALONG_X },
     Placed { block: block::OUTLET, facing: 2, joined: 0 },
-    Placed { block: block::SENSOR, facing: 0, joined: 0 },
     Placed { block: block::RAIL, facing: 0, joined: 0 },
     Placed { block: block::FIBRE_NODE, facing: 0, joined: 0 },
-    Placed { block: block::ELEVATOR_ANCHOR, facing: 0, joined: 0 },
-    Placed { block: block::MILL, facing: 0, joined: 0 },
-    Placed { block: block::GRAIN_SILO, facing: 0, joined: 0 },
-    Placed { block: block::DAIRY, facing: 0, joined: 0 },
-    Placed { block: block::ABATTOIR, facing: 0, joined: 0 },
-    Placed { block: block::FISH_HOUSE, facing: 0, joined: 0 },
-    Placed { block: block::FISHING_PLATFORM, facing: 0, joined: 0 },
-    Placed { block: block::STOVE, facing: 0, joined: 0 },
 ];
 
 thread_local! {
@@ -129,12 +110,19 @@ fn model(world: &mut World, p: &Placed, tier: u8) -> Vec<Part> {
             let form = shape_of(r).0;
             matches!(form, Form::Mesh(..)) || r[8] as u16 == tex::WOOL_FLEECE || r[..3].iter().all(|c| c.abs() <= 0.45)
         }
+        // The grader's crawler; its boom is drawn in below.
+        (block::SITE_GRADER, _) => {
+            matches!(shape_of(r).0, Form::Mesh(id, _) if sculta::body(p.block, 0).is_some_and(|b| b.id == id))
+        }
         (_, true) => true,
         _ => r[..3].iter().all(|c| c.abs() <= 0.501),
     };
-    let mut parts: Vec<Part> = out
+    let mut rows: Vec<f32> = out.chunks_exact(INSTANCE_FLOATS).filter(own).flatten().copied().collect();
+    if p.block == block::SITE_GRADER {
+        draw_folded_grader(&mut rows, Vec3::new(0.0, 0.5, 0.0), p.facing);
+    }
+    let mut parts: Vec<Part> = rows
         .chunks_exact(INSTANCE_FLOATS)
-        .filter(own)
         .map(|r| {
             let (form, center, yaw, size, tex) = shape_of(r);
             Part { center, size, yaw, tex, form }
@@ -172,7 +160,7 @@ fn shrink_crane(parts: &mut [Part], tier: u8) {
 
 /// The parts in the order the icon paints them (it has no depth test): one that lies wholly behind, left of or under
 /// another comes before it, seen from +x, +z and above; parts neither way keep the order the machine drew them in.
-fn back_to_front(parts: Vec<Part>) -> Vec<Part> {
+pub(super) fn back_to_front(parts: Vec<Part>) -> Vec<Part> {
     const TOUCH: f32 = 1e-3;
     let boxes: Vec<[[f32; 2]; 3]> = parts
         .iter()

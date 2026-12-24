@@ -290,7 +290,7 @@ fn moved_storage_box_immediately_feeds_new_adjacent_belt() {
 #[test]
 fn carried_box_model_rotates_rigidly_with_lifter_yaw() {
     use crate::factory::INSTANCE_FLOATS;
-    use std::f64::consts::FRAC_PI_2;
+    use std::f64::consts::{FRAC_PI_2, TAU};
 
     let mut cargo = Storage::new(IVec3::ZERO);
     cargo.buf.add(IRON_INGOT, 10);
@@ -309,6 +309,7 @@ fn carried_box_model_rotates_rigidly_with_lifter_yaw() {
         assert!((b[0] - (-a[2])).abs() < 1e-4, "x' = -z: {:?} vs {:?}", &a[..4], &b[..4]);
         assert!((b[1] - a[1]).abs() < 1e-4, "y unchanged");
         assert!((b[2] - a[0]).abs() < 1e-4, "z' = x: {:?} vs {:?}", &a[..4], &b[..4]);
-        assert!((b[3] - (a[3] + FRAC_PI_2 as f32)).abs() < 1e-4, "yaw rotated: {} vs {}", a[3], b[3]);
+        let off = f64::from(b[3] - a[3]) - FRAC_PI_2;
+        assert!((off - (off / TAU).round() * TAU).abs() < 1e-4, "yaw rotated: {} vs {}", a[3], b[3]);
     }
 }

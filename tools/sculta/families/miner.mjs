@@ -1,4 +1,4 @@
-// Electric Miner Mk1-Mk5 (MINER): open rotary derrick with progressive Mk1 Foundry -> Mk5 Bloom
+// Electric Miner Mk1-Mk5 (MINER): open rotary derrick with progressive Mk1 Foundry -> Mk5
 // motor housings. Keeps outer housing faces at +/-0.38 so near-camera Mk studs sit cleanly proud.
 import {mk, box, cyl, pipe, join, repeat} from '../components.mjs';
 import {derrickBase, minerParts} from '../miner-components.mjs';
@@ -40,10 +40,10 @@ export function body(t) {
       box('fin' + i, [.16, .16, .08], [x, y, .51], t === 4 ? 'ivory' : 'petrol', .03),
       box('finAccent' + i, [.12, .12, .024], [x, y, .555], 'tier', .015),
     )) : '',
-    // Mk5 Bloom: elevated ivory crown petals and luminous tier halo encircling the cooling rotor.
+    // Mk5: elevated ivory crown cowls and luminous tier halo encircling the cooling rotor.
     t >= 4 ? join(
-      pipe('bloomHalo', .26, .22, .028, [0, 0, .498], 'tier_lamp', 16),
-      crownCorners.map(([x, y], i) => box('petal' + i, [.12, .12, .07], [x * 1.04, y * 1.04, .585], 'ivory', .025)),
+      pipe('crownHalo', .26, .22, .028, [0, 0, .498], 'tier_lamp', 16),
+      crownCorners.map(([x, y], i) => box('cowl' + i, [.12, .12, .07], [x * 1.04, y * 1.04, .585], 'ivory', .025)),
     ) : '',
   );
 }

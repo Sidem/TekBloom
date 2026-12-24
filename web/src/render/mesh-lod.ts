@@ -1,13 +1,14 @@
 // The far version of an authored mesh, made at runtime from the full one: vertices that fall in the same cell of a small
 // grid over the mesh's bounds become one, and the triangles that collapse are dropped. So a distant machine keeps its
 // outline and its materials (tier, lamps and heat too) for a fraction of the triangles. A mesh of thin parts (a claw, a
-// frame) that would fold flat gets a finer grid, or stays as it is. No authoring step and no bytes in the pack. Pure data in and out; hybrid-meshes.ts decides when to use it.
+// frame) that would fold flat or lose its tip gets a finer grid, or stays as it is. No authoring step and no bytes in the pack. Pure data in and out; hybrid-meshes.ts decides when to use it.
 import { GPU_VERTEX } from './mesh-pack.ts';
 
 /** Grid cells along each side of the bounds: one is about a pixel on a one-block machine where the far view begins. The
- * first that keeps `KEEPS` of the mesh's volume is used. */
+ * first that keeps `KEEPS` of the mesh's volume, and every side of it within `REACH` (a block unit is 32768), is used. */
 const GRIDS = [10, 16, 24];
 const KEEPS = 0.3;
+const REACH = 2900;
 
 interface Shape {
   vertices: ArrayBuffer;
@@ -16,12 +17,25 @@ interface Shape {
 
 /** The simplified copy of a mesh in the pack's vertex format (`mesh-pack.ts`). */
 export function farShape(vertices: ArrayBuffer, indices: Uint16Array): Shape {
-  const full = { vertices, indices }, least = volume(full) * KEEPS;
+  const full = { vertices, indices }, least = volume(full) * KEEPS, sides = bounds(full);
   for (const cells of GRIDS) {
     const low = merged(full, cells);
-    if (volume(low) >= least) return low;
+    if (volume(low) >= least && bounds(low).every((side, k) => Math.abs(side - sides[k]) <= REACH)) return low;
   }
   return full;
+}
+
+/** The lowest and highest position on each axis that a triangle uses. */
+function bounds({ vertices, indices }: Shape): number[] {
+  const src = new DataView(vertices), sides = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (const i of indices) {
+    for (let axis = 0; axis < 3; axis++) {
+      const p = src.getInt16(i * GPU_VERTEX + axis * 2, true);
+      sides[axis] = Math.min(sides[axis], p);
+      sides[axis + 3] = Math.max(sides[axis + 3], p);
+    }
+  }
+  return sides;
 }
 
 /** Six times what the faces enclose, in the pack's units: near zero once thin parts have folded flat. */

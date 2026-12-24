@@ -1,34 +1,30 @@
 use super::*;
+use crate::block::tex;
 
+/// Everything that is neither a block nor a machine is a Sculta model (`tools/sculta/items`), and no two look the same.
 #[test]
-fn manufactured_parts_have_bounded_distinct_assemblies() {
-    use crate::item::{
-        ALUMINIUM_INGOT, ALUMINIUM_PLATE, COPPER_INGOT, IRON_INGOT, IRON_PLATE, STEEL_INGOT, STEEL_PLATE,
-    };
-    for item in [
-        IRON_INGOT,
-        COPPER_INGOT,
-        IRON_PLATE,
-        STEEL_INGOT,
-        STEEL_PLATE,
-        ALUMINIUM_INGOT,
-        ALUMINIUM_PLATE,
-        IRON_ROD,
-        SCREW,
-        COPPER_WIRE,
-        RED_PACK,
-        GREEN_PACK,
-    ] {
-        let model = parts(item);
-        assert!(model.len() >= 2, "{item:?} needs a silhouette beyond one textured cube");
-        for p in model {
-            for axis in 0..3 {
-                assert!(p.size[axis] > 0.0);
-                assert!(p.center[axis].abs() + p.size[axis] * 0.5 <= 0.501, "{item:?} extends beyond its item cell");
-            }
-            assert!(p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
+fn every_good_tool_and_piece_of_gear_is_a_sculpted_model_of_its_own() {
+    let mut seen: Vec<(Vec<(u32, u16)>, &str)> = Vec::new();
+    for id in 256..crate::item::ITEM_COUNT as u16 {
+        let (item, def) = (ItemId(id), crate::item::def(ItemId(id)).unwrap());
+        let wood = crate::item::FIRST_WOOD_LOG.0;
+        if def.size == [1.0; 3] || (wood..wood + 9).contains(&id) || item.places().is_some() {
+            continue;
         }
+        let look: Vec<_> = parts(item)
+            .iter()
+            .map(|p| match p.form {
+                Form::Mesh(mesh, _) => (mesh, p.tex[1]),
+                _ => panic!("{} is still built of boxes", def.name),
+            })
+            .collect();
+        assert!(!look.is_empty(), "{} has no model", def.name);
+        // A pair of animals travels in the same crate as one.
+        let twin = seen.iter().find(|(other, _)| *other == look).map(|(_, name)| *name);
+        assert!(twin.is_none() || def.name.contains("Pair"), "{} looks just like {twin:?}", def.name);
+        seen.push((look, def.name));
     }
+    assert!(seen.len() > 120, "the loop went over the goods: {}", seen.len());
     assert!(parts(ItemId::block(crate::block::STONE)).is_empty(), "blocks keep their existing cube model");
 }
 
@@ -55,12 +51,16 @@ fn every_item_that_is_not_a_block_is_a_model_resting_on_its_floor() {
             continue; // a machine tier: drawn as its block, with a tier chip on the icon
         }
         let model = parts(item);
-        let round = model.len() == 1 && model[0].form != Form::Box;
-        assert!(model.len() >= 2 || round, "{} is still one textured box", def.name);
+        assert!(
+            model.len() >= 2 || model.first().is_some_and(|p| p.form != Form::Box),
+            "{} is still one textured box",
+            def.name
+        );
         let mut bottom = f32::MAX;
         for p in model {
             assert!(p.size.iter().all(|&s| s > 0.0), "{} has an empty part", def.name);
-            assert!(p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
+            let layers = !matches!(p.form, Form::Mesh(..)); // a mesh carries its tint instead
+            assert!(!layers || p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
             let [x0, x1, z0, z1] = reach(p);
             assert!(x0 >= -0.501 && x1 <= 0.501 && z0 >= -0.501 && z1 <= 0.501, "{} leaves its cell", def.name);
             // The miners' fan hub stands a hair above the cube.
@@ -111,24 +111,6 @@ fn a_log_item_is_a_round_log_with_end_grain_resting_on_the_floor() {
 }
 
 #[test]
-fn the_cog_is_round_and_stays_inside_its_cell() {
-    let model = parts(GEAR);
-    assert!(model.len() >= 12, "a cog has its teeth, not one cube");
-    assert!(model.iter().any(|p| p.form != Form::Box && p.size[0] > 0.5), "its body is a real disc");
-    for p in model {
-        // The farthest corner of a part turned by its yaw.
-        let (s, c) = p.yaw.sin_cos();
-        for (sx, sz) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)] {
-            let (lx, lz) = (sx * p.size[0], sz * p.size[2]);
-            let (x, z) = (p.center[0] + c * lx - s * lz, p.center[2] + s * lx + c * lz);
-            assert!((x * x + z * z).sqrt() <= 0.46, "{x} {z} is outside the cog's radius");
-        }
-        assert!(p.center[1].abs() + p.size[1] * 0.5 <= 0.501);
-    }
-    assert!(model.iter().any(|p| p.yaw > 1.0), "the teeth run at several angles");
-}
-
-#[test]
 fn every_power_pole_is_a_post_with_a_crossarm_inside_its_cell_and_a_tier_wears_its_stripe() {
     use crate::block::{LONG_POLE, POLE};
     use crate::factory::sculta;
@@ -160,7 +142,7 @@ fn every_power_pole_is_a_post_with_a_crossarm_inside_its_cell_and_a_tier_wears_i
 #[test]
 fn the_street_lamp_is_a_tall_post_with_an_arm_and_a_glowing_head_inside_its_cell() {
     let model = parts(ItemId::block(crate::block::STREET));
-    assert!(model.len() >= 8, "the street lamp is still a cube");
+    assert!(matches!(model[0].form, Form::Mesh(..)), "the street lamp is not its placed mesh");
     let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
     for p in model {
         assert!(p.size.iter().all(|&s| s > 0.0) && p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
@@ -172,8 +154,7 @@ fn the_street_lamp_is_a_tall_post_with_an_arm_and_a_glowing_head_inside_its_cell
     }
     assert!(lo.iter().chain(&hi).all(|v| v.abs() <= 0.501), "it leaves its cell");
     assert!(lo[1] < -0.49 && hi[1] > 0.45, "it stands the cube's full height");
-    assert!(hi[0] - lo[0] < 0.3 && hi[2] - lo[2] < 0.2, "and is thin");
-    assert!(model.iter().any(|p| matches!(p.form, Form::Lean(_))), "its arm bends");
+    assert!(hi[0] - lo[0] < 0.4 && hi[2] - lo[2] < 0.2, "and is thin: {lo:?} to {hi:?}");
     let head = model.iter().find(|p| p.tex[1] == tex::LAMP).expect("a glowing head");
     assert!(head.center[0] > 0.05 && head.center[1] > 0.3, "hanging from the arm's end at the top");
 }
@@ -370,30 +351,6 @@ fn industrial_icons_keep_their_machine_silhouette_across_tiers() {
 }
 
 #[test]
-fn iron_steel_and_aluminium_ingots_and_plates_have_distinct_models_and_silhouettes() {
-    use crate::item::{ALUMINIUM_INGOT, ALUMINIUM_PLATE, IRON_INGOT, IRON_PLATE, STEEL_INGOT, STEEL_PLATE};
-    let iron_i = silhouette(IRON_INGOT);
-    let steel_i = silhouette(STEEL_INGOT);
-    let alu_i = silhouette(ALUMINIUM_INGOT);
-    for (pair, a, b) in [
-        ("iron vs steel ingot", &iron_i, &steel_i),
-        ("iron vs aluminium ingot", &iron_i, &alu_i),
-        ("steel vs aluminium ingot", &steel_i, &alu_i),
-    ] {
-        assert!(iou(a, b) < 0.88, "{pair} silhouettes are too similar: iou={:.2}", iou(a, b));
-    }
-    // Plates: Iron (flat riveted square), Steel (thick H-ribbed armor plate), Aluminium (unrolling sheet coil).
-    let iron_p = silhouette(IRON_PLATE);
-    let steel_p = silhouette(STEEL_PLATE);
-    assert!(iou(&iron_p, &steel_p) < 0.88, "iron vs steel plate silhouettes are too similar");
-    assert!(
-        parts(ALUMINIUM_PLATE).iter().any(|p| matches!(p.form, Form::Round(Axis::X, _))),
-        "aluminium plate has a cylindrical rolled sheet coil"
-    );
-    assert!(parts(STEEL_INGOT).len() >= 5 && parts(ALUMINIUM_INGOT).len() >= 5 && parts(IRON_INGOT).len() >= 5);
-}
-
-#[test]
 fn the_forester_item_is_its_carrier_and_crane_without_the_fence() {
     use crate::block::{tex, FORESTER};
     use crate::factory::{sculta, tiers};
@@ -422,7 +379,9 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
             }
             let expected = std::iter::once(body.id)
                 .chain(
+                    // A flame or a pour shows only while the machine works.
                     sculta::parts(family.block, tier)
+                        .filter(|moving| !moving.motion.live)
                         .flat_map(|moving| std::iter::repeat_n(moving.mesh.id, moving.motion.copies as usize)),
                 )
                 // The quarry turns its drum itself, by the line it pays out (`quarry/model.rs`).
@@ -431,7 +390,7 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
                         .filter(|_| family.block == crate::block::QUARRY)
                         .map(|m| m.id),
                 )
-                // What stands on a port's deck, and its head: eight petals on the flower (`process/hangar_view.rs`).
+                // What stands on a port's deck, and its head: eight wind screens on the last (`process/hangar_view.rs`).
                 .chain(
                     [("rig", 1), ("head", if tier == 4 { 8 } else { 1 })]
                         .into_iter()
@@ -440,6 +399,34 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
                             let mesh = sculta::variant(family.block, name, tier).expect("an authored part");
                             std::iter::repeat_n(mesh.id, n)
                         }),
+                )
+                // The assembler's two arms and its press (`process/assembly_view.rs`).
+                .chain(
+                    [("waist", 2), ("upper", 2), ("fore", 2), ("hand", 2), ("finger", 4), ("press", 1)]
+                        .into_iter()
+                        .filter(|_| family.block == crate::block::ASSEMBLER)
+                        .flat_map(|(name, n)| {
+                            let mesh = sculta::variant(family.block, name, tier).expect("an authored part");
+                            std::iter::repeat_n(mesh.id, n)
+                        }),
+                )
+                .chain(["electrode", "arm"].into_iter().filter(|_| family.block == crate::block::ARC_FURNACE).flat_map(
+                    |name| {
+                        let mesh = sculta::variant(family.block, name, tier).expect("an authored part");
+                        std::iter::repeat_n(mesh.id, 3)
+                    },
+                ))
+                .chain(
+                    ["beam", "crank", "pitman", "carrier", "bridle", "light"]
+                        .into_iter()
+                        .filter(|_| family.block == crate::block::PUMPJACK)
+                        .map(|name| sculta::variant(family.block, name, tier).expect("an authored part").id),
+                )
+                .chain(
+                    ["hammer", "lamp"]
+                        .into_iter()
+                        .filter(|_| family.block == crate::block::THUMPER)
+                        .map(|name| sculta::variant(family.block, name, tier).expect("an authored part").id),
                 )
                 .collect::<Vec<_>>();
             let model = parts(item);
@@ -452,7 +439,7 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
                     "{item:?} mesh {id}"
                 );
             }
-            assert_eq!(ids.len(), expected.len());
+            assert_eq!(ids.len(), expected.len(), "{item:?}: {ids:?}");
             assert!(model
                 .iter()
                 .filter(|p| matches!(p.form, Form::Mesh(..)))

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { packMeshes } from '../../tools/sculta/pack.mjs';
-import { GPU_VERTEX, linearColour, meshMaterials, readMeshPack } from '../src/render/mesh-pack.ts';
+import { GPU_VERTEX, linearColour, MESH_DYES, meshMaterials, readMeshPack } from '../src/render/mesh-pack.ts';
 
 const arrayBuffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const palette = JSON.parse(readFileSync(new URL('../src/art/mesh-palette.json', import.meta.url), 'utf8'));
@@ -84,6 +84,13 @@ test('the material table encodes colour, glow and kind', () => {
   assert.equal(t[11], 4 + 1, 'status lamp, glow 1');
   assert.deepEqual([...t.slice(12, 16)], [1, 0, 1, 0], 'unknown name shows magenta');
   assert.deepEqual(linearColour('#FFFFFF'), [1, 1, 1]);
+});
+
+test('a dyed part takes its colour from the item as kind 4, and the shader holds every dye', () => {
+  assert.equal(meshMaterials(['dye'], palette.materials)[3], 2 * 4);
+  const dyes = Object.values(palette.dyes);
+  assert.ok(dyes.length > 0 && dyes.length <= MESH_DYES, `${dyes.length} dyes`);
+  for (const d of dyes) assert.match(d, /^#[0-9A-F]{6}$/);
 });
 
 test('molten metal is a heat material: it glows its own colour as kind 3', () => {

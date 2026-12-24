@@ -5,7 +5,7 @@
 // and intentionally ignored; same-facing coplanar overlaps within PLANE_EPS are reported.
 
 export const PLANE_EPS = 0.0025; // blocks: faces closer than 2.5 mm along their shared normal risk depth fighting
-const NORMAL_DOT = 0.999; // ~2.5 degrees
+export const NORMAL_DOT = 0.999; // ~2.5 degrees
 const MIN_OVERLAP_AREA = 1e-5; // blocks^2 (~3 mm x 3 mm)
 const MIN_TRI_AREA = 1e-8;
 
@@ -68,6 +68,29 @@ function polyArea2D(poly) {
   return Math.abs(a) * 0.5;
 }
 
+/** One triangle with its plane and bounds, or null when it has no area. */
+export function triangle(pts, mat, sourceTag = '') {
+  const cr = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]));
+  const crLen = len(cr);
+  if (crLen < MIN_TRI_AREA * 2) return null;
+  const n = [cr[0] / crLen, cr[1] / crLen, cr[2] / crLen];
+  const mid = [0, 1, 2].map((a) => (pts[0][a] + pts[1][a] + pts[2][a]) / 3);
+  const min = [0, 1, 2].map((a) => Math.min(pts[0][a], pts[1][a], pts[2][a]));
+  const max = [0, 1, 2].map((a) => Math.max(pts[0][a], pts[1][a], pts[2][a]));
+  return {pts, n, d: dot(n, pts[0]), mid, min, max, mat, sourceTag};
+}
+
+/** Whether two same-facing triangles lie in one plane and cover one another. */
+export function overlaps(a, b, eps = PLANE_EPS) {
+  if (Math.abs(dot(a.n, b.mid) - a.d) > eps) return false;
+  for (let k = 0; k < 3; k++) if (a.max[k] + eps < b.min[k] || b.max[k] + eps < a.min[k]) return false;
+  return overlapArea(a, b) >= MIN_OVERLAP_AREA;
+}
+
+/** The body's triangles in the frame of a part that rests on it, for separate.mjs; none for a hinge (it lies turned). */
+export const underPart = (body, motion) =>
+  motion.kind === 'hinge' ? [] : extractTriangles(body, restPoseOffset(motion).map((v) => -v));
+
 // Extract game-unit triangles from an asset ({center, size, data, indices}), optionally rotated about X (hinge rest)
 // and translated by `offset`.
 export function extractTriangles(asset, offset = [0, 0, 0], sourceTag = asset.name, pitchRad = 0) {
@@ -90,21 +113,8 @@ export function extractTriangles(asset, offset = [0, 0, 0], sourceTag = asset.na
       pts.push([p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]]);
       mat = data[base + 7];
     }
-    const e1 = sub(pts[1], pts[0]);
-    const e2 = sub(pts[2], pts[0]);
-    const cr = cross(e1, e2);
-    const crLen = len(cr);
-    if (crLen < MIN_TRI_AREA * 2) continue;
-    const n = [cr[0] / crLen, cr[1] / crLen, cr[2] / crLen];
-    const d = dot(n, pts[0]);
-    const mid = [
-      (pts[0][0] + pts[1][0] + pts[2][0]) / 3,
-      (pts[0][1] + pts[1][1] + pts[2][1]) / 3,
-      (pts[0][2] + pts[1][2] + pts[2][2]) / 3,
-    ];
-    const min = [0, 1, 2].map((a) => Math.min(pts[0][a], pts[1][a], pts[2][a]));
-    const max = [0, 1, 2].map((a) => Math.max(pts[0][a], pts[1][a], pts[2][a]));
-    tris.push({pts, n, d, mid, min, max, mat, sourceTag});
+    const made = triangle(pts, mat, sourceTag);
+    if (made) tris.push(made);
   }
   return tris;
 }

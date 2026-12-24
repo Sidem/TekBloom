@@ -9,11 +9,10 @@
 //!
 //! To add another sky-fed data source: a spec like this with its own satellite kind.
 
-use crate::block::{tex, GROUND_STATION};
+use crate::block::GROUND_STATION;
 use crate::satellites::{Satellites, SCIENCE};
 
 use super::super::footprint::Footprint;
-use super::model::{part, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// TF one science satellite downlinks to a station it covers.
@@ -36,7 +35,7 @@ pub const STATION_SPEC: ProcessSpec = ProcessSpec {
     waiting: "Idle",
     map_colour: 0x9be7ff,
     compute: MAX_TF as i32,
-    parts: &PARTS,
+    parts: &[],
 };
 
 impl Processor {
@@ -70,16 +69,6 @@ pub(in crate::factory) fn sense(processors: &mut [Processor], stations: &[u32], 
         p.store.flow = (overhead * TF_PER_SATELLITE).min(MAX_TF);
     }
 }
-
-/// A banded plinth, a pale body, a big dish tilted up on a short neck, a feed horn on a mast and a status lamp.
-const PARTS: [Part; 6] = [
-    part([0.0, -0.9, 0.0], [2.96, 0.2, 2.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.4, 0.0], [2.2, 0.8, 2.2], Look::Tex([tex::GROUND_SIDE, tex::GROUND_TOP, tex::FRAME])),
-    part([0.0, 0.2, 0.0], [0.3, 0.5, 0.3], Look::Tex([tex::FRAME; 3])),
-    part([0.0, 0.6, 0.0], [2.8, 0.14, 2.8], Look::Tex([tex::GROUND_TOP, tex::GROUND_TOP, tex::FRAME])),
-    part([0.0, 0.95, 0.0], [0.08, 0.7, 0.08], Look::Tex([tex::FRAME; 3])),
-    part([0.0, 1.35, 0.0], [0.2, 0.14, 0.2], Look::Lamp),
-];
 
 #[cfg(test)]
 mod tests;

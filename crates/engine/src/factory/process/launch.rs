@@ -8,7 +8,7 @@
 //!
 //! To make another launch: a `Category::Launch` recipe row whose last input is the satellite item (a `satellites::KINDS` row).
 
-use crate::block::{tex, LAUNCH_SITE};
+use crate::block::LAUNCH_SITE;
 use crate::factory::Factory;
 use crate::item::ItemId;
 use crate::recipes::Category;
@@ -100,20 +100,5 @@ impl Processor {
     }
 }
 
-const SLAB: Look = Look::Tex([tex::LAUNCH_TOP, tex::LAUNCH_SIDE, tex::FRAME]);
-const GANTRY: Look = Look::Tex([tex::FRAME, tex::LAUNCH_SIDE, tex::FRAME]);
-
-/// Across and deep 7, 6 high (±3.5, ±3.5, ±3) but for the tower: a concrete slab, a mount, a launch tower on the left with
-/// two catch arms and a quick-disconnect arm reaching for the stack, and, while a batch runs, the rocket on the mount
-/// (`rocket.rs`, standing far above the site); the status lamp sits at a corner.
-const LAUNCH_PARTS: [Part; 9] = [
-    part([0.0, -2.85, 0.0], [6.96, 0.3, 6.96], SLAB),
-    part([0.0, -2.6, 0.0], [2.4, 0.2, 2.4], GANTRY),
-    part([-2.9, 5.05, -0.4], [0.8, 15.5, 0.8], GANTRY),
-    part([-1.85, 7.0, -0.95], [1.9, 0.26, 0.24], GANTRY),
-    part([-1.85, 7.0, 0.15], [1.9, 0.26, 0.24], GANTRY),
-    part([-1.9, 3.9, -0.4], [1.7, 0.22, 0.34], GANTRY),
-    part([-2.9, 13.3, -0.4], [0.3, 1.0, 0.3], GANTRY),
-    part([0.0, -2.5, 0.0], [1.3, 0.0, 1.3], Look::Rocket),
-    part([3.2, -2.55, 3.2], [0.2, 0.2, 0.2], Look::Lamp),
-];
+/// The rocket on its mount while a batch runs (`rocket.rs`, standing far above the site); the rest is the Sculta body.
+const LAUNCH_PARTS: [Part; 1] = [part([0.0, -2.0, 0.0], [1.3, 0.0, 1.3], Look::Rocket)];

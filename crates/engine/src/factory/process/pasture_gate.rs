@@ -2,15 +2,18 @@
 //! livestock grazing pen (`crates/engine/src/stock/`). Accepts starter livestock crates & feed in `input`, delivers
 //! milk / eggs / wool / surplus crates out `out`, and delivers Farmyard Manure out `side`.
 
-use crate::block::{tex, PASTURE_GATE};
+use crate::block::PASTURE_GATE;
+use crate::factory::sculta;
 use crate::item::{self, ItemId};
+use crate::math::Vec3;
 use crate::sim::SimEvent;
 use crate::stock::{feed_value_tenths, species_of_crate, species_of_pair, Stock};
 use crate::weather::Atmosphere;
 use crate::world::World;
 
 use super::super::footprint::SINGLE;
-use super::model::{part, Look, Part};
+use super::model::{part, Look};
+use super::pose::axes;
 use super::specs::{Energy, Pick, ProcessSpec, ProcessTier};
 use super::{Processor, Status};
 
@@ -28,28 +31,15 @@ pub(super) const PASTURE_GATE_SPEC: ProcessSpec = ProcessSpec {
     waiting: "Enclose grass with Wood Fence & add starter crate",
     map_colour: 0x84cc16,
     compute: 0,
-    parts: &PASTURE_GATE_PARTS,
+    parts: &[part([0.0; 3], [0.0; 3], Look::Feed)],
 };
 
-/// Bespoke 1×1×1 Pasture Gate 3D model (zero coplanar faces): concrete threshold, twin heavy log posts,
-/// cross-braced timber gate frame, brass latch hardware, and front wooden feed trough, with grain in it while there is feed.
-const PASTURE_GATE_PARTS: [Part; 14] = [
-    part([0.0, -0.45, 0.0], [0.92, 0.10, 0.78], Look::Tex([tex::CONCRETE; 3])),
-    part([-0.36, 0.02, -0.06], [0.14, 0.84, 0.14], Look::Tex([tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP])),
-    part([0.36, 0.02, -0.06], [0.14, 0.84, 0.14], Look::Tex([tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP])),
-    part([0.0, 0.40, -0.06], [0.88, 0.10, 0.12], Look::Tex([tex::PLANKS; 3])),
-    part([0.0, 0.20, -0.06], [0.60, 0.09, 0.08], Look::Tex([tex::PLANKS; 3])),
-    part([0.0, -0.19, -0.06], [0.60, 0.09, 0.08], Look::Tex([tex::PLANKS; 3])),
-    // The fence's two rails meet the posts: at its heights, on its line.
-    part([-0.46, 0.20, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
-    part([-0.46, -0.19, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
-    part([0.46, 0.20, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
-    part([0.46, -0.19, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
-    part([0.20, 0.20, 0.02], [0.10, 0.10, 0.05], Look::Tex([tex::MAT_BRASS; 3])),
-    part([0.0, -0.32, 0.24], [0.58, 0.16, 0.26], Look::Tex([tex::PLANKS; 3])),
-    part([0.0, -0.22, 0.24], [0.48, 0.05, 0.18], Look::Feed),
-    part([-0.36, 0.34, 0.04], [0.08, 0.08, 0.04], Look::Lamp),
-];
+/// Draws the grain in the trough while there is some.
+pub(super) fn draw_feed(p: &Processor, out: &mut Vec<f32>, centre: Vec3) {
+    if let Some(feed) = sculta::variant(PASTURE_GATE, "feed", p.tier).filter(|_| p.progress > 0) {
+        feed.push(out, centre, axes(p.dir), 0);
+    }
+}
 
 impl Processor {
     /// Steps a Pasture Gate: maintains its enclosed pen, ingests livestock crates & feed, steps autonomous NN agents,

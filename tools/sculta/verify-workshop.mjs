@@ -62,7 +62,7 @@ export function verifyWorkshop(w) {
   const four = (part) => Array(4).fill(part);
   const machines = [
     ['Upgrader', 'upgrader', ['turret', 'lamp', 'arm', 'arm', ...four('head'), ...four('jaw')]],
-    ['Recycler', 'recycler', ['eyes', 'wheel', 'roll', 'roll', 'heap']],
+    ['Recycler', 'recycler', ['glow', 'wheel', 'roll', 'roll', 'heap']],
     ['Glass Kiln', 'glass_kiln', ['glow', 'lamp', 'pipe']],
   ];
   for (const [title, family, parts] of machines) {

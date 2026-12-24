@@ -1,7 +1,7 @@
 // Smelter Mk1-Mk5 (SMELTER, 1x1x1): every Mk is a brick furnace with an arched, glowing hearth over a casting bench;
 // what melts the ore above it changes. Mk1 a bloomery with bellows and a brick chimney, Mk2 an iron-strapped shaft
-// furnace with a charging lid, Mk3 an open induction crucible, Mk4 a converter that tilts to pour, Mk5 a Bloom
-// crucible whose petals open over the molten pool.
+// furnace with a charging lid, Mk3 an open induction crucible, Mk4 a converter that tilts to pour, Mk5 a
+// plasma crucible under a lid of four brick-lined plates.
 // Fixed by furnace_view::draw_smelter (live, game frame): fire in the arch (|x| < .17, z -.22..+.14, y -.28), pour
 // and mould on the bench (y -.41), blower on the right flank from Mk2 (x .44, y .10, z -.06), plasma from Mk5's torch.
 // The status lamp stands on the front-right pier: its top is z = .35 at (.34, -.225).
@@ -161,7 +161,7 @@ const shells = [
     repeat(5, (i) => box('rung' + i, [.12, .014, .014], [-.17, .445, -.16 + i * .1], 'steel')),
     blower(.35),
   ),
-  // Mk5: a Bloom crucible. An ivory basin over brick; the petals are the moving part and a torch hangs over the pool.
+  // Mk5: a plasma crucible. A steel-rimmed basin over brick; the lid's plates are the moving part, a torch hangs over the pool.
   () => join(
     box('slab', [.92, .88, .10], [0, .02, -.285], 'petrol', .06),
     masonry('wall', 4, [-.235, .13], [.74, .72], [.64, .62], .10),
@@ -180,7 +180,7 @@ const shells = [
     }),
     box('yoke', [.80, .10, .06], [0, .365, .79], 'ivory', .025),
     box('arm', [.10, .42, .05], [0, .17, .795], 'ivory', .02),
-    cyl('stand', .135, .024, [0, .32, .826], 'copper', 16),
+    cyl('stand', .135, .024, [0, .32, .826], 'steel', 16),
     cyl('torch', .062, .12, [0, 0, .755], 'copper', 12),
     cyl('torchRing', .072, .022, [0, 0, .74], 'tier_lamp', 12),
     solid('torchTip', 'cone(.018,.045,.09,segs=12) | move(0,0,.66)', 'graphite'),
@@ -190,10 +190,10 @@ const shells = [
 
 export const body = (t) => join(hearth(t), shells[t]());
 
-const petal = (name, y, t, k, mat, foot = 0) => {
-  const ring = (z, w, d) => `(${z},[(${-w * k},${(y - d).toFixed(4)}),(${w * k},${(y - d).toFixed(4)}),(${w * k},${(y + t - d).toFixed(4)}),(${-w * k},${(y + t - d).toFixed(4)})])`;
-  // Bowed outward at mid height, like a cupped petal.
-  return solid(name, `loft([${ring(foot, .125, 0)},${ring(.09, .165, .022)},${ring(.19, .125, .026)},${ring(.27 * (k < 1 ? .95 : 1), .03, .004)}])`, mat);
+/** One of the lid's four plates, a flat triangle cut off at the tip, `k` of its full width, standing up from its hinge. */
+const plate = (name, y, t, k, mat, foot = 0) => {
+  const ring = (z, w) => `(${z},[(${-w * k},${y}),(${w * k},${y}),(${w * k},${y + t}),(${-w * k},${y + t})])`;
+  return solid(name, `loft([${ring(foot, .160)},${ring(.255 * (k < 1 ? .94 : 1), .034)}])`, mat);
 };
 
 export const parts = {
@@ -232,9 +232,10 @@ export const parts = {
         cyl('trunnion', .05, .62, [0, 0, 0], 'graphite', 10, 'x'),
         cyl('foot', .13, .03, [0, 0, -.24], 'graphite', 12),
       ),
-      // Mk5 petal: ivory outside, poppy fold inside. Four copies close to a bud over the pool.
-      () => join(petal('shell', -.012, .02, 1, 'ivory'), petal('fold', .005, .012, .86, 'poppy', .006),
-        cyl('hinge', .02, .22, [0, 0, 0], 'copper', 8, 'x')),
+      // Mk5 lid plate: steel outside, brick inside, ribbed. Four copies close over the pool.
+      () => join(plate('shell', -.012, .022, 1, 'steel'), plate('lining', .008, .018, .88, 'firebrick', .012),
+        repeat(2, (i) => solid('rib' + i, `box(.014,.020,.20) | rot(0,${i ? -16 : 16},0) | move(${i ? .062 : -.062},-.018,.12)`, 'petrol')),
+        cyl('hinge', .02, .30, [0, 0, 0], 'graphite', 8, 'x')),
     ][t](),
     motion: (t) => [
       {kind: 'hinge', pivot: [-.415, -.08, -.01], rate: 3.2, base: .17, amp: .13, rest: .03},

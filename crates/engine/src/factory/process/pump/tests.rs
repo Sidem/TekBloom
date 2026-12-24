@@ -239,6 +239,25 @@ fn the_beam_rocks_with_the_crank_through_the_real_linkage() {
     assert!((0.3..0.4).contains(&hi) && (-0.4..-0.3).contains(&lo), "{lo} to {hi} radians");
 }
 
+/// The recipe's pieces have the measures the linkage is solved with: from pin to equalizer, from shaft to pin, from
+/// bearing to tail and to the horsehead's face.
+#[test]
+fn the_sculpted_pieces_fit_the_linkage() {
+    use crate::factory::sculta::variant;
+    let span = |name, tier, axis: usize| {
+        let m = variant(PUMPJACK, name, tier).unwrap();
+        (m.centre[axis] - f64::from(m.size[axis]) / 2.0, m.centre[axis] + f64::from(m.size[axis]) / 2.0)
+    };
+    for tier in 0..2 {
+        let (low, high) = span("pitman", tier, 1);
+        assert!((high + low - view::pitman()).abs() < 0.001, "as far past the pin as past the equalizer: {low} {high}");
+        let (back, front) = span("beam", tier, 2);
+        assert!((0.0..0.01).contains(&(front - view::HEAD)), "the horsehead's face: {front}");
+        assert!((-0.95..-view::TAIL).contains(&back), "the tail block: {back}");
+        assert!(span("crank", tier, 2).1 > view::CRANK_R + 0.05, "the weights reach past the pins");
+    }
+}
+
 /// Every box `p` draws at `rel`, as its eight corners.
 fn corners(p: &Processor) -> Vec<[f32; 3]> {
     let mut out = Vec::new();
@@ -270,9 +289,11 @@ fn its_model_stays_inside_its_cells_through_a_whole_stroke_and_shrinks_into_one_
                 let Extra::Pump(pump) = &mut p.extra else { unreachable!() };
                 pump.crank = k as f64 / 24.0;
                 for c in corners(&p) {
+                    // The ears nod out over the top.
+                    let ears = if compact { 0.1 } else { 0.3 };
                     let inside = cells.iter().any(|cell| {
-                        let at = [cell.x, cell.y, cell.z];
-                        (0..3).all(|i| (c[i] - at[i] as f32).abs() <= 0.501)
+                        let from = [cell.x, cell.y, cell.z].map(|v| v as f32);
+                        (0..3).all(|i| (-0.501..=0.501 + if i == 1 { ears } else { 0.0 }).contains(&(c[i] - from[i])))
                     });
                     assert!(inside, "facing {dir}, compact {compact}, crank {k}/24: {c:?} sticks out");
                 }

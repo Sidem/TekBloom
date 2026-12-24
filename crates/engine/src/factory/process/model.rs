@@ -1,12 +1,12 @@
 //! Processor models as data: a spec's `parts` are boxes (centre and size in block units, relative to
 //! the footprint's centre, front towards +z) turned with the machine, each with a `Look`. The tier band (with the
-//! Mk studs of `tier_mark.rs` round it), the product display (`display.rs`), the status lamp, a fire that glows while working, a press that pumps and a chimney's smoke are looks, so a new
+//! Mk studs of `tier_mark.rs` round it), the product display (`display.rs`), the status lamp, a fire that glows while working and a chimney's smoke are looks, so a new
 //! processor is rows, not drawing code (`look.rs`). Round bodies are real ones (`round`, `round_x`, `tapered`: `push_round`); `leaned` tilts a box (an arm, a hood). A multi-block
 //! machine's ports are openings drawn from its footprint (`port_mouth.rs`).
 
 use crate::block::tex;
 use crate::factory::sculta::display_floor;
-use crate::math::{anim_sin, Vec3};
+use crate::math::Vec3;
 use crate::TICK;
 
 use super::super::footprint::Role;
@@ -14,13 +14,11 @@ use super::super::render::{push_box, push_shape};
 use super::super::{smoke, ticks, tier_mark};
 use super::{steam_view, Energy, Processor, Status};
 
-pub use super::look::{leaned, part, round, round_x, tapered, turned, Look, Part};
+pub use super::look::{hull, leaned, part, round, round_x, tapered, Look, Part};
 
 #[cfg(test)]
 mod tests;
 
-/// Deepest press stroke, in blocks.
-const STROKE: f64 = 0.12;
 /// A rocket lights its engines when its batch is this far along (thousandths), starts to rise at the next and climbs this
 /// many blocks by the end, accelerating all the way.
 const IGNITE_AT: f64 = 895.0;
@@ -157,7 +155,6 @@ pub fn draw_dynamic(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) {
 /// Dynamic parts except port mouths; returns whether `p` has multi-block port openings.
 fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) -> bool {
     let working = p.status == Status::Working;
-    let stroke = if working { anim_sin(time * 6.0).abs() * STROKE } else { 0.0 };
     let yaw = p.dir as f32 * std::f32::consts::FRAC_PI_2;
     let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let centre = rel + p.footprint().centre(p.dir);
@@ -174,8 +171,10 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
                 continue;
             }
             Look::Smoke => continue,
-            Look::Feed if p.progress == 0 => continue,
-            Look::Feed => [tex::WHEAT_GRAIN; 3],
+            Look::Feed => {
+                super::pasture_gate::draw_feed(p, out, centre);
+                continue;
+            }
             Look::Product => {
                 match display_floor(p.spec.block, p.tier) {
                     Some([x, y, z]) => at = local_sc(centre, sy, cy, [x, y + f64::from(part.size[1]) / 2.0, z]),
@@ -215,11 +214,11 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
                 continue;
             }
             Look::Jack => {
-                super::pump::draw_jack(p, out, centre, yaw, time);
+                super::pump::draw_jack(p, out, centre, time);
                 continue;
             }
             Look::Thumper => {
-                super::thumper::draw_dynamic(p, out, centre, yaw, time);
+                super::thumper::draw_dynamic(p, out, centre, time);
                 continue;
             }
             Look::WaterWheel => {
@@ -238,10 +237,6 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
                 super::furnace_view::draw_blast(p, out, centre, yaw, time);
                 continue;
             }
-            Look::ResearchCenter => {
-                super::furnace_view::draw_center(p, out, centre, yaw, time);
-                continue;
-            }
             Look::Smelter => {
                 super::furnace_view::draw_smelter(p, out, centre, yaw, time);
                 continue;
@@ -258,20 +253,8 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
                 super::sprinkler::draw_sprinkler(p, out, at, time);
                 continue;
             }
-            Look::GrowLight => {
-                super::grow_light::draw_grow_light(p, out, at);
-                continue;
-            }
-            Look::Heater => {
-                super::heater::draw_heater(p, out, at);
-                continue;
-            }
             Look::Net => {
                 super::fishing::draw_net(p, out, centre, yaw, time);
-                continue;
-            }
-            Look::Instrument(drive) => {
-                drive.draw(p, out, at, yaw, time);
                 continue;
             }
             Look::Upgrader => {
@@ -292,17 +275,13 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::Fire(idle) => [if working { tex::LAMP_YELLOW } else { idle }; 3],
             Look::Lamp => [lamp(p.status); 3],
-            Look::Press(share, t) => {
-                at.y -= stroke * share as f64;
-                t
-            }
             Look::Rocket => {
                 if let Some(share) = batch_share(p, time) {
                     let done = share * 1000.0;
                     let lift = ((done - LIFT_AT) / (1000.0 - LIFT_AT)).clamp(0.0, 1.0);
                     let thrust = ((done - IGNITE_AT) / (LIFT_AT - IGNITE_AT)).clamp(0.0, 1.0) as f32;
                     let base = at - Vec3::new(0.0, f64::from(part.size[1]) / 2.0, 0.0);
-                    super::rocket::draw(out, base, yaw, lift * lift * LIFT_HEIGHT, thrust, time);
+                    super::rocket::draw(out, base, p.dir, lift * lift * LIFT_HEIGHT, thrust, time);
                 }
                 continue;
             }

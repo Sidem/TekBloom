@@ -168,7 +168,7 @@ const drums = [
     repeat(2, (i) => cyl('turn' + i, i ? .150 : .158, .05, [i ? .026 : -.026, 0, 0], 'graphite', 14, 'x')),
     repeat(2, (i) => join(
       cyl('flange' + i, .195, .022, [i ? .064 : -.064, 0, 0], 'poppy', 18, 'x'),
-      repeat(5, (k) => aboutX('petal' + i + k, [.012, .07, .10], i ? .076 : -.076, .11, k * 72, 'ivory')),
+      repeat(5, (k) => aboutX('vane' + i + k, [.012, .07, .10], i ? .076 : -.076, .11, k * 72, 'ivory')),
       cyl('hub' + i, .042, .024, [i ? .078 : -.078, 0, 0], 'copper', 10, 'x'),
     )),
   ),

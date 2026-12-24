@@ -1,4 +1,4 @@
-//! Smoke emitters and stream-history tracking for chimneys, exhausts, locomotives, burning trees, rocket pads and
+//! Smoke emitters and stream-history tracking for chimneys, exhausts, burning trees, rocket pads and
 //! orbital bursts (presentation only, never saved).
 //!
 //! Each active or winding-down smoke source is tracked in [`SmokeTrack`] with a 32-bit sliding ON/OFF stream bitmask
@@ -42,7 +42,6 @@ const HISTORY_MASK: u32 = 0x7FFF_FFFF;
 /// Smoke archetypes decoded by `web/src/render/smoke-glsl.ts`.
 pub const KIND_CHIMNEY: f32 = 0.0;
 pub const KIND_FIRE: f32 = 1.0;
-pub const KIND_LOCO: f32 = 2.0;
 pub const KIND_ROCKET: f32 = 3.0;
 pub const KIND_BURST: f32 = 4.0;
 
@@ -51,7 +50,6 @@ pub const TAG_PROCESSOR: u8 = 0;
 pub const TAG_ROCKET: u8 = 1;
 pub const TAG_GENERATOR: u8 = 2;
 pub const TAG_MINER: u8 = 3;
-pub const TAG_LOCO: u8 = 4;
 pub const TAG_FIRE: u8 = 5;
 pub const TAG_TOWN: u8 = 6;
 
@@ -399,6 +397,5 @@ impl Factory {
                 );
             }
         }
-        self.record_train_smoke(track, eye, smoke_range);
     }
 }

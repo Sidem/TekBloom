@@ -1,5 +1,5 @@
 // Verify the mesh records the engine really draws for Sensors, Logic Benches and Drone Ports in the signals and drones
-// gallery (statics cached, moving parts every frame), that the petals and the drum move, and their item models.
+// gallery (statics cached, moving parts every frame), that the wind screens and the drum move, and their item models.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -52,8 +52,8 @@ export function verifyControl(w) {
   for (const name of ['sensor-mk1', 'logic_bench-mk1']) {
     assert.deepEqual([...seen(name).yaw].sort((a, b) => a - b), QUARTERS, `Headings of ${name}`);
   }
-  assert.equal(seen('drone_port-head-mk5').moving % 8, 0, 'Eight petals a flower');
-  // Bench drum, wind gauge, dish of the busy port, windsock, the busy flower opening.
+  assert.equal(seen('drone_port-head-mk5').moving % 8, 0, 'Eight screens a port');
+  // Bench drum, wind gauge, dish of the busy port, windsock, the busy port's screens opening.
   for (const name of ['logic_bench-drum-mk1', ...[1, 2, 3, 5].map((mk) => `drone_port-head-mk${mk}`)]) {
     assert(seen(name).poses.size > 8, 'Stands still: ' + name);
   }

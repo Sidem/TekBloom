@@ -96,39 +96,6 @@ const PARTS: [Part; 12] = {
     ]
 };
 
-/// The boxes of the item's icon and loose model (`item_models`): the same parts turned a quarter, so the mouth points
-/// to the viewer's right (local -z becomes +x) and not away from them.
-pub(crate) const ICON: [crate::item_models::Part; 12] = icon(&PARTS);
-
-const fn icon(parts: &[Part; 12]) -> [crate::item_models::Part; 12] {
-    let mut out =
-        [crate::item_models::Part { center: [0.0; 3], size: [0.0; 3], yaw: 0.0, tex: [0; 3], form: Form::Box }; 12];
-    let mut i = 0;
-    while i < 12 {
-        let p = &parts[i];
-        let tex = match p.look {
-            Look::Tex(t) => t,
-            Look::Band(top) => [top, tex::stripe(0), tex::FRAME],
-            Look::Lamp => [tex::LAMP_GREEN; 3],
-            _ => panic!("an ejector part has a look the icon does not know"),
-        };
-        out[i] = crate::item_models::Part {
-            center: [-p.at[2], p.at[1], p.at[0]],
-            size: [p.size[2], p.size[1], p.size[0]],
-            yaw: 0.0,
-            tex,
-            // The icon's x is the part's z: a body lying along one lies along the other.
-            form: match p.form {
-                Form::Round(Axis::X, t) => Form::Round(Axis::Z, t),
-                Form::Round(Axis::Z, t) => Form::Round(Axis::X, t),
-                s => s,
-            },
-        };
-        i += 1;
-    }
-    out
-}
-
 impl Processor {
     /// How many of an item it takes now: up to [`ROOM`] items in all.
     pub(super) fn eject_room(&self, item: crate::item::ItemId) -> u32 {

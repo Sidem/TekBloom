@@ -119,13 +119,13 @@ export function body(t) {
         )
       : '',
 
-    // Mk5: Bloom ivory crown collar and glowing induction halo around the charging throat.
+    // Mk5: ivory crown collar and glowing induction halo around the charging throat.
     t === 4
       ? join(
-          pipe('bloomHalo', 0.40, 0.33, 0.07, [0, 0, 1.16], 'tier_lamp', 12),
+          pipe('crownHalo', 0.40, 0.33, 0.07, [0, 0, 1.16], 'tier_lamp', 12),
           repeat(4, (i) => {
             const ang = i * 90;
-            return `petal${i} = box(0.24,0.06,0.14) | move(0,0.48,1.19) | rot(0,0,${ang})${mtag('ivory')}`;
+            return `cowl${i} = box(0.24,0.06,0.14) | move(0,0.48,1.19) | rot(0,0,${ang})${mtag('ivory')}`;
           }),
         )
       : '',

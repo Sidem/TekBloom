@@ -1,4 +1,4 @@
-//! The port's deck: petals fold without leaving the port or turning inside out, and as many drones wait as are home.
+//! The port's deck: screens fold without leaving the port or turning inside out, and as many drones wait as are home.
 
 use super::*;
 use crate::item::DRONE;
@@ -22,18 +22,18 @@ fn parked(f: &Factory) -> Vec<(Vec3, bool)> {
 }
 
 #[test]
-fn petals_lean_in_when_shut_and_stand_when_open_with_right_handed_axes() {
+fn screens_lean_in_when_shut_and_stand_when_open_with_right_handed_axes() {
     let tip = |k, open| {
-        let (foot, axes) = petal(k, open);
+        let (foot, axes) = screen(k, open);
         let [x, y, z] = axes;
         let cross = Vec3::new(x.y * y.z - x.z * y.y, x.z * y.x - x.x * y.z, x.x * y.y - x.y * y.x);
-        assert!((cross - z).length() < 1e-9, "petal {k}: a mirrored mesh shows its inside");
+        assert!((cross - z).length() < 1e-9, "screen {k}: a mirrored mesh shows its inside");
         let high = foot + y * 0.72;
         (high.x * high.x + high.z * high.z).sqrt()
     };
-    for k in 0..PETALS {
-        assert!(tip(k, 0.0) < 0.95, "petal {k} shut");
-        assert!((1.3..1.55).contains(&tip(k, 1.0)), "petal {k} open");
+    for k in 0..SCREENS {
+        assert!(tip(k, 0.0) < 0.95, "screen {k} shut");
+        assert!((1.3..1.55).contains(&tip(k, 1.0)), "screen {k} open");
     }
 }
 
@@ -65,7 +65,7 @@ fn cargo_drones_stand_on_their_crates() {
 }
 
 #[test]
-fn the_flower_opens_step_by_step_and_a_dish_stands_still_without_power() {
+fn the_port_opens_step_by_step_and_a_dish_stands_still_without_power() {
     let f = port(4, 0);
     let p = &f.processors[0];
     let go = |goal: f64| move |v: f64, dt: f64| v + (goal - v).clamp(-UNFOLD * dt, UNFOLD * dt);

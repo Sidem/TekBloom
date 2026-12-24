@@ -52,7 +52,12 @@ pub const RESERVE_SLOT: u16 = u16::MAX - 1;
 
 /// How far the best drone in the pack reaches; `None` with no drone.
 pub fn reach(inv: &Inventory) -> Option<i32> {
-    (0..DRONES.len()).rev().find(|&t| inv.count(DRONES[t]) > 0).map(|t| REACH[t])
+    best(inv).map(|t| REACH[t])
+}
+
+/// The best drone in the pack, an index of `DRONES`.
+pub fn best(inv: &Inventory) -> Option<usize> {
+    (0..DRONES.len()).rev().find(|&t| inv.count(DRONES[t]) > 0)
 }
 
 /// Reads a pack slot index (16-bit since save 106, 8-bit before with `u8::MAX` as `ANY_SLOT`).

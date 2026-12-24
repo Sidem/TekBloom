@@ -304,7 +304,8 @@ fn wagons_are_drawn_too() {
     f.write_train_models(&mut bare, Vec3::new(5.0, 3.0, 5.0), 0.0, 60.0);
     f.trains[0].cars = 2;
     f.write_train_models(&mut full, Vec3::new(5.0, 3.0, 5.0), 0.0, 60.0);
-    assert!(full.len() >= bare.len() + 2 * 9 * INSTANCE_FLOATS, "{} vs {}", full.len(), bare.len());
+    // Each is its body and four axles; the heap comes with a load.
+    assert!(full.len() >= bare.len() + 2 * 5 * INSTANCE_FLOATS, "{} vs {}", full.len(), bare.len());
 }
 
 #[test]
@@ -462,13 +463,13 @@ fn trains_save_and_load_where_they_were() {
 }
 
 #[test]
-fn a_locomotive_draws_whole_boxes_within_range_only() {
+fn a_locomotive_draws_whole_records_within_range_only() {
     let mut f = line(&[(v(0, 0, 0), E), (v(12, 0, 0), E)], &[(0, 1)]);
     assert!(f.place_train(v(0, 0, 0)));
     let (mut near, mut far) = (Vec::new(), Vec::new());
     f.write_train_models(&mut near, Vec3::new(5.0, 3.0, 5.0), 0.0, 40.0);
     f.write_train_models(&mut far, Vec3::new(500.0, 3.0, 5.0), 0.0, 40.0);
-    assert!(near.len() >= 8 * INSTANCE_FLOATS && near.len() % INSTANCE_FLOATS == 0);
+    assert!(near.len() >= 5 * INSTANCE_FLOATS && near.len() % INSTANCE_FLOATS == 0);
     assert!(far.is_empty());
 }
 
@@ -621,10 +622,33 @@ fn bench_train_instances() {
 }
 
 #[test]
-fn a_train_draws_its_boiler_and_wheels_round_not_faked_from_boxes() {
-    let f = freight(1, 2);
-    let mut out = Vec::new();
-    f.write_instances(&mut out, head(&f), 0.0, 60.0);
-    assert!(out.chunks_exact(crate::factory::INSTANCE_FLOATS).any(|r| r[11] as u32 & crate::factory::ROUND != 0));
-    assert_eq!(crate::factory::render::fake_round(&out), None);
+fn a_train_draws_its_authored_cars_and_turns_every_axle_with_the_way_it_goes() {
+    use crate::factory::{render::MESH_SHIFT, sculta};
+    use std::collections::BTreeMap;
+    let mut f = freight(1, 2);
+    let eye = head(&f);
+    // By mesh: how many, and every record's centre and turn.
+    let draw = |f: &Factory| {
+        let mut out = Vec::new();
+        f.write_train_models(&mut out, eye, 0.0, 60.0);
+        let mut by_mesh: BTreeMap<u32, Vec<Vec<f32>>> = BTreeMap::new();
+        for r in out.chunks_exact(INSTANCE_FLOATS) {
+            by_mesh.entry(r[11] as u32 >> MESH_SHIFT).or_default().push(r.to_vec());
+        }
+        by_mesh
+    };
+    let still = draw(&f);
+    let (loco, wagon) = (sculta::item(LOCOMOTIVE).unwrap(), sculta::item(WAGON).unwrap());
+    assert_eq!((still[&loco.body.id].len(), still[&wagon.body.id].len()), (1, 2));
+    for (model, cars) in [(loco, 1), (wagon, 2)] {
+        for piece in model.pieces {
+            assert_eq!(still[&piece.mesh.id].len(), piece.seats.len() * cars, "{}", piece.name);
+        }
+    }
+    f.trains[0].odo += 100;
+    let moved = draw(&f);
+    for piece in loco.pieces.iter().chain(wagon.pieces) {
+        assert_ne!(still[&piece.mesh.id], moved[&piece.mesh.id], "{} turns", piece.name);
+    }
+    assert_eq!(still[&loco.body.id], moved[&loco.body.id], "the odometer alone moves no car");
 }

@@ -45,10 +45,10 @@ export function body(t) {
     t >= 2 ? repeat(2, i => cyl('cap' + i, .048, .09, [i ? .19 : -.19, 0, .405], 'copper', 10)) : '',
     // Mk4+: precision cantilevered roof cheek guards (clear of actuator bottom .3625, lamp +0.34 and wheel -0.34).
     t >= 3 ? repeat(2, i => box('guard' + i, [.14, .32, .06], [i ? .18 : -.18, 0, .40], t === 4 ? 'ivory' : 'petrol', .02)) : '',
-    // Mk5 Bloom: elevated ivory crown petal cowls flanking the central actuator + luminous actuator halo ring.
+    // Mk5: elevated ivory crown cowls flanking the central actuator + luminous actuator halo ring.
     t >= 4 ? join(
-      pipe('bloomHalo', .145, .118, .03, [0, 0, .425], 'tier_lamp', 16),
-      repeat(2, i => box('petal' + i, [.12, .26, .065], [i ? .21 : -.21, 0, .455], 'ivory', .025)),
+      pipe('crownHalo', .145, .118, .03, [0, 0, .425], 'tier_lamp', 16),
+      repeat(2, i => box('cowl' + i, [.12, .26, .065], [i ? .21 : -.21, 0, .455], 'ivory', .025)),
     ) : '',
   );
 }

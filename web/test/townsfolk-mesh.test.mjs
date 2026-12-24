@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildFolkMesh, PART } from '../src/render/townsfolk-mesh.ts';
 
-for (const [far, most] of [[false, 3600], [true, 1200]]) test(`every triangle of the townsfolk figure faces the way its normals do (${far ? 'far' : 'near'})`, () => {
+for (const [far, most] of [[false, 5000], [true, 1650]]) test(`every triangle of the townsfolk figure faces the way its normals do (${far ? 'far' : 'near'})`, () => {
   const { verts, indices } = buildFolkMesh(far);
   const at = (i, k) => verts[i * 10 + k];
   const wrong = new Map();

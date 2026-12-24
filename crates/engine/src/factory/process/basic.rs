@@ -229,7 +229,7 @@ pub(super) const CELL_SPEC: ProcessSpec = ProcessSpec {
     waiting: "",
     map_colour: 0xcfd8e3,
     compute: 0,
-    parts: &CELL_PARTS,
+    parts: &banded([3.0, 2.0, 2.0]),
 };
 
 const fn inlet(side: Side) -> Port {

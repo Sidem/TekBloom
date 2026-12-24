@@ -1,54 +1,44 @@
 //! The street lamp's item model (`block::STREET`), so its icon and the lamp in the hand read as a street lamp and not a
-//! cube: the placed lamp (`street/model.rs`) at a quarter of its height, its arm leaning toward +x (side on to the icon's
-//! viewer), the post and the lantern a little thicker than to scale so they read at hotbar size. Parts are listed back to
-//! front for the icon (it has no depth test).
+//! cube: the placed lamp (`street/model.rs`: its mesh and the glowing glass) at a quarter of its height, wider than to
+//! scale so it reads at hotbar size, its arm leaning toward +x (side on to the icon's viewer).
 //!
-//! Invariants: everything stays inside the item cube and stands on its floor; the gooseneck is leaned bars, the round
-//! parts are round bodies. To change it, follow the placed model: heights there divided by four.
+//! Invariant: it stays inside the item cube and stands on its floor.
 
 use std::f32::consts::FRAC_PI_2;
+use std::sync::OnceLock;
 
-use super::shapes::{cylinder, frustum};
-use super::{part, Form, Part};
+use super::shapes::frustum;
+use super::{Form, Part};
 use crate::block::{tex, STREET};
+use crate::factory::sculta;
 use crate::item::ItemId;
+use crate::street::{GLASS, LANTERN_OUT, LANTERN_Y};
 
 const ITEM_STREET: ItemId = ItemId::block(STREET);
+/// How much smaller than the placed lamp: upright and across.
+const HIGH: f32 = 0.25;
+const WIDE: f32 = 0.42;
 
-/// The footing, the banded base, the tapering post with a band, a gooseneck of four leaned bars bending from the post's
-/// top (x -0.03, y 0.4) over to the lantern (x 0.09), and the lantern: a bottom plate, the warm glass, the hood's rim
-/// and the hood.
-const LAMP_MODEL: [Part; 14] = [
-    part([-0.03, -0.4825, 0.0], [0.15, 0.035, 0.15], tex::CONCRETE),
-    cylinder([-0.03, -0.459, 0.0], 0.1, 0.012, tex::MAT_METAL),
-    frustum([-0.03, -0.395, 0.0], 0.086, 0.13, 0.8, tex::MAT_GUNMETAL),
-    cylinder([-0.03, -0.328, 0.0], 0.08, 0.012, tex::MAT_METAL),
-    frustum([-0.03, 0.0375, 0.0], 0.054, 0.725, 0.6, tex::MAT_GUNMETAL),
-    cylinder([-0.03, 0.275, 0.0], 0.044, 0.014, tex::MAT_METAL),
-    arm([-0.0212, 0.4212], 0.3935),
-    arm([0.0088, 0.4512], 1.1773),
-    arm([0.0512, 0.4512], 1.9643),
-    arm([0.0812, 0.4212], 2.7481),
-    cylinder([0.09, 0.316, 0.0], 0.09, 0.012, tex::MAT_GUNMETAL),
-    cylinder([0.09, 0.355, 0.0], 0.115, 0.07, tex::LAMP),
-    cylinder([0.09, 0.392, 0.0], 0.17, 0.01, tex::MAT_METAL),
-    frustum([0.09, 0.407, 0.0], 0.165, 0.024, 0.3, tex::MAT_GUNMETAL),
-];
-
-/// A gooseneck bar centred at (x, y), leaned by `pitch` toward +x.
-const fn arm([x, y]: [f32; 2], pitch: f32) -> Part {
-    Part {
-        center: [x, y, 0.0],
-        size: [0.026, 0.072, 0.026],
-        yaw: -FRAC_PI_2,
-        tex: [tex::MAT_GUNMETAL; 3],
-        form: Form::Lean(pitch),
+pub(super) fn parts(item: ItemId) -> &'static [Part] {
+    static BUILT: OnceLock<Option<[Part; 2]>> = OnceLock::new();
+    match item {
+        ITEM_STREET => BUILT.get_or_init(lamp).as_ref().map_or(&[], |a| a),
+        _ => &[],
     }
 }
 
-pub(super) fn parts(item: ItemId) -> &'static [Part] {
-    match item {
-        ITEM_STREET => &LAMP_MODEL,
-        _ => &[],
-    }
+fn lamp() -> Option<[Part; 2]> {
+    let m = sculta::body(STREET, 0)?;
+    // The mesh's own -z (its arm) turned to +x, its bounds centred on the cube.
+    let lean = m.centre[2] as f32;
+    let body = Part {
+        center: [0.0, m.centre[1] as f32 * HIGH, 0.0],
+        size: [m.size[0] * WIDE, m.size[1] * HIGH, m.size[2] * WIDE],
+        yaw: FRAC_PI_2,
+        tex: [tex::MAT_METAL, 0, tex::MAT_METAL],
+        form: Form::Mesh(m.id, 0.0),
+    };
+    let [high, top, foot] = GLASS;
+    let at = [(LANTERN_OUT as f32 + lean) * WIDE, LANTERN_Y as f32 * HIGH, 0.0];
+    Some([body, frustum(at, foot * WIDE, high * HIGH, top / foot, tex::LAMP)])
 }

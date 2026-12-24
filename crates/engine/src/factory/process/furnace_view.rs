@@ -1,27 +1,31 @@
-//! Accurate dynamic animations for the Smelter (`Look::Smelter`), Electric Arc Furnace (`Look::ArcFurnace`), Blast
-//! Furnace (`Look::BlastFurnace`), and Research Center (`Look::ResearchCenter`), presentation only.
+//! Accurate dynamic animations for the Smelter (`Look::Smelter`), Electric Arc Furnace (`Look::ArcFurnace`) and Blast
+//! Furnace (`Look::BlastFurnace`), presentation only.
 //!
 //! - Smelter: roaring flickering hearth fire with dancing flames behind the grate, spinning forced-draft brass blower,
 //!   glowing molten metal pouring from the tap spout into a front cast-iron ingot mold, freshly cast cooling ingot,
 //!   rising embers, and the Mk5 torch's plasma.
-//! - Arc Furnace: three independently regulating graphite electrodes with copper bus arms and clamps, glowing tip
-//!   collars, high-voltage crackling cyan-violet plasma arcs & sparks inside the roof delta, and pulsing molten glow
-//!   at the slag door and tap spout.
+//! - Arc Furnace: three independently regulating graphite electrodes on copper bus arms (its recipe's attachments),
+//!   glowing tip collars, crackling cyan-violet plasma arcs & sparks over the glowing throat of the roof.
 //! - Blast Furnace: reciprocating ore/coke skip car climbing and tipping on the inclined skip bridge, cycling top
 //!   charging bell with throat flash, four glowing hot-blast tuyere peep-ports, and a flowing molten pig-iron stream
 //!   with rising sparks at the cast-house tap runner.
 
-use crate::block::tex;
+use crate::block::{tex, ARC_FURNACE};
+use crate::factory::sculta::variant;
 use crate::item;
 use crate::math::{anim_angle, anim_cos, anim_sin, Vec3};
 
 use super::super::render::{mark_beacon_tinted, push_box, push_round, push_shape, Axis, Form};
 use super::model::{batch_seconds, batch_share, local_sc, DIR_SC};
-use super::{Processor, Status};
+use super::pose::axes;
+use super::{hybrid, Processor, Status};
 
 /// Three-phase electrode positions (x, z) relative to the arc furnace's centre, and independent hunting rates.
 const ELECTRODES: [([f64; 2], f64, f64); 3] =
-    [([-0.19, 0.11], 2.1, 0.0), ([0.19, 0.11], 2.7, 2.094), ([0.0, -0.22], 1.7, 4.189)];
+    [([-0.19, 0.16], 2.1, 0.0), ([0.19, 0.16], 2.7, 2.094), ([0.0, -0.17], 1.7, 4.189)];
+/// The middle of its roof along z, and the front of the mast its bus arms slide on.
+const THROAT: f64 = 0.05;
+const MAST: f64 = -0.74;
 
 /// Packs 0..1 RGB floats into `0xRRGGBB` for `mark_beacon_tinted`.
 fn rgb(r: f32, g: f32, b: f32) -> u32 {
@@ -34,9 +38,8 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
     let working = p.status == Status::Working;
     let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
-    let copper = [tex::COPPER_INGOT; 3];
-    let clamp = [tex::MAT_METAL; 3];
-    let graphite = [tex::MAT_GUNMETAL; 3];
+    let (frame, lit) = (axes(p.dir), hybrid::tint(p, true));
+    let mesh = |name| variant(ARC_FURNACE, name, 0);
 
     // Three independently regulating electrodes, bus arms, and clamps.
     for (idx, &([ex, ez], rate, phase)) in ELECTRODES.iter().enumerate() {
@@ -45,12 +48,11 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
         } else {
             0.0
         };
-        let arm_y = 1.17 - dip;
-        let mast_z = -0.72;
-        let arm_len = (ez - mast_z) as f32;
-        push_box(out, loc(ex, arm_y, (ez + mast_z) * 0.5), yaw, [0.09, 0.08, arm_len], 0.0, copper, false);
-        push_box(out, loc(ex, arm_y, ez), yaw, [0.18, 0.14, 0.18], 0.0, clamp, false);
-        push_round(out, loc(ex, 0.87 - dip, ez), yaw, Axis::Up, [0.14, 0.90, 0.14], 1.0, graphite, false);
+        let at = loc(ex, 1.17 - dip, ez);
+        if let (Some(electrode), Some(arm)) = (mesh("electrode"), mesh("arm")) {
+            electrode.push(out, at, frame, lit);
+            arm.scaled([1.0, 1.0, (ez - MAST) as f32]).push(out, at, frame, lit);
+        }
 
         if working {
             // Red-orange glowing graphite collar right where the electrode enters the refractory delta.
@@ -61,15 +63,12 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
     }
 
     if !working {
-        push_round(out, loc(0.0, 0.60, 0.0), yaw, Axis::Up, [0.62, 0.04, 0.62], 1.0, [tex::SOOT; 3], false);
-        push_box(out, loc(0.0, -0.10, 0.72), yaw, [0.34, 0.22, 0.10], 0.0, [tex::SOOT; 3], false);
-        push_box(out, loc(0.0, -0.30, 0.86), yaw, [0.16, 0.06, 0.20], 0.0, [tex::SOOT; 3], false);
         return;
     }
 
     // Pulsing molten bath core under the delta roof.
     let flicker = 0.72 + 0.28 * (anim_sin(time * 23.0) * anim_cos(time * 37.0)) as f32;
-    push_round(out, loc(0.0, 0.60, 0.0), yaw, Axis::Up, [0.62, 0.045, 0.62], 1.0, [tex::LAMP_YELLOW; 3], false);
+    push_round(out, loc(0.0, 0.58, THROAT), yaw, Axis::Up, [0.58, 0.045, 0.58], 1.0, [tex::LAMP_YELLOW; 3], false);
     mark_beacon_tinted(out, rgb(1.0, (0.72 + 0.22 * flicker).min(1.0), 0.32 + 0.30 * flicker));
 
     // Crackling 3-phase high-voltage plasma arcs jumping between adjacent electrodes across the delta.
@@ -99,19 +98,12 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
         // Rising incandescent arc sparks popping from the delta throat.
         let sp = (time * (2.6 + 0.4 * k as f64) + k as f64 * 0.37).fract();
         let sx = a[0] * (1.0 - 0.3 * sp) + 0.14 * sp * (k as f64 - 1.0);
-        let sz = a[1] * (1.0 - 0.3 * sp) + 0.10 * sp * ((k as f64 * 2.3).sin());
+        let sz = THROAT + (a[1] - THROAT) * (1.0 - 0.3 * sp) + 0.10 * sp * ((k as f64 * 2.3).sin());
         let sy = 0.64 + 0.46 * sp - 0.18 * sp * sp;
         let sz_box = (0.048 * (1.0 - 0.65 * sp)) as f32;
         push_box(out, loc(sx, sy, sz), yaw, [sz_box; 3], 0.0, [tex::LAMP_YELLOW; 3], false);
         mark_beacon_tinted(out, rgb(1.0, 0.88 - 0.45 * sp as f32, 0.45 - 0.35 * sp as f32));
     }
-
-    // Pulsing molten steel slag door & tapping runner at the front.
-    let heat = 0.82 + 0.18 * anim_sin(time * 5.2) as f32;
-    push_box(out, loc(0.0, -0.10, 0.72), yaw, [0.34, 0.22, 0.10], 0.0, [tex::LAMP_YELLOW; 3], false);
-    mark_beacon_tinted(out, rgb(1.0, 0.58 * heat, 0.14));
-    push_box(out, loc(0.0, -0.30, 0.86), yaw, [0.16, 0.06, 0.20], 0.0, [tex::LAMP_YELLOW; 3], false);
-    mark_beacon_tinted(out, rgb(1.0, 0.44 * heat, 0.08));
 }
 
 /// Draws the Blast Furnace's reciprocating skip car, cycling charging bell, glowing tuyeres, and flowing molten tap.
@@ -221,44 +213,6 @@ pub(super) fn draw_blast(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f
         let sbox = (0.04 * (1.0 - 0.6 * sp)) as f32;
         push_box(out, loc(sx, sy, sz), yaw, [sbox; 3], 0.0, [tex::LAMP_YELLOW; 3], false);
         mark_beacon_tinted(out, rgb(1.0, 0.72 - 0.4 * sp as f32, 0.16));
-    }
-}
-
-/// Draws the Research Center's animated holographic core prism and counter-rotating gyroscopic analyzer rings inside
-/// the circular open observatory rotunda.
-pub(super) fn draw_center(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
-    let working = p.status == Status::Working;
-    let (sy, cy) = DIR_SC[p.dir as usize & 3];
-    let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
-    let bob = if working { 0.05 * anim_sin(time * 2.4) } else { 0.0 };
-    let spin_a = if working { (time * 1.4) as f32 } else { 0.0 };
-    let spin_b = if working { (-time * 2.1) as f32 } else { 0.0 };
-
-    // Pedestal optical emitter base + hovering holographic prism core.
-    push_round(out, loc(0.0, 0.08, 0.0), yaw, Axis::Up, [0.54, 0.08, 0.54], 0.85, [tex::MAT_BRASS; 3], false);
-    let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::MAT_AETHER; 3] };
-    push_box(out, loc(0.0, 0.34 + bob, 0.0), yaw + spin_a, [0.30, 0.30, 0.30], 0.0, core_tex, false);
-    if working {
-        let pulse = 0.82 + 0.18 * anim_sin(time * 4.5) as f32;
-        mark_beacon_tinted(out, rgb(0.28 * pulse, 0.92 * pulse, 1.0));
-    }
-
-    // Two counter-rotating tilted brass & cyan analyzer arms orbiting the core under the dome.
-    push_shape(
-        out,
-        Form::Lean(0.52),
-        loc(0.0, 0.34, 0.0),
-        yaw + spin_a,
-        [0.76, 0.06, 0.10],
-        [tex::MAT_BRASS; 3],
-        false,
-    );
-    push_shape(out, Form::Lean(-0.52), loc(0.0, 0.34, 0.0), yaw + spin_b, [0.10, 0.06, 0.64], [tex::STEEL; 3], false);
-    if working {
-        // Pulsing cyan telemetry beacon at the rooftop spire tip.
-        let blink = 0.55 + 0.45 * anim_sin(time * 3.8) as f32;
-        push_round(out, loc(-0.74, 1.01, -0.74), yaw, Axis::Up, [0.10, 0.08, 0.10], 1.0, [tex::LAMP_BLUE; 3], false);
-        mark_beacon_tinted(out, rgb(0.32 * blink, 0.94 * blink, 1.0));
     }
 }
 

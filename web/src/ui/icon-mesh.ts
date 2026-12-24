@@ -7,7 +7,8 @@ import { boxAxes, endCentre, rimPoint, roundBody, shadeOf, type V3 } from './ico
 import type { IconView } from './icon-paint';
 import { IconRaster as Raster, type RGB, type Sample } from './icon-mesh-raster';
 
-type Material = { colour?: string; tier?: boolean; status?: boolean; glow?: number };
+type Material = { colour?: string; tier?: boolean; status?: boolean; dye?: boolean; glow?: number };
+const dyes = Object.values(palette.dyes);
 let meshes = new Map<number, PackedMesh>();
 let materials: Material[] = [];
 
@@ -45,7 +46,7 @@ function drawAuthored(r: Raster, p: number[], mesh: PackedMesh, tier: number): v
     if (n[0] + n[1] + n[2] <= 0) continue;
     const m = materials[data.getUint8(mesh.indices[i] * GPU_VERTEX + 14)];
     const status = (p[8] >> 3) & 3;
-    const rgb = m?.tier ? hex(`#${tier.toString(16).padStart(6, '0')}`) : hex(m?.status
+    const rgb = m?.tier ? hex(`#${tier.toString(16).padStart(6, '0')}`) : hex(m?.dye ? dyes[(p[8] >> 5) & 31] : m?.status
       ? palette.status[STATUS_STATES[status]] : m?.colour ?? '#FF00FF');
     const glow = m?.status ? Number(status !== 0) : m?.glow ?? 0;
     r.triangle(a, b, c, () => rgb, shadeOf(n) * (1 - glow));

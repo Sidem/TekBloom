@@ -41,7 +41,7 @@ Each step is one task, one session or two, finished green with `npm run check` a
 4. **SCULTA-ANIM, parts and anchors as data.** Named parts in a recipe get a pivot and a channel (spin, slide,
    hinge, bob) driven by live status, progress or the clock, with tier speeds. Named anchors export ports, the
    product display, smoke and flame sources, lamps, the hand grip and item slots. Done when the pilots' governor, scan
-   head and petals run from data and `hybrid.rs` has no per-machine code. Shipped: spin, slide (a bob is a vertical
+   head run from data and `hybrid.rs` has no per-machine code. Shipped: spin, slide (a bob is a vertical
    slide) and hinge on the working clock, and smoke anchors. A progress driver and the other anchor kinds arrive with
    their first user (SCULTA-ICONS uses the bounds-based grasp for machines), each one variant in `sculta/mod.rs` and its use in `hybrid.rs`.
 5. **SCULTA-DRAW, renderer scaling.** One instance buffer per mesh id across chunks, no per-frame allocation, meshes
@@ -72,7 +72,8 @@ Each step is one task, one session or two, finished green with `npm run check` a
     Water Wheel (`--water` gallery + verification pass) and Quarry Mk1–Mk3, Hoist Winch,
     Forester Mk1–Mk3 and Silo (`--earthworks`), Solar Panel, Accumulator, Power Breaker and
     Long-Distance Pole (`--power`), Sensor, Logic Bench and Drone Port Mk1–Mk5 (`--control`), and
-    Upgrader, Recycler and Glass Kiln (`--workshop`).
+    Upgrader, Recycler and Glass Kiln (`--workshop`). Everything else followed on 2026-12-24 in the realistic style of
+    D-083: the rest of the machines, vehicles, goods, food, tools and gear (`--yard=farm|town|plant|tech`).
 6. **SCULTA-ICONS, one model everywhere.** Icons, held items, dropped items and items on belts come from the mesh:
    either the icon painter draws meshes, or the build bakes an icon atlas from Sculta's iso view export. Grip comes
    from the hand anchor or the mesh bounds (`avatars/grasp.rs`). Done when the held Smelter matches the placed one.
@@ -80,7 +81,7 @@ Each step is one task, one session or two, finished green with `npm run check` a
    a depth-tested icon miniature reads the same binary pack and runtime palette. Held items use bounds-based
    grasp; loose and close-up belt items emit the same IDs. Far belt items retain their simple LOD.
    Live inventory review covers the 19 authored tiers; `art:verify` tests the real item and instance records.
-   Standalone authored items (rather than placeable machines) will need their own registry entries when introduced.
+   Items that are no block are recipes in `tools/sculta/items` (`item_meshes.rs`, `item_models/sculpted.rs`).
 7. **SCULTA-REVIEW, review tooling.** `gallery.mjs` takes any family list and lays out every tier idle and working
    in four rotations; the build writes a contact sheet per family; `art:build` skips recipes whose source hash is
    unchanged; a test keeps every mesh inside its footprint and hit box. Landed as
@@ -102,7 +103,8 @@ Each phase is a task (`ART-P1` to `ART-P10`); work inside a phase goes family by
 7. to 9. **Items**: parts and materials, food, tools and gear. Colour families (barrels, pigments, packs, kits, ore
    heaps) share one mesh through material slots. Items ride belts by the thousand, so they get the tightest budget.
 10. **Characters and creatures** last and only after an evaluation: the surveyor, townsfolk and animals use skinned
-   or posed organic meshes in their own renderers, and Sculta is a B-rep modeller. Keep them unless a trial wins.
+   or posed organic meshes in their own renderers, and Sculta is a B-rep modeller. Evaluated 2026-12-24: they stay in
+   `web/src/render/sculpt.ts`, whose lofts now give townsfolk and animals real proportions.
 
 Not Sculta work: cube blocks, shaped terrain blocks (doors, ladders, fences, railings), trees, plants, crops and
 effects stay in their pipelines (`docs/ART_STYLE.md`).
@@ -116,5 +118,4 @@ effects stay in their pipelines (`docs/ART_STYLE.md`).
 
 ## Open questions (plan store)
 
-- The Research Center wears the whole flower; the guide keeps it for the title and the odd maker's mark.
 - Where the art track ranks against the farming release.

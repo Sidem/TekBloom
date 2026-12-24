@@ -1,11 +1,11 @@
 // Drone Port Mk1-Mk5 (DRONE_PORT, 3x3x1, game x/z in +-1.5, y in +-.5): a service house with the landing deck for its
 // roof. Mk1 a plank stage over a barn, Mk2 a riveted steel pad with a roller shutter, Mk3 charging pads fed by a row of
-// transformers, Mk4 an instrument deck with a glazed cab, Mk5 a flower whose petals close over its drones.
+// transformers, Mk4 an instrument deck with a glazed cab, Mk5 a vertiport whose wind screens fold in over its drones.
 // Its ports open in the back and both sides (process/port_mouth.rs: jambs and lintels .40 to .50 out from a cell's middle,
 // up to z .14, a lamp on them at .155), so the house keeps to +-1.45 there and the deck starts at .185; the front, -y, is
 // free. The engine draws the banded plinth below z -.34. Drones stand on the deck at the places in
 // process/hangar_view.rs (BERTHS), whose marks are painted here.
-// The live pieces (masts, lamps, petals) are drone-components.mjs.
+// The live pieces (masts, lamps, screens) are drone-components.mjs.
 import {box, cyl, pipe, solid, repeat, join} from '../components.mjs';
 import {strut} from '../quarry-components.mjs';
 import {loft, plateZ} from '../forester-components.mjs';
@@ -165,23 +165,26 @@ const bodies = [
     front('hatch', [.24, .20], [1.22, .02], .018, 'steel'),
   ),
   () => join(
-    house('ivory', 'copper', 'ivory'),
-    // The deck: a petrol disc with a sepal under each petal's hinge and a copper heart.
+    house('ivory', 'petrol', 'ivory'),
+    // The deck: a dark round of charging plates, a ring of light and the landing mark in its middle.
     cyl('disc', 1.42, .024, [0, 0, .2185], 'petrol', 32),
-    repeat(8, (k) => solid('sepal' + k, `extrude2d([(-.12,.60),(.12,.60),(.30,1.05),(.22,1.36),(-.22,1.36),(-.30,1.05)],0,.010) | rot(0,0,${k * 45}) | move(0,0,.227)`, k % 2 ? 'ivory' : 'poppy')),
-    pipe('halo', .56, .50, .022, [0, 0, .2285], 'charge', 24),
-    cyl('heart', .44, .020, [0, 0, .2285], 'copper', 24),
-    repeat(8, (k) => solid('stamen' + k, `box(.17,.030,.026) | move(.30,0,0) | rot(0,0,${k * 45 + 22.5}) | move(0,0,.2285)`, 'ivory')),
-    cyl('eye', .16, .026, [0, 0, .2285], 'ivory', 16),
-    repeat(8, (k) => solid('lug' + k, `box(.46,.06,.050) | move(0,1.336,0) | rot(0,0,${k * 45}) | move(0,0,.245)`, 'copper')),
-    // The front: a fan window between two round tanks.
-    half('fanRim', .490, .026, 'petrol'),
-    half('fan', .440, .032, 'lamp_warm', -.305),
-    repeat(7, (k) => solid('ray' + k, `box(.030,.056,.44) | move(0,0,.216) | rot(0,${-75 + k * 25},0) | move(0,-1.460,-.31)`, 'copper')),
-    half('fanHub', .125, .050, 'poppy', -.300),
-    front('sillFront', [1.06, .044], [0, -.313], .044, 'petrol'),
+    pipe('discRim', 1.42, 1.385, .028, [0, 0, .2185], 'steel', 32),
+    repeat(6, (k) => { const a = k * Math.PI / 3, [x, y] = [+(.80 * Math.cos(a)).toFixed(4), +(.80 * Math.sin(a)).toFixed(4)]; return join(
+      cyl('pad' + k, .29, .012, [x, y, .2290], 'graphite', 10),
+      pipe('padRing' + k, .24, .205, .016, [x, y, .2290], 'zinc', 8),
+      cyl('padEye' + k, .070, .018, [x, y, .2290], 'charge', 6),
+    ); }),
+    pipe('halo', .46, .42, .022, [0, 0, .2285], 'charge', 24),
+    mark(.2345, 'steel', 'poppy').replace('pipe(0.5,', 'pipe(0.4,').replace('0.435', '0.36'),
+    repeat(8, (k) => solid('lug' + k, `box(.86,.06,.050) | move(0,1.336,0) | rot(0,0,${k * 45}) | move(0,0,.245)`, 'steel')),
+    // The front: a lit hangar door between two round tanks.
+    front('gate', [1.20, .44], [0, -.095], .010, 'lamp_warm'),
+    repeat(5, (k) => front('gateBar' + k, [.045, .45], [-.60 + k * .30, -.095], .030, 'petrol')),
+    repeat(3, (k) => front('gateRail' + k, [1.22, .030], [0, -.300 + k * .205], .024, 'steel')),
+    front('gateBrow', [1.34, .060], [0, .140], .044, 'petrol'),
+    front('gateMark', [1.20, .022], [0, .140], .050, 'poppy'),
     ends((s, i) => join(
-      cyl('tank' + i, .13, .40, [s * .98, -1.350, -.10], 'copper', 16),
+      cyl('tank' + i, .13, .40, [s * .98, -1.350, -.10], 'zinc', 16),
       repeat(2, (k) => cyl('tankBand' + i + k, .137, .030, [s * .98, -1.350, -.19 + k * .18], 'tier', 16)),
       cyl('tankCap' + i, .100, .03, [s * .98, -1.350, .113], 'petrol', 16),
       front('niche' + i, [.34, .46], [s * .98, -.10], .008, 'petrol'),

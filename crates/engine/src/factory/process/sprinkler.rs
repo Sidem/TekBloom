@@ -5,13 +5,15 @@
 
 use std::f64::consts::TAU;
 
-use crate::block::{tex, SPRINKLER};
+use crate::block::SPRINKLER;
 use crate::farm::Farms;
 use crate::math::{anim_angle, Vec3};
 
+use crate::factory::sculta;
+
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
-use super::super::render::{push_box, push_framed, Framed};
-use super::model::{part, round, Look, Part};
+use super::model::{part, Look};
+use super::pose::axes;
 use super::specs::{Energy, Pick, ProcessSpec, ProcessTier};
 use super::{Processor, Status};
 
@@ -41,17 +43,14 @@ pub(super) const SPRINKLER_SPEC: ProcessSpec = ProcessSpec {
     waiting: "Pipe water from a pump to any side",
     map_colour: 0x3da8e0,
     compute: 0,
-    parts: &SPRINKLER_PARTS,
+    parts: &[part([0.0, ARMS_AT, 0.0], [0.0; 3], Look::Sprinkler)],
 };
 
-/// Static standpipe riser and brass swivel head (zero coplanar faces).
-const SPRINKLER_PARTS: [Part; 5] = [
-    part([0.0, -0.45, 0.0], [0.56, 0.10, 0.56], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    round([0.0, -0.26, 0.0], [0.34, 0.28, 0.34], Look::Tex([tex::PIPE_WATER; 3])),
-    round([0.0, 0.08, 0.0], [0.16, 0.40, 0.16], Look::Tex([tex::STEEL; 3])),
-    round([0.0, 0.33, 0.0], [0.22, 0.10, 0.22], Look::Tex([tex::MAT_BRASS; 3])),
-    part([0.0, 0.40, 0.0], [0.1, 0.1, 0.1], Look::Sprinkler),
-];
+/// Height of the arms' pivot, their speed (the mesh's `arms` part, `families/sprinkler.mjs`: they turn away from their
+/// jets) and how far ahead of its arm a mouth stands.
+const ARMS_AT: f32 = 0.315;
+const ARMS_RATE: f64 = -4.2;
+const MOUTH_AHEAD: f64 = 0.32;
 
 impl Processor {
     /// Steps a Piped Sprinkler by one deterministic tick (no-op for other processors).
@@ -86,37 +85,22 @@ impl Processor {
     }
 }
 
-/// Draws the rotating twin-arm brass rotary nozzle and arcing water-droplet spray when pressurized.
+/// Draws the water flying from the two mouths while it sprays (the arms are the mesh's own part).
 pub(super) fn draw_sprinkler(p: &Processor, out: &mut Vec<f32>, pivot: Vec3, time: f64) {
-    let spraying = p.status == Status::Working && p.steam.water > 0;
-    let angle = if spraying { f64::from(anim_angle(time * 4.2)) } else { 0.4 };
-    let (s, c) = angle.sin_cos();
-    let fwd = Vec3::new(s, 0.0, c);
-    let right = Vec3::new(c, 0.0, -s);
-    let up = Vec3::new(0.0, 1.0, 0.0);
-
-    // Twin horizontal brass rotary spray arms + angled nozzle tips.
-    let plain = Framed { taper: None, slide: None };
-    push_framed(out, pivot, [right, up, fwd], [0.54, 0.06, 0.07], [tex::MAT_BRASS; 3], plain);
-    for side in [-0.27, 0.27] {
-        let tip = pivot + right * side + Vec3::new(0.0, 0.03, 0.0);
-        push_framed(out, tip, [right, up, fwd], [0.08, 0.08, 0.08], [tex::MAT_GUNMETAL; 3], plain);
-    }
-
-    if !spraying {
+    if p.status != Status::Working || p.steam.water == 0 {
         return;
     }
-    // Animated arcing water droplets flying out along two opposing rotating jets (zero allocations).
+    let Some(drop) = sculta::variant(SPRINKLER, "drop", p.tier) else { return };
+    let angle = f64::from(p.dir) * (TAU * 0.25) + f64::from(anim_angle(time * ARMS_RATE)) + MOUTH_AHEAD;
     for arm in 0..2 {
-        let base_a = angle + f64::from(arm) * (TAU * 0.5);
         for k in 0..7 {
             let phase = ((time * 2.1 + f64::from(k) / 7.0) % 1.0).clamp(0.0, 1.0);
-            let a = base_a - phase * 0.40;
-            let dist = 0.28 + phase * 3.6;
-            let arc_y = 0.06 + phase * 0.72 - phase * phase * 1.10;
-            let drop = pivot + Vec3::new(a.sin() * dist, arc_y, a.cos() * dist);
-            let sz = (0.10 - phase as f32 * 0.035).max(0.05);
-            push_box(out, drop, 0.0, [sz, sz, sz], 0.0, [tex::PIPE_WATER; 3], k % 2 == 0);
+            // A drop left its mouth earlier, when the arm stood further on, and keeps some of its way round.
+            let a = angle + f64::from(arm) * (TAU * 0.5) + phase * 0.5;
+            let dist = 0.27 + phase * 3.6;
+            let arc_y = 0.13 + phase * 0.72 - phase * phase * 1.10;
+            let size = (1.0 - phase as f32 * 0.35).max(0.5);
+            drop.scaled([size; 3]).push(out, pivot + Vec3::new(a.cos() * dist, arc_y, a.sin() * dist), axes(0), 0);
         }
     }
 }

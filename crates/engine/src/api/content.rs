@@ -6,9 +6,11 @@ use wasm_bindgen::prelude::*;
 use crate::block::{self, BlockId, BLOCK_COUNT};
 use crate::equipment;
 use crate::factory::tiers;
+use crate::factory::upgrades::KITS;
 use crate::factory::{Axis, Form};
 use crate::item::{self, ItemId};
 use crate::item_models;
+use crate::research::PACKS;
 use crate::tier_palette;
 use crate::tools;
 use crate::Game;
@@ -161,11 +163,13 @@ impl Game {
     }
 
     /// The colour of a tiered item as 0xRRGGBB (0 for other items): the colour of the kit that makes its tier, red,
-    /// green, blue, violet or gold (a pumpjack's Mk2 is gold: `Family::colour`), in the chosen palette.
+    /// green, blue, violet or gold (a pumpjack's Mk2 is gold: `Family::colour`), in the chosen palette. A science pack
+    /// and a kit have their own.
     pub fn item_tier_colour(&self, item: u16) -> u32 {
         let item = ItemId(item);
         let machine = tiers::placed_by(item).map(|(block, tier)| tiers::family(block).map_or(tier, |f| f.colour(tier)));
-        machine.or_else(|| equipment::ladder_colour(item)).map_or(0, |c| self.tier_colour(c))
+        let own = || [PACKS, KITS].iter().find_map(|row| row.iter().position(|&i| i == item)).map(|c| c as u8);
+        machine.or_else(|| equipment::ladder_colour(item)).or_else(own).map_or(0, |c| self.tier_colour(c))
     }
 
     /// Every tier ladder (machine families, then gear), each as its length and then its items Mk1 first: the pairs the

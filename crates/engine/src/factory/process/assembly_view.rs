@@ -11,15 +11,17 @@
 
 use std::f64::consts::TAU;
 
-use crate::block::tex;
+use crate::block::{tex, ASSEMBLER};
+use crate::factory::sculta::variant;
 use crate::item::ItemId;
 use crate::math::{anim_cos, anim_sin, Vec3};
 use crate::recipes::MachineRecipe;
 
-use super::super::render::{push_box, push_round, push_shape, Axis, Form};
+use super::super::render::push_box;
 use super::display::{draw_item, NEAR};
 use super::model::{batch_seconds, batch_share, local_sc, DIR_SC};
-use super::{Processor, Status};
+use super::pose::axes;
+use super::{hybrid, Processor, Status};
 
 #[cfg(test)]
 mod tests;
@@ -57,20 +59,16 @@ const HOVER: f64 = 0.16;
 /// The slots an input and the product fill (across and high).
 const ITEM: f32 = 0.13;
 const PRODUCT: f32 = 0.2;
-/// The hammer hangs from the carriage's foot; its head's height raised, its deepest stroke, its pace (radians a
-/// second of the stroke's sine).
-const CARRIAGE_FOOT: f64 = 0.86;
+/// The press's head: its height raised, its deepest stroke, its pace (radians a second of the stroke's sine).
 const HAMMER_UP: f64 = 0.59;
 const HAMMER_STROKE: f64 = 0.28;
 const HAMMER_PACE: f64 = 14.0;
-
-const ROBOT: [u16; 3] = [tex::MAT_EMBER; 3];
-const JOINT: [u16; 3] = [tex::MAT_GUNMETAL; 3];
 
 /// Draws `p`'s work cell, its footprint's centre at camera-relative `centre`, the machine turned by `yaw`.
 pub(super) fn draw(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
     let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let at = |v: [f64; 3]| local_sc(centre, sy, cy, v);
+    let lit = hybrid::tint(p, true);
     let recipe = p.batch_recipe();
     let plan = recipe.map(plan);
     // The shaking and pounding run on the clock, so they stop where they are when the machine does.
@@ -87,13 +85,13 @@ pub(super) fn draw(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, ti
             }
             None => (rest(arm), false),
         };
-        draw_arm(out, &at, arm, wrist, holding);
+        draw_arm(out, &at, arm, wrist, holding, lit);
     }
     let puff = if plan.is_some() { cloud(t) } else { 0.0 };
     let head = HAMMER_UP - puff * anim_sin(clock * HAMMER_PACE).abs() * HAMMER_STROKE;
-    push_box(out, at([0.0, head, 0.0]), yaw, [0.2, 0.08, 0.2], 0.0, [tex::STEEL; 3], false);
-    let rod = CARRIAGE_FOOT - (head + 0.04);
-    push_box(out, at([0.0, head + 0.04 + rod / 2.0, 0.0]), yaw, [0.08, rod as f32, 0.08], 0.0, [tex::DRILL; 3], false);
+    if let Some(press) = variant(ASSEMBLER, "press", 0) {
+        press.push(out, at([0.0, head, 0.0]), axes(p.dir), lit);
+    }
     let (Some(plan), Some(recipe)) = (plan, recipe) else { return };
     if centre.length() > NEAR {
         return;
@@ -251,36 +249,34 @@ fn elbow(s: [f64; 3], w: [f64; 3]) -> ([f64; 3], [f64; 3]) {
     (point(UPPER, a + b), point(r, a))
 }
 
-/// An arm reaching for `wrist` (machine frame): its waist, shoulder and elbow joints, the two limbs and a gripper whose
-/// fingers close on what it holds.
-fn draw_arm(out: &mut Vec<f32>, at: &impl Fn([f64; 3]) -> Vec3, arm: usize, wrist: [f64; 3], holding: bool) {
+/// An arm reaching for `wrist` (machine frame): its waist, upper arm, forearm and hand, whose fingers close on what it
+/// holds. The meshes are attachments of the assembler's recipe, each standing at the joint it turns about.
+fn draw_arm(out: &mut Vec<f32>, at: &impl Fn([f64; 3]) -> Vec3, arm: usize, wrist: [f64; 3], holding: bool, lit: u16) {
     let base = BASES[arm];
     let shoulder = [base[0], base[1] + SHOULDER, base[2]];
     let (elbow, wrist) = elbow(shoulder, wrist);
     let (s, e, w) = (at(shoulder), at(elbow), at(wrist));
-    // Turned to face the wrist: a box's own x then lies across the arm's plane.
-    let facing = (s.x - w.x).atan2(w.z - s.z) as f32;
-    push_round(out, at([base[0], base[1] + 0.08, base[2]]), facing, Axis::Up, [0.24, 0.16, 0.24], 1.0, ROBOT, false);
-    push_round(out, s, facing, Axis::X, [0.22, 0.13, 0.13], 1.0, JOINT, false);
-    limb(out, s, e, 0.11);
-    push_round(out, e, facing, Axis::X, [0.18, 0.12, 0.12], 1.0, JOINT, false);
-    limb(out, e, w, 0.09);
-    push_box(out, w - Vec3::new(0.0, 0.04, 0.0), facing, [0.12, 0.05, 0.08], 0.0, JOINT, false);
-    let across = Vec3::new(f64::from(facing.cos()), 0.0, f64::from(facing.sin()));
+    // Across the plane the arm bends in.
+    let reach = (w.x - s.x).hypot(w.z - s.z).max(1e-9);
+    let across = Vec3::new((w.z - s.z) / reach, 0.0, -(w.x - s.x) / reach);
+    let up = Vec3::new(0.0, 1.0, 0.0);
+    let mut put = |name, from: Vec3, along: Vec3| {
+        if let Some(mesh) = variant(ASSEMBLER, name, 0) {
+            mesh.push(out, from, [across, along, cross(across, along)], lit);
+        }
+    };
+    put("waist", at(base), up);
+    put("upper", s, (e - s) * (1.0 / UPPER));
+    put("fore", e, (w - e) * (1.0 / FORE));
+    put("hand", w, up);
     let gap = if holding { 0.08 } else { 0.11 };
     for side in [-1.0, 1.0] {
-        let finger = w + across * (side * gap) - Vec3::new(0.0, 0.11, 0.0);
-        push_box(out, finger, facing, [0.02, 0.1, 0.05], 0.0, JOINT, false);
+        put("finger", w + across * (side * gap) - Vec3::new(0.0, 0.11, 0.0), up);
     }
 }
 
-/// A limb `thick` across from `a` to `b` (camera-relative): a box leaned so its length runs along them.
-fn limb(out: &mut Vec<f32>, a: Vec3, b: Vec3, thick: f32) {
-    let d = if b.y >= a.y { b - a } else { a - b };
-    let flat = d.x.hypot(d.z);
-    let yaw = if flat > 1e-9 { (-d.x).atan2(d.z) as f32 } else { 0.0 };
-    let pitch = flat.atan2(d.y) as f32;
-    push_shape(out, Form::Lean(pitch), (a + b) * 0.5, yaw, [thick, d.length() as f32, thick], ROBOT, false);
+fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
 }
 
 /// The cartoon work cloud over the fixture, `thick` (0 to 1): puffs swirling round a big one, a few sparks flying.

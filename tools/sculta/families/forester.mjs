@@ -103,7 +103,7 @@ const carriers = [
     loft('line', [[-.212, .870, .950, .19], [-.188, .870, .950, .19]], 'tier_lamp'),
     cyl('ring', .235, .13, [0, .2, -.075], 'petrol', 18),
     cyl('ringTrim', .245, .025, [0, .2, -.085], 'copper', 18),
-    // The bunk: two pairs of curved ribs like open petals.
+    // The bunk: two pairs of curved ribs.
     repeat(2, (k) => join(
       box('bolster' + k, [.38, .065, .03], [-.24, k ? -.07 : -.33, -.137], 'petrol'),
       plateY('ribA' + k, [[-.40, -.14], [-.44, -.02], [-.42, .16], [-.445, .16], [-.475, -.02], [-.44, -.14]], k ? -.07 : -.33, .05, 'ivory'),

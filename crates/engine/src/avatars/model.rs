@@ -12,7 +12,7 @@ use super::skeleton::{
 };
 use super::tool_hold::{self, Pose, Stroke};
 use super::worn::{self, Outfit};
-use crate::factory::{make_round, mark_mesh, push_box, Axis, INSTANCE_FLOATS};
+use crate::factory::{make_round, mark_mesh, push_box, sculta, Axis, INSTANCE_FLOATS};
 use crate::item::{self, ItemId};
 use crate::math::Vec3;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
@@ -436,7 +436,17 @@ impl Rig<'_> {
         pose: &Pose,
     ) {
         let parts = grip::held_parts(held, hand, pitch, tip, scale, view, pose);
-        if matches!(held, item::FLAMETHROWER | item::PAINT_SPRAYER | item::FISHING_ROD) && parts.len() >= 2 {
+        let nozzle = matches!(held, item::FLAMETHROWER | item::PAINT_SPRAYER)
+            .then(|| sculta::item(held).and_then(|m| m.piece("head")))
+            .flatten()
+            .and_then(|head| parts.iter().find(|p| p.mesh == Some(head.id)));
+        if let Some(p) = nozzle {
+            // It looks along its own x.
+            let turn = grip::compose(p.yaw, p.roll, p.pitch);
+            let (centre, ahead) = (self.world(p.center), self.world(p.center + apply(turn, Vec3::new(1.0, 0.0, 0.0))));
+            let dir = ahead - centre;
+            self.muzzle = Some(Muzzle { tip: centre + dir * (f64::from(p.size[0]) * 0.52), dir, bell: p.size[2] });
+        } else if held == item::FISHING_ROD && parts.len() >= 2 {
             let rim = self.world(parts[parts.len() - 1].center);
             let bell = self.world(parts[parts.len() - 2].center);
             let d = rim - bell;

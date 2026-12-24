@@ -12,7 +12,7 @@
 //!
 //! To change its pace or price: the constants, its spec's power, or `recipes/recycling.rs` for what items pay.
 
-use crate::block::{tex, RECYCLER};
+use crate::block::RECYCLER;
 use crate::inventory::Stack;
 use crate::item::{COIN, COIN_STACK};
 use crate::recipes::recycling::{millicoins, MILLI};
@@ -22,6 +22,7 @@ use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::power::{FULL_SPEED, NOT_WIRED};
 use super::super::ticks;
 use super::model::{part, Look, Part};
+use super::parts::foot;
 use super::{Energy, Extra, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 pub(super) mod view;
@@ -59,10 +60,7 @@ pub const RECYCLER_SPEC: ProcessSpec = ProcessSpec {
 };
 
 /// A banded plinth under the Sculta body, and what moves in it.
-const PARTS: [Part; 2] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, 0.0, 0.0], [1.9, 1.7, 1.9], Look::Recycler),
-];
+const PARTS: [Part; 2] = [foot([2.0, 2.0, 2.0]), part([0.0, 0.0, 0.0], [1.9, 1.7, 1.9], Look::Recycler)];
 
 impl Processor {
     /// One tick of destroying items at `power` (thousandths of full): pay out what is owed, then work on the next item.

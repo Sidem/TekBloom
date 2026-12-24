@@ -1,5 +1,5 @@
-// Sculpting tools for smooth low-poly figures: ellipsoids, capped tapered tubes, turned shapes and boxes, added to a
-// vertex and index list. Livestock (`animal-meshes.ts`) and townsfolk (`townsfolk-mesh.ts`) are built from them.
+// Sculpting tools for smooth low-poly figures: bodies lofted through sections, ellipsoids, capped tapered tubes, turned
+// shapes and boxes, added to a vertex and index list. Livestock (`animal-meshes.ts`) and townsfolk (`townsfolk-mesh.ts`) are built from them.
 //
 // Vertex layout (10 floats): position (3), unit normal (3), then meta (partId, pivotY, pivotX, matZone), whose parts and
 // zones each figure defines for its own shader. Triangles face outward (counter-clockwise).
@@ -139,6 +139,101 @@ export function addLimb(
       b.idx.push(a, a + 1, c, a + 1, c + 1, c);
     }
   }
+}
+
+/** One section of a loft: its centre (x, y) on the spine, how far it reaches up, down and to each side. */
+export type Section = readonly [x: number, y: number, up: number, down: number, half: number];
+
+export interface LoftOptions {
+  /** Points round a section, and rings added between two sections (a smooth curve runs through them). */
+  segs?: number;
+  steps?: number;
+  /** Where the spine lies across the body. */
+  z?: number;
+  /** Below 1 the sections turn from ellipses towards rounded rectangles. */
+  square?: number;
+  /** Height of the curls on a fleece (0 for smooth hide). */
+  curl?: number;
+}
+
+/**
+ * A closed body lofted through `sections` along a spine in the x-y plane: "up" is to the left of the way the spine
+ * runs, so on a leg drawn from hip to hoof it is the front. A torso, a neck, a head or a leg is one of these, its
+ * muscles and joints in the sections. Normals follow the finished surface, and both ends close to a point.
+ */
+export function addLoft(
+  b: Builder, sections: readonly Section[],
+  partId: number, pivY: number, pivX: number, zone: number,
+  { segs = 12, steps = 2, z = 0, square = 1, curl = 0 }: LoftOptions = {},
+): void {
+  segs = scaled(b, segs, 5);
+  steps = scaled(b, steps, 1);
+  const rings: number[][] = [];
+  const last = sections.length - 1;
+  for (let i = 0; i <= last; i++) {
+    const p1 = sections[i]!, p2 = sections[Math.min(i + 1, last)]!;
+    const p0 = sections[Math.max(i - 1, 0)]!, p3 = sections[Math.min(i + 2, last)]!;
+    for (let k = 0; k < (i < last ? steps : 1); k++) {
+      const t = k / steps;
+      rings.push(p1.map((v, j) => {
+        const a = p0[j]!, c = p2[j]!, d = p3[j]!;
+        const at = v + 0.5 * t * (c - a + t * (2 * a - 5 * v + 4 * c - d + t * (3 * (v - c) + d - a)));
+        return j < 2 ? at : Math.max(at, 0.002);
+      }));
+    }
+  }
+  const row = segs + 1, count = rings.length;
+  const pos: number[] = [], norm = new Float64Array((count * row + 2) * 3);
+  const shape = (v: number): number => Math.sign(v) * Math.abs(v) ** square;
+  const along = (i: number): [number, number] => {
+    const from = rings[Math.max(i - 1, 0)]!, to = rings[Math.min(i + 1, count - 1)]!;
+    const dx = to[0]! - from[0]!, dy = to[1]! - from[1]!, len = Math.hypot(dx, dy) || 1;
+    return [dx / len, dy / len];
+  };
+  rings.forEach(([x, y, up, down, half], i) => {
+    const [tx, ty] = along(i);
+    for (let s = 0; s <= segs; s++) {
+      // The last point is the first again, curls included, or the seam gapes.
+      const p = s % segs, a = (p / segs) * Math.PI * 2, sin = shape(Math.sin(a));
+      const puff = curl * (Math.sin(x! * 41 + p * 2.4) + Math.sin(y! * 37 - p * 3.9 + i * 2.1));
+      const rise = sin * ((sin > 0 ? up! : down!) + puff);
+      pos.push(x! - ty * rise, y! + tx * rise, z + shape(Math.cos(a)) * (half! + puff));
+    }
+  });
+  const [fx, fy] = along(0), [lx, ly] = along(count - 1), first = rings[0]!, end = rings[count - 1]!;
+  const tip = Math.min(first[4]!, first[2]!) * 0.5, tail = Math.min(end[4]!, end[2]!) * 0.5;
+  pos.push(first[0]! - fx * tip, first[1]! - fy * tip, z, end[0]! + lx * tail, end[1]! + ly * tail, z);
+  const poles = [count * row, count * row + 1] as const;
+
+  const faces: number[] = [];
+  for (let s = 0; s < segs; s++) {
+    faces.push(poles[0], s, s + 1);
+    for (let i = 0; i + 1 < count; i++) {
+      const p = i * row + s, q = p + row;
+      faces.push(p, q, p + 1, p + 1, q, q + 1);
+    }
+    const p = (count - 1) * row + s;
+    faces.push(p, poles[1], p + 1);
+  }
+  for (let f = 0; f < faces.length; f += 3) {
+    const [i, j, k] = [faces[f]! * 3, faces[f + 1]! * 3, faces[f + 2]! * 3];
+    const e = (o: number, n: number): number => pos[o + n]! - pos[i + n]!;
+    const n = [0, 1, 2].map((m) => e(j, (m + 1) % 3) * e(k, (m + 2) % 3) - e(j, (m + 2) % 3) * e(k, (m + 1) % 3));
+    for (const o of [i, j, k]) for (let m = 0; m < 3; m++) norm[o + m]! += n[m]!;
+  }
+  // The seam's two copies of a ring's first point share their normal.
+  for (let i = 0; i < count; i++) {
+    for (let m = 0; m < 3; m++) {
+      const p = i * row * 3 + m, q = p + segs * 3, sum = norm[p]! + norm[q]!;
+      norm[p] = sum;
+      norm[q] = sum;
+    }
+  }
+  const base = b.v.length / 10;
+  for (let i = 0; i < pos.length; i += 3) {
+    pushVert(b, pos[i]!, pos[i + 1]!, pos[i + 2]!, norm[i]!, norm[i + 1]!, norm[i + 2]!, partId, pivY, pivX, zone);
+  }
+  for (const f of faces) b.idx.push(base + f);
 }
 
 /**

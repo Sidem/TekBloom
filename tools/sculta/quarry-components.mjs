@@ -268,7 +268,7 @@ const cutter = pick([
     box('wings', [.62, .11, .05], [0, 0, .155], 'steel'),
     repeat(6, (i) => solid('tooth' + i, `box(.055,.07,.11) | rot(${i < 3 ? 14 : -14},0,0) | move(${(i < 3 ? 1 : -1) * (.13 + (i % 3) * .072)},0,.095)`, 'copper')),
   ),
-  // One cutter wheel about the x axis: two discs of picks beside the fork plate, with a petal hub.
+  // One cutter wheel about the x axis: two discs of picks beside the fork plate, with a vaned hub.
   () => join(
     repeat(2, (i) => join(
       cyl('disc' + i, .155, .13, [i ? .11 : -.11, 0, 0], i ? 'graphite' : 'steel', 12, 'x'),

@@ -6,15 +6,17 @@
 //! quad-rotor posed as a real one flies: its rotors push along its up, so up points along acceleration plus gravity
 //! plus drag ([`tilt`]), turning toward where it goes; the props of each diagonal pair spin the same way, the pairs
 //! opposite, faster as it speeds. Red (left) and green (right) lights on the front arms, a white strobe at the back.
-//! Never feeds the core. To change the look: `MODEL` (parts in the drone's own frame) and `push_flyer`.
+//! Never feeds the core. The model is the item's (`tools/sculta/items/drones.mjs`), posed by `push_flyer`.
 
 use std::f64::consts::{FRAC_PI_4, PI, TAU};
 
 use crate::block::tex;
-use crate::entities::push_item_model;
-use crate::factory::{push_box, push_framed, Framed};
-use crate::helpers::drone::{reach, Trip, DWELL};
-use crate::item::{self, ItemId};
+use crate::drone_view::push_slung;
+use crate::factory::pose::{about_y, point};
+use crate::factory::sculta::{self, ItemModel};
+use crate::factory::{push_framed, Framed};
+use crate::helpers::drone::{best, Trip, DRONES, DWELL};
+use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 use crate::player::Player;
 use crate::up::{along_up, up_at};
@@ -65,7 +67,8 @@ impl Game {
         let local_eye = self.prev_eye + (self.body().eye() - self.prev_eye) * alpha;
         let ticks = self.sim.tick as f64 + alpha;
         for (i, core) in self.sim.players.iter().enumerate() {
-            let Some(core) = core.as_ref().filter(|c| reach(&c.inventory).is_some()) else { continue };
+            let Some(core) = core.as_ref() else { continue };
+            let Some(model) = best(&core.inventory).and_then(|t| sculta::item(DRONES[t])) else { continue };
             let Some(body) = self.bodies.get(i).and_then(Option::as_ref) else { continue };
             let head = if i == self.local.0 as usize { local_eye } else { body.eye() };
             if self.companions.list.len() <= i {
@@ -80,7 +83,7 @@ impl Game {
             };
             let carried = f.fly(time, target, trip.is_some());
             if (f.pos - eye).length() <= DRAW_RANGE {
-                push_flyer(&mut self.instances, f, eye, carried, time);
+                push_flyer(&mut self.instances, f, model, eye, carried, time);
             }
         }
     }
@@ -202,93 +205,30 @@ fn unit(v: Vec3) -> Vec3 {
     v * (1.0 / v.length().max(1e-9))
 }
 
-/// What a part of the model is: a box or an upright cylinder.
-#[derive(Clone, Copy, PartialEq)]
-enum Kind {
-    Box,
-    Round,
-}
-
-/// One part in the drone's own frame (x to its left, y up, z forward; blocks): centre, size, turn about up, layer, kind.
-type Piece = ([f64; 3], [f32; 3], f64, u16, Kind);
-
-/// Where the four motors sit (x, z) and which way each prop turns.
-const ARM: f64 = 0.215;
-const MOTORS: [(f64, f64, f64); 4] = [(ARM, ARM, 1.0), (-ARM, ARM, -1.0), (ARM, -ARM, -1.0), (-ARM, -ARM, 1.0)];
-
-const SHELL: u16 = tex::DRONE_SHELL;
-const ACCENT: u16 = tex::MAT_AETHER;
-const CARBON: u16 = tex::DRONE_CARBON;
-const DARK: u16 = tex::MAT_GUNMETAL;
-const METAL: u16 = tex::MAT_METAL;
-const BLADE: u16 = tex::MAT_RUBBER;
-
-/// The body: a shell over a dark belly, a battery on its back, skids, the camera on its gimbal under the nose and a
-/// lamp in the belly. Arms, motors, props and lights come from `MOTORS`.
-const MODEL: [Piece; 15] = [
-    ([0.0, 0.0, 0.0], [0.2, 0.075, 0.3], 0.0, SHELL, Kind::Box),
-    ([0.0, -0.045, 0.0], [0.17, 0.02, 0.26], 0.0, DARK, Kind::Box),
-    ([0.0, 0.05, 0.02], [0.15, 0.03, 0.2], 0.0, ACCENT, Kind::Box),
-    ([0.0, 0.07, -0.05], [0.11, 0.03, 0.11], 0.0, DARK, Kind::Box),
-    ([0.0, 0.088, -0.05], [0.04, 0.006, 0.08], 0.0, tex::LAMP_GREEN, Kind::Box),
-    ([0.0, 0.0, 0.155], [0.12, 0.05, 0.02], 0.0, SHELL, Kind::Box),
-    ([0.0, -0.075, 0.12], [0.03, 0.04, 0.03], 0.0, DARK, Kind::Box),
-    ([0.0, -0.1, 0.13], [0.055, 0.045, 0.055], 0.0, DARK, Kind::Round),
-    ([0.0, -0.1, 0.16], [0.03, 0.03, 0.012], 0.0, tex::CAB_GLASS, Kind::Box),
-    ([0.0, -0.058, 0.0], [0.04, 0.008, 0.04], 0.0, tex::LAMP, Kind::Box),
-    ([0.07, -0.09, 0.07], [0.012, 0.08, 0.012], 0.0, DARK, Kind::Box),
-    ([-0.07, -0.09, 0.07], [0.012, 0.08, 0.012], 0.0, DARK, Kind::Box),
-    ([0.07, -0.09, -0.07], [0.012, 0.08, 0.012], 0.0, DARK, Kind::Box),
-    ([-0.07, -0.09, -0.07], [0.012, 0.08, 0.012], 0.0, DARK, Kind::Box),
-    ([0.0, -0.135, 0.0], [0.18, 0.012, 0.012], 0.0, DARK, Kind::Box),
-];
-
-/// Pushes one drone at `f` (camera-relative to `eye`), with `carried` hanging under it.
-fn push_flyer(out: &mut Vec<f32>, f: &Flyer, eye: Vec3, carried: Option<ItemId>, time: f64) {
+/// Pushes the drone `model` at `f` (camera-relative to `eye`), with `carried` hanging under it.
+fn push_flyer(out: &mut Vec<f32>, f: &Flyer, model: &ItemModel, eye: Vec3, carried: Option<ItemId>, time: f64) {
     let up = f.up;
     let ahead = Vec3::new(f.heading.cos(), 0.0, f.heading.sin());
     let fwd = unit(ahead - up * dot(ahead, up));
-    let left = cross(up, fwd);
+    let frame = [cross(up, fwd), up, fwd];
     let at = f.pos - eye;
-    let mut put = |(c, size, yaw, layer, kind): Piece| {
-        let centre = at + left * c[0] + up * c[1] + fwd * c[2];
-        let (s, co) = yaw.sin_cos();
-        let axes = [left * co + fwd * s, up, fwd * co - left * s];
-        let look = Framed { taper: (kind == Kind::Round).then_some(1.0), slide: None };
-        push_framed(out, centre, axes, size, [layer; 3], look);
-    };
-    MODEL.iter().for_each(|&p| put(p));
+    model.body.push(out, at, frame, model.tint);
     let strobe = (time * 0.8).fract() < 0.08;
-    for (i, &(x, z, turn)) in MOTORS.iter().enumerate() {
-        let diag = z.atan2(x);
-        // The arm from the body out to the motor, and the motor with its bell and prop on top.
-        put(([x * 0.55, 0.005, z * 0.55], [0.2, 0.026, 0.034], diag, CARBON, Kind::Box));
-        put(([x, 0.015, z], [0.055, 0.05, 0.055], 0.0, DARK, Kind::Round));
-        put(([x, 0.048, z], [0.045, 0.018, 0.045], 0.0, METAL, Kind::Round));
-        let spin = f.spin * turn + i as f64 * FRAC_PI_4;
-        for b in 0..3 {
-            let yaw = spin + f64::from(b) * TAU / 3.0;
-            let (s, c) = yaw.sin_cos();
-            let mid = [x + 0.075 * c, 0.062, z + 0.075 * s];
-            put((mid, [0.15, 0.004, 0.032], yaw, BLADE, Kind::Box));
+    for piece in model.pieces {
+        if piece.name == "strobe" && strobe {
+            piece.mesh.push(out, at, frame, model.tint);
         }
-        let light = match i {
-            0 => Some(tex::LAMP_RED),
-            1 => Some(tex::LAMP_GREEN),
-            _ if strobe => Some(tex::LAMP),
-            _ => None,
-        };
-        if let Some(layer) = light {
-            put(([x, -0.02, z], [0.022, 0.014, 0.022], 0.0, layer, Kind::Box));
+        for (k, &seat) in piece.seats.iter().enumerate() {
+            // Rotors on one diagonal turn the same way, the others against them; no two stand alike.
+            let way = if seat[0] * seat[2] > 0.0 { 1.0 } else { -1.0 };
+            let turned = about_y(frame, f.spin * way + k as f64 * FRAC_PI_4);
+            piece.mesh.push(out, at + point(frame, seat), turned, model.tint);
         }
     }
     if let Some(item) = carried {
         // A line down from the belly to the load, which hangs level and turns slowly.
-        put(([0.0, -0.2, 0.0], [0.006, 0.12, 0.006], 0.0, DARK, Kind::Box));
-        let (below, yaw) = (at - up * 0.36, (time * 0.6) as f32);
-        if !push_item_model(out, item, below, yaw, 0.22) {
-            let def = item::def(item).map_or(([0.6; 3], [tex::FRAME; 3]), |d| (d.size, d.tex));
-            push_box(out, below, yaw, def.0.map(|s| s * 0.22), 0.0, def.1, false);
-        }
+        let line = Framed { taper: None, slide: None };
+        push_framed(out, at - up * 0.15, frame, [0.006, 0.22, 0.006], [tex::MAT_GUNMETAL; 3], line);
+        push_slung(out, item, at - up * 0.36, (time * 0.6) as f32, 0.22);
     }
 }

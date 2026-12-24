@@ -10,12 +10,10 @@
 //!
 //! To make a tech cost compute: add its index to `AI_ONLY` in `research/compute.rs`.
 
-use crate::block::{tex, AI_LAB};
+use crate::block::AI_LAB;
 
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::center::CENTER_SLOTS;
-use super::instruments::Drive;
-use super::model::{part, round, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor};
 
 /// TF an AI lab uses while it researches.
@@ -45,7 +43,7 @@ pub const AI_LAB_SPEC: ProcessSpec = ProcessSpec {
     waiting: "",
     map_colour: 0x6ae8ff,
     compute: -AI_LAB_TF,
-    parts: &PARTS,
+    parts: &[],
 };
 
 impl Processor {
@@ -63,21 +61,6 @@ impl Processor {
         }
     }
 }
-
-/// Across and deep 2, 2 high (±1): a banded plinth, a dark cabinet with a lit neural net, a floating inference core,
-/// four copper heat pipes at the corners and a status lamp on the front.
-const PARTS: [Part; 10] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.25, 0.0], [1.9, 1.1, 1.9], Look::Tex([tex::AI_TOP, tex::AI_SIDE, tex::FRAME])),
-    round([0.0, 0.345, 0.0], [1.44, 0.09, 1.44], Look::Tex([tex::AI_TOP, tex::MAT_BRASS, tex::FRAME])),
-    round([0.0, 0.415, 0.0], [1.12, 0.05, 1.12], Look::Tex([tex::AI_TOP; 3])),
-    part([0.0, 0.74, 0.0], [0.0; 3], Look::Instrument(Drive::Core)),
-    part([-0.82, 0.5, -0.82], [0.14, 0.4, 0.14], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([0.82, 0.5, -0.82], [0.14, 0.4, 0.14], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([-0.82, 0.5, 0.82], [0.14, 0.4, 0.14], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([0.82, 0.5, 0.82], [0.14, 0.4, 0.14], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([0.6, -0.3, 0.97], [0.14, 0.1, 0.04], Look::Lamp),
-];
 
 #[cfg(test)]
 mod tests;

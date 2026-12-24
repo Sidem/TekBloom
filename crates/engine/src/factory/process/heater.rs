@@ -5,15 +5,12 @@
 //! Designed to pair with `LOGIC-CTRL` Temperature sensors (`StatKind::Temperature`) or Power Breakers so heating
 //! runs automatically only when greenhouse air drops below the target threshold.
 
-use crate::block::{tex, HEATER};
+use crate::block::HEATER;
 use crate::farm::Farms;
-use crate::math::Vec3;
 use crate::world::World;
 
 use super::super::footprint::SINGLE;
 use super::super::power::NOT_WIRED;
-use super::super::render::push_box;
-use super::model::{part, Look, Part};
 use super::specs::{Energy, Pick, ProcessSpec, ProcessTier};
 use super::{Processor, Status};
 
@@ -38,22 +35,8 @@ pub(super) const HEATER_SPEC: ProcessSpec = ProcessSpec {
     waiting: "Wire to power pole or temperature sensor",
     map_colour: 0xf97316,
     compute: 0,
-    parts: &HEATER_PARTS,
+    parts: &[],
 };
-
-/// Radiant greenhouse convector heater (zero coplanar faces): twin cast-iron feet, intake plinth, steel convector
-/// cabinet with side ribs, brass louvered crown, status lamp, and dynamic glowing ceramic coil bars front & back.
-const HEATER_PARTS: [Part; 9] = [
-    part([-0.30, -0.46, 0.0], [0.16, 0.08, 0.72], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.30, -0.46, 0.0], [0.16, 0.08, 0.72], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.0, -0.35, 0.0], [0.78, 0.14, 0.62], Look::Tex([tex::MAT_GUNMETAL, tex::STEEL, tex::MAT_GUNMETAL])),
-    part([0.0, 0.04, 0.0], [0.74, 0.64, 0.56], Look::Tex([tex::STEEL, tex::STEEL, tex::MAT_GUNMETAL])),
-    part([-0.39, 0.04, 0.0], [0.04, 0.60, 0.48], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.39, 0.04, 0.0], [0.04, 0.60, 0.48], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.0, 0.41, 0.0], [0.66, 0.10, 0.48], Look::Tex([tex::MAT_BRASS; 3])),
-    part([0.28, 0.30, 0.30], [0.08, 0.08, 0.04], Look::Lamp),
-    part([0.0, 0.04, 0.0], [0.1, 0.1, 0.1], Look::Heater),
-];
 
 impl Processor {
     /// Steps a Greenhouse Heater: sets `Status::Working` while powered and warms nearby fields.
@@ -81,17 +64,5 @@ impl Processor {
             Status::NoPower => NOT_WIRED.to_string(),
             _ => "Switched off (0 kW)".to_string(),
         })
-    }
-}
-
-/// Draws the 3 glowing radiant heating coil bars on both front and back faces of the convector heater.
-pub(super) fn draw_heater(p: &Processor, out: &mut Vec<f32>, pivot: Vec3) {
-    let on = p.status == Status::Working && p.speed > 0;
-    let tex = if on { [tex::LAMP_YELLOW; 3] } else { [tex::MAT_GUNMETAL; 3] };
-    for dy in [-0.14_f64, 0.02, 0.18] {
-        for dz in [-0.295_f64, 0.295] {
-            let at = Vec3::new(pivot.x, pivot.y + dy, pivot.z + dz);
-            push_box(out, at, 0.0, [0.54, 0.08, 0.04], 0.0, tex, on);
-        }
     }
 }

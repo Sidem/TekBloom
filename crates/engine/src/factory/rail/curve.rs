@@ -7,8 +7,8 @@
 //! parameter, so a ramp has an even grade. [`fit`] says whether a stretch is buildable (span, grade, turn radius).
 //! To use a curve: [`Curve::new`], then `at`, `heading`, `length`; [`write_track`] draws it.
 
-use crate::block::tex;
-use crate::factory::render::push_box;
+use crate::block::RAIL;
+use crate::factory::sculta;
 use crate::math::{IVec3, Vec3};
 
 /// Headings are a byte: 256 steps round the compass, 0 facing north (-z) and 64 east (+x).
@@ -23,17 +23,9 @@ const MIN_COS: f64 = 0.5;
 /// Steepest grade: rise per block of horizontal run (one in three).
 pub const MAX_GRADE: f64 = 1.0 / 3.0;
 
-/// Rail geometry (block units, from the node's centre): the rails' height, their gap and thickness, a sleeper.
-const RAIL_Y: f32 = -0.38;
-const GAUGE: f32 = 0.18;
-const RAIL_THICK: f32 = 0.06;
-const SLEEPER_Y: f32 = -0.45;
-/// The gravel bed under the sleepers: its top just over the ground of a level track, its foot as deep as the ground
-/// may drop under the track (`ground::MAX_DROP`), so it always reaches the ground.
-const BALLAST_TOP: f32 = -0.47;
-const BALLAST_BOTTOM: f32 = -1.52;
-const BALLAST_WIDTH: f32 = 1.0;
-/// Length of one drawn piece (a sleeper each), and the samples used to measure a curve.
+/// The meshes are `tools/sculta/families/rail.mjs`: the bed under a `track` piece is as deep as the ground may drop under
+/// the track (`ground::MAX_DROP`), so it always reaches the ground.
+/// Length of one drawn piece (a sleeper each) as its mesh is made, and the samples used to measure a curve.
 const PIECE: f64 = 0.75;
 const MEASURE: usize = 24;
 
@@ -154,41 +146,33 @@ pub fn fit(a: IVec3, ya: u8, b: IVec3, yb: u8) -> Fit {
     Fit::Ok
 }
 
+/// The axes of a mesh facing heading `yaw` (its -z the way the node points).
+fn facing(yaw: u8) -> [Vec3; 3] {
+    let (s, c) = (f64::from(yaw) * std::f64::consts::TAU / YAW_STEPS).sin_cos();
+    [Vec3::new(c, 0.0, s), Vec3::new(0.0, 1.0, 0.0), Vec3::new(-s, 0.0, c)]
+}
+
 /// A node's model at camera-relative `rel` (its cell's centre): a steel plate under the track and, while no
 /// track ends here (`bare`), a short stub of rails showing the heading.
 pub fn write_node(out: &mut Vec<f32>, rel: Vec3, yaw: u8, bare: bool) {
-    let a = (f64::from(yaw) * std::f64::consts::TAU / YAW_STEPS) as f32;
-    push_box(out, rel + Vec3::new(0.0, -0.47, 0.0), a, [0.8, 0.05, 0.8], 0.0, [tex::FRAME; 3], false);
-    if bare {
-        let (s, c) = a.sin_cos();
-        for x in [-GAUGE, GAUGE] {
-            let at = rel + Vec3::new(f64::from(c * x), f64::from(RAIL_Y), f64::from(s * x));
-            push_box(out, at, a, [RAIL_THICK, 0.08, 1.2], 0.0, [tex::STEEL; 3], false);
-        }
-        push_box(
-            out,
-            rel + Vec3::new(0.0, f64::from(SLEEPER_Y), 0.0),
-            a,
-            [0.5, 0.05, 0.14],
-            0.0,
-            [tex::PLANKS; 3],
-            false,
-        );
+    let stub = sculta::variant(RAIL, "stub", 0).filter(|_| bare);
+    for mesh in sculta::body(RAIL, 0).into_iter().chain(stub) {
+        mesh.push(out, rel, facing(yaw), 0);
     }
 }
 
-/// A signal beside the node at `rel`: a steel post a block to the side of the track with an amber lamp on top.
+/// A signal beside the node at `rel`, a block to the side of the track.
 pub fn write_signal(out: &mut Vec<f32>, rel: Vec3, yaw: u8) {
-    let a = (f64::from(yaw) * std::f64::consts::TAU / YAW_STEPS) as f32;
-    let (s, c) = a.sin_cos();
-    let side = rel + Vec3::new(f64::from(c), 0.0, f64::from(s));
-    push_box(out, side + Vec3::new(0.0, 0.05, 0.0), a, [0.14, 1.0, 0.14], 0.0, [tex::STEEL; 3], false);
-    push_box(out, side + Vec3::new(0.0, 0.65, 0.0), a, [0.34, 0.3, 0.34], 0.0, [tex::DOCK_LOAD_TOP; 3], false);
+    let frame = facing(yaw);
+    if let Some(signal) = sculta::variant(RAIL, "signal", 0) {
+        signal.push(out, rel + frame[0], frame, 0);
+    }
 }
 
-/// Draws the track of `curve` as short pieces, each a sleeper and two steel rails, for the pieces within `range` of
-/// the camera at `eye`.
+/// Draws the track of `curve` as short pieces, each a stretch of bed with a sleeper and two rails, for the pieces within
+/// `range` of the camera at `eye`.
 pub fn write_track(out: &mut Vec<f32>, curve: &Curve, eye: Vec3, range: f64) {
+    let Some(piece) = sculta::variant(RAIL, "track", 0) else { return };
     let n = ((curve.length() / PIECE).ceil() as usize).max(2);
     let point = |i: usize| curve.at(i as f64 / n as f64) - eye;
     let mut from = point(0);
@@ -196,27 +180,10 @@ pub fn write_track(out: &mut Vec<f32>, curve: &Curve, eye: Vec3, range: f64) {
         let to = point(i + 1);
         let (mid, d) = ((from + to) * 0.5, to - from);
         if mid.length() <= range {
-            let run = d.x.hypot(d.z).max(1e-9);
-            let yaw = d.x.atan2(-d.z) as f32;
-            let pitch = d.y.atan2(run) as f32;
-            let len = d.length() as f32;
-            let (s, c) = yaw.sin_cos();
-            let side = |x: f32, y: f32| mid + Vec3::new(f64::from(c * x), f64::from(y), f64::from(s * x));
-            let mut piece = |x: f32, y: f32, size: [f32; 3], layer: u16| {
-                push_box(out, side(x, y), yaw, size, 0.0, [layer; 3], false);
-                let end = out.len();
-                out[end - 4] = pitch;
-            };
-            for x in [-GAUGE, GAUGE] {
-                piece(x, RAIL_Y, [RAIL_THICK, 0.08, len + 0.03], tex::STEEL);
-            }
-            piece(0.0, SLEEPER_Y, [0.5, 0.05, 0.14], tex::PLANKS);
-            piece(
-                0.0,
-                (BALLAST_TOP + BALLAST_BOTTOM) / 2.0,
-                [BALLAST_WIDTH, BALLAST_TOP - BALLAST_BOTTOM, len + 0.15],
-                tex::SPENT_ROCK,
-            );
+            let (run, len) = (d.x.hypot(d.z).max(1e-9), d.length().max(1e-9));
+            let (x, z) = (Vec3::new(-d.z / run, 0.0, d.x / run), d * (-1.0 / len));
+            let up = Vec3::new(z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x);
+            piece.scaled([1.0, 1.0, (len / PIECE) as f32]).push(out, mid, [x, up, z], 0);
         }
         from = to;
     }

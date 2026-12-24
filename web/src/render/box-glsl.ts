@@ -1,7 +1,7 @@
 // The instanced boxes' vertex shader (boxes.ts draws them with `litFrag` and BOXES). Moved out of shaders.ts, whose
 // light functions it shares (`LIGHT`).
 
-import { MESH_MATERIALS } from './mesh-pack';
+import { MESH_DYES, MESH_MATERIALS } from './mesh-pack';
 import { LIGHT } from './shaders';
 
 // Instanced boxes: dropped items, items on belts and machine parts, in two draw calls: every box from the unit cube,
@@ -20,11 +20,13 @@ layout(location = 3) in uint a_w7;     // light (or a beacon's tint), taper, uv 
 layout(location = 4) in vec3 a_meshNormal;
 layout(location = 5) in float a_meshMaterial; // index into u_meshMat (render/mesh-pack.ts)
 uniform bool u_mesh;
-// Mesh materials (art/mesh-palette.json): linear rgb, w = glow + 2 * kind (0 own colour, 1 tier colour, 2 status lamp, 3 heat).
-// A mesh instance's tint is its side texture layer: tier in bits 0..2, status lamp in bits 3..4 (factory/render.rs).
+// Mesh materials (art/mesh-palette.json): linear rgb, w = glow + 2 * kind (0 own colour, 1 tier colour, 2 status lamp, 3 heat, 4 dye).
+// A mesh instance's tint is its side texture layer: tier in bits 0..2, status lamp in bits 3..4, dye in bits 5..9
+// (factory/render.rs).
 uniform vec4 u_meshMat[${MESH_MATERIALS}];
 uniform vec3 u_meshTier[8];
 uniform vec4 u_meshStatus[4]; // rgb, 1 lit or 0 off
+uniform vec3 u_meshDye[${MESH_DYES}];
 out vec3 v_meshColor;
 out float v_meshGlow;
 uniform mat4 u_viewProj;
@@ -106,7 +108,7 @@ void main() {
     float heat = state == 1u ? 1.0 : (state == 2u ? 0.35 : 0.0);
     v_meshColor = mix(vec3(0.025, 0.021, 0.02), mat.rgb * 0.62, heat);
     v_meshGlow *= heat;
-  }
+  } else if (matKind == 4.0) v_meshColor = u_meshDye[tint >> 5u];
 
   // Yaw turns local -Z towards (sin, 0, -cos), matching the player's look direction. Most boxes have zero pitch/roll.
   mat3 rot;

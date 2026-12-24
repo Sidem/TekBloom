@@ -1,11 +1,10 @@
 //! The launch site: its pad and power, a rocket built and launched (the count, the empties coming back), what a pad missing a
 //! part says, the rocket on screen only while it builds and its smooth lift-off, saving, and the Rocketry tech that gates the parts.
 
-use crate::block::LAUNCH_SITE;
-use crate::block::{COAL_ORE, GENERATOR, POLE};
+use crate::block::{tex, COAL_ORE, GENERATOR, LAUNCH_SITE, POLE};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::factory::power::FULL_SPEED;
-use crate::factory::{Factory, Machine, INSTANCE_FLOATS};
+use crate::factory::{Factory, Form, Machine, INSTANCE_FLOATS};
 use crate::inventory::Stack;
 use crate::item::{
     name, ItemId, AI_ACCELERATOR, AVIONICS, EMPTY_BARREL, FUEL_TANK, HYDROGEN_BARREL, LIGHT_FRAME, OXYGEN_BARREL,
@@ -169,12 +168,14 @@ fn the_rocket_stands_on_the_pad_only_while_it_builds() {
     assert_eq!(boxes(&p), idle, "and gone once it has launched");
 }
 
-/// The top of the rocket's steel hull drawn at render `time` (seconds; its fraction of a tick blends the climb).
+/// The top of the rocket drawn at render `time` (seconds; its fraction of a tick blends the climb).
 fn nose(p: &Processor, time: f64) -> f32 {
+    let rocket = crate::factory::sculta::variant(LAUNCH_SITE, "rocket", 0).expect("a sculpted rocket").id;
     let mut out = Vec::new();
     model::draw(p, &mut out, Vec3::ZERO, time);
-    let steel = out.chunks_exact(INSTANCE_FLOATS).filter(|r| r[8] as u16 == tex::ROCKET_STEEL);
-    steel.map(|r| r[1] + r[5] / 2.0).fold(f32::MIN, f32::max)
+    let shapes = out.chunks_exact(INSTANCE_FLOATS).map(crate::factory::shape_of);
+    let hull = shapes.filter(|(form, ..)| matches!(form, Form::Mesh(id, _) if *id == rocket));
+    hull.map(|(_, at, _, size, _)| at[1] + size[1] / 2.0).fold(f32::MIN, f32::max)
 }
 
 /// Whether anything of the exhaust is drawn.

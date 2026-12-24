@@ -3,8 +3,7 @@
 
 use crate::block::tex;
 
-use super::instruments::Drive;
-use super::model::{leaned, part, round, round_x, tapered, Look, Part};
+use super::model::{hull, leaned, part, round, round_x, tapered, Look, Part};
 const BRICK: [u16; 3] = [tex::SMELTER_TOP, tex::SMELTER_SIDE, tex::FRAME];
 const IVORY: [u16; 3] = [tex::CONSTRUCTOR_TOP, tex::CONSTRUCTOR_SIDE, tex::FRAME];
 const FRAME: Look = Look::Tex([tex::FRAME; 3]);
@@ -14,6 +13,24 @@ const SOOT: Look = Look::Tex([tex::SOOT; 3]);
 pub(super) const SMALL_DISPLAY: [f32; 3] = [0.36, 0.44, 0.36];
 /// The product display of a bigger machine.
 pub(super) const DISPLAY: [f32; 3] = [0.6, 0.6, 0.6];
+
+/// The parts of a sculpted maker `[across, deep, high]` cells big: its hull and the slot of its product display, which its
+/// recipe's `display` anchor puts in place.
+pub(super) const fn maker([w, d, h]: [f32; 3]) -> [Part; 2] {
+    let top = h / 2.0 - 0.1;
+    [hull([w - 0.2, h - 0.2, d - 0.2], 0.0), part([0.0, top + DISPLAY[1] / 2.0, 0.0], DISPLAY, Look::Product)]
+}
+
+/// A [`maker`] that comes in tiers: its Mk studs sit on the foot of its base storey (`skid` in tools/sculta/plant.mjs).
+pub(super) const fn banded(size: [f32; 3]) -> [Part; 3] {
+    let [hull, display] = maker(size);
+    [foot(size), hull, display]
+}
+
+/// The foot of a base storey, whose sides take the studs.
+pub(super) const fn foot([w, d, h]: [f32; 3]) -> Part {
+    part([0.0, 0.055 - h / 2.0, 0.0], [w - 0.08, 0.11, d - 0.08], Look::Band(tex::FRAME))
+}
 
 /// A reinforced firebrick smelter: cast-iron hearth plinth, refractory brick chamber bound by four forged steel corner
 /// buckstays, open front smelting archway with forged grate bars, protruding cast-iron ingot-mold casting bench, sloped
@@ -88,40 +105,15 @@ pub(super) const CONSTRUCTOR_PARTS: [Part; 17] = [
     part([0.0, 0.0, 0.0], [0.0; 3], Look::Constructor),
 ];
 
-const TEAL: [u16; 3] = [tex::ASSEMBLER_TOP, tex::ASSEMBLER_SIDE, tex::FRAME];
-const CABINET: Look = Look::Tex([tex::FRAME, tex::ASSEMBLER_SIDE, tex::FRAME]);
 const STEEL: Look = Look::Tex([tex::STEEL; 3]);
 const JOINT: Look = Look::Tex([tex::MAT_GUNMETAL; 3]);
 
-/// A robot cell: a cabinet bed on a banded plinth (the port hatches on it come from the footprint) under a work table
-/// with a conveyor from the back inlet to the front outlet and a fixture at its middle. The two orange arms that carry
-/// each batch's inputs to the fixture, and the hammer that hangs from the gantry, move (`Look::Work`); an open frame
-/// carries the gantry, whose carriage holds the product display at the top centre; a stack light on a roof corner.
-/// The table stays clear round the arms (the user asked for no cabinets or rails in the cell, 2026-12-16).
-pub(super) const ASSEMBLER_PARTS: [Part; 19] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.47, 0.0], [1.8, 0.66, 1.8], CABINET),
-    part([0.0, -0.1, 0.0], [1.88, 0.08, 1.88], Look::Tex([tex::ASSEMBLER_TOP, tex::FRAME, tex::FRAME])),
-    part([0.0, -0.03, 0.0], [0.42, 0.06, 1.92], Look::Tex([tex::MAT_RUBBER, tex::FRAME, tex::FRAME])),
-    part([0.0, 0.04, 0.0], [0.3, 0.08, 0.3], STEEL),
-    // The frame: corner posts and a roof ring.
-    part([-0.86, 0.43, -0.86], [0.1, 0.98, 0.1], FRAME),
-    part([0.86, 0.43, -0.86], [0.1, 0.98, 0.1], FRAME),
-    part([-0.86, 0.43, 0.86], [0.1, 0.98, 0.1], FRAME),
-    part([0.86, 0.43, 0.86], [0.1, 0.98, 0.1], FRAME),
-    part([0.0, 0.96, -0.86], [1.82, 0.08, 0.1], FRAME),
-    part([0.0, 0.96, 0.86], [1.82, 0.08, 0.1], FRAME),
-    part([-0.86, 0.96, 0.0], [0.1, 0.08, 1.62], FRAME),
-    part([0.86, 0.96, 0.0], [0.1, 0.08, 1.62], FRAME),
-    part([0.0, 0.885, 0.86], [1.32, 0.052, 0.065], Look::Tex([tex::MAT_EMBER; 3])),
-    // The arms, the inputs they carry, the work cloud, the gantry's hammer and the product (`assembly_view.rs`).
-    part([0.0, 0.08, 0.0], [0.0; 3], Look::Work),
-    // The overhead gantry: its beam and the carriage.
-    part([0.0, 0.96, 0.0], [1.62, 0.1, 0.16], STEEL),
-    part([0.0, 0.97, 0.0], [0.42, 0.22, 0.36], Look::Tex(TEAL)),
-    part([0.86, 1.06, 0.86], [0.12, 0.12, 0.12], Look::Lamp),
-    part([0.0, 1.38, 0.0], DISPLAY, Look::Product),
-];
+/// A robot cell: `Look::Work` moves its arms and its press (`assembly_view.rs`). Its table stays clear round the arms (the
+/// user asked for no cabinets or rails in the cell, 2026-12-16).
+pub(super) const ASSEMBLER_PARTS: [Part; 4] = {
+    let [foot, hull, display] = banded([2.0, 2.0, 2.0]);
+    [foot, hull, part([0.0, 0.08, 0.0], [0.0; 3], Look::Work), display]
+};
 
 const FIREBRICK: [u16; 3] = [tex::BLAST_TOP, tex::BLAST_SIDE, tex::FRAME];
 
@@ -199,87 +191,18 @@ pub(super) const TURBINE_PARTS: [Part; 15] = [
     part([1.22, 0.50, 0.66], [0.14, 0.12, 0.14], Look::Lamp),
 ];
 
-const HAZARD: [u16; 3] = [tex::CRUSHER_TOP, tex::CRUSHER_SIDE, tex::FRAME];
-
-/// A jaw crusher: a hazard-marked frame on a base, a flared hopper over a dark mouth with a fixed jaw and one that
-/// pounds while crushing, an eccentric shaft through a bearing housing at the back with a flywheel on each end, a
-/// motor at the front foot belted up to one flywheel, a discharge chute, a lamp and the product display on the
-/// bearing housing.
-pub(super) const CRUSHER_PARTS: [Part; 19] = [
+/// A jaw crusher on a banded plinth, its product on the bearing housing.
+pub(super) const CRUSHER_PARTS: [Part; 3] = [
     part([0.0, -0.42, 0.0], [0.94, 0.16, 0.94], Look::Band(tex::FRAME)),
-    part([0.0, -0.05, 0.0], [0.56, 0.58, 0.8], Look::Tex(HAZARD)),
-    part([0.0, 0.245, 0.16], [0.42, 0.01, 0.3], SOOT),
-    leaned([0.0, 0.37, 0.35], [0.5, 0.28, 0.04], STEEL, 0.0, 0.37),
-    leaned([0.0, 0.37, -0.01], [0.5, 0.28, 0.04], STEEL, 0.0, -0.2),
-    leaned([-0.24, 0.37, 0.16], [0.36, 0.28, 0.04], STEEL, 1.0, 0.227),
-    leaned([0.24, 0.37, 0.16], [0.36, 0.28, 0.04], STEEL, 1.0, -0.227),
-    part([0.0, 0.33, 0.25], [0.36, 0.16, 0.04], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.0, 0.36, 0.08], [0.36, 0.2, 0.05], Look::Instrument(Drive::Jaw)),
-    round_x([0.0, 0.28, -0.16], [0.8, 0.07, 0.07], STEEL),
-    round_x([-0.36, 0.28, -0.16], [0.07, 0.54, 0.54], FLYWHEEL),
-    round_x([0.36, 0.28, -0.16], [0.07, 0.54, 0.54], FLYWHEEL),
-    part([0.0, 0.28, -0.16], [0.3, 0.24, 0.26], Look::Tex(HAZARD)),
-    part([0.37, -0.22, 0.27], [0.2, 0.2, 0.24], Look::Tex([tex::FRAME, tex::MOTOR, tex::FRAME])),
-    leaned([0.43, 0.03, 0.06], [0.03, 0.7, 0.06], Look::Tex([tex::MAT_RUBBER; 3]), 0.0, -0.721),
-    part([0.0, -0.26, 0.45], [0.32, 0.08, 0.1], STEEL),
-    part([0.0, -0.15, 0.404], [0.34, 0.14, 0.018], SOOT),
-    part([-0.17, 0.0, 0.415], [0.1, 0.08, 0.03], Look::Lamp),
-    part([0.0, 0.62, -0.26], SMALL_DISPLAY, Look::Product),
+    hull([0.8, 0.8, 0.8], 0.0),
+    part([0.0, 0.62, -0.2], SMALL_DISPLAY, Look::Product),
 ];
 
-/// A flywheel's faces show its spokes; its rim is dark steel.
-const FLYWHEEL: Look = Look::Tex([tex::WHEEL, tex::MAT_GUNMETAL, tex::WHEEL]);
-
-const COOLED: [u16; 3] = [tex::ARC_TOP, tex::ARC_SIDE, tex::FRAME];
-const ROOF: [u16; 3] = [tex::ARC_TOP; 3];
-
-/// An electric arc furnace: a round water-cooled vessel on a tilting platform over a banded plinth, a rim and a domed
-/// roof, a rear electrode mast, `Look::ArcFurnace` (three independently regulating graphite electrodes on copper bus
-/// arms, crackling plasma arcs, sparks, and pulsing molten glow at the slag door and tap spout), a status lamp and the
-/// product display on the mast's head.
-pub(super) const ARC_PARTS: [Part; 11] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.58, 0.0], [1.8, 0.44, 1.8], Look::Tex([tex::FRAME, tex::STEEL, tex::FRAME])),
-    round([0.0, -0.08, 0.0], [1.5, 0.56, 1.5], Look::Tex(COOLED)),
-    round([0.0, 0.24, 0.0], [1.58, 0.08, 1.58], JOINT),
-    tapered([0.0, 0.43, 0.0], [1.5, 0.3, 1.5], Look::Tex(ROOF), 0.55),
-    part([0.0, 0.48, -0.82], [0.4, 1.66, 0.2], STEEL),
-    part([0.0, 1.35, -0.74], [0.62, 0.08, 0.5], FRAME),
-    round([0.0, -0.30, 0.0], [1.56, 0.068, 1.56], Look::Tex([tex::MAT_BRASS; 3])),
-    part([0.0, 0.0, 0.0], [0.0; 3], Look::ArcFurnace),
-    part([0.84, -0.3, 0.84], [0.14, 0.12, 0.14], Look::Lamp),
-    part([0.0, 1.69, -0.7], DISPLAY, Look::Product),
-];
-
-const HOOD: Look = Look::Tex([tex::FRAME, tex::CELL_TOP, tex::FRAME]);
-const ANODE: Look = Look::Press(0.3, [tex::MAT_METAL; 3]);
-
-/// A reduction pot: a long steel shell on a banded plinth girt by stiffener ribs (between the port hatches), the bath
-/// on it glowing at the seams while it works, sloped hood covers along both sides up to a ridge, a copper anode beam
-/// on two end posts with six anode rods hanging into the pot (they settle while it works), a status lamp on one post
-/// and the product display on the beam at the top centre.
-pub(super) const CELL_PARTS: [Part; 20] = [
-    part([0.0, -0.9, 0.0], [2.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.43, 0.0], [2.8, 0.74, 1.8], Look::Tex([tex::FRAME, tex::CELL_SIDE, tex::FRAME])),
-    part([-0.5, -0.41, 0.0], [0.1, 0.76, 1.92], STEEL),
-    part([0.5, -0.41, 0.0], [0.1, 0.76, 1.92], STEEL),
-    part([0.0, -0.4, 0.0], [2.92, 0.76, 0.1], STEEL),
-    part([0.0, -0.03, 0.0], [2.6, 0.06, 1.6], Look::Fire(tex::SOOT)),
-    leaned([0.0, 0.2, 0.575], [2.6, 0.62, 0.05], HOOD, 0.0, -0.848),
-    leaned([0.0, 0.2, -0.575], [2.6, 0.62, 0.05], HOOD, 0.0, 0.848),
-    part([0.0, 0.42, 0.0], [2.64, 0.06, 0.74], FRAME),
-    part([-1.32, 0.47, 0.0], [0.12, 0.94, 0.3], STEEL),
-    part([1.32, 0.47, 0.0], [0.12, 0.94, 0.3], STEEL),
-    part([0.0, 0.8, 0.0], [2.72, 0.16, 0.36], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([-1.0, 0.605, 0.0], [0.08, 0.31, 0.08], ANODE),
-    part([-0.6, 0.605, 0.0], [0.08, 0.31, 0.08], ANODE),
-    part([-0.2, 0.605, 0.0], [0.08, 0.31, 0.08], ANODE),
-    part([0.2, 0.605, 0.0], [0.08, 0.31, 0.08], ANODE),
-    part([0.6, 0.605, 0.0], [0.08, 0.31, 0.08], ANODE),
-    part([1.0, 0.605, 0.0], [0.08, 0.31, 0.08], ANODE),
-    part([1.32, 1.0, 0.0], [0.12, 0.12, 0.12], Look::Lamp),
-    part([0.0, 1.18, 0.0], DISPLAY, Look::Product),
-];
+/// An electric arc furnace shows its product on the mast's head; `Look::ArcFurnace` moves the electrodes.
+pub(super) const ARC_PARTS: [Part; 4] = {
+    let [foot, hull, display] = banded([2.0, 2.0, 2.0]);
+    [foot, hull, part([0.0; 3], [0.0; 3], Look::ArcFurnace), display]
+};
 
 /// The authored silo's plinth, and the status lamp on its port house.
 pub(super) const SILO_PARTS: [Part; 2] = [

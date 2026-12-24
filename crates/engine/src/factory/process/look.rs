@@ -15,8 +15,6 @@ pub enum Look {
     Fire(u16),
     /// The status lamp: green working, yellow output full, red for a missing recipe, fuel or power.
     Lamp,
-    /// Moves down by this share of the press stroke while working.
-    Press(f32, [u16; 3]),
     /// The mouth of a chimney or exhaust: no box, but smoke while working (`factory/smoke.rs`), puffs scaled by
     /// the part's width.
     Smoke,
@@ -46,18 +44,16 @@ pub enum Look {
     Crane,
     /// A pumpjack (`pump/view.rs`): no box, but the whole machine, its beam rocking with its turning crank.
     Jack,
-    /// A seismic thumper's hydraulic drop-hammer and impact shock ring (`thumper.rs`).
+    /// A seismic thumper's hammer, lamp and the ring after a blow (`thumper.rs`).
     Thumper,
     /// A water wheel's rotating wooden wheel, water-filled buckets and splash spray (`hydro/view.rs`).
     WaterWheel,
-    /// A site grader's slewing turret, 3-stage telescoping boom, spinning bucket wheel and site guides (`grader/view.rs`).
+    /// A site grader's house, boom, bucket wheel and the posts round its site (`grader/view.rs`).
     Grader,
     /// An electric arc furnace's 3-phase regulating electrodes, plasma arcs and pulsing molten glow (`furnace_view.rs`).
     ArcFurnace,
     /// A blast furnace's reciprocating skip car, cycling charging bell, glowing tuyeres and flowing tap (`furnace_view.rs`).
     BlastFurnace,
-    /// A research center's counter-rotating gyroscopic analysis rings and glowing holographic prism (`furnace_view.rs`).
-    ResearchCenter,
     /// A smelter's roaring firebox, spinning air blower, molten metal pour, and cast ingot (`furnace_view.rs`).
     Smelter,
     /// A constructor's reciprocating hydraulic ram, clamping jaws, live workpiece, and impact sparks (`press_view.rs`).
@@ -66,16 +62,10 @@ pub enum Look {
     FarmRig,
     /// A piped sprinkler's rotating twin-arm brass nozzle and water spray droplets (`sprinkler.rs`).
     Sprinkler,
-    /// A horticultural Grow Light's emissive full-spectrum LED diode bar (`grow_light.rs`).
-    GrowLight,
-    /// A Greenhouse Heater's glowing ceramic radiant coil bars (`heater.rs`).
-    Heater,
     /// A fishing platform's pilings and its net, going down and up (`fishing/view.rs`).
     Net,
     /// Feed in a pasture gate's trough: only drawn while there is some (`pasture_gate.rs`).
     Feed,
-    /// Moving fittings use their own local pivot and stay seated when powered down.
-    Instrument(super::instruments::Drive),
     /// An upgrader's revolver, jaws, arms and the piece between them (`upgrader/view.rs`).
     Upgrader,
     /// A recycler's rolls, flywheel and eyes, and what goes in and comes out (`recycler/view.rs`).
@@ -101,9 +91,10 @@ pub const fn part(at: [f32; 3], size: [f32; 3], look: Look) -> Part {
     Part { at, size, look, turn: 0.0, form: Form::Box }
 }
 
-/// A part turned `turn` quarter turns more than its machine.
-pub const fn turned(at: [f32; 3], size: [f32; 3], look: Look, turn: f32) -> Part {
-    Part { at, size, look, turn, form: Form::Box }
+/// The space a Sculta body fills, `size` across, high and deep with its middle at height `y`: never drawn, but the
+/// product display stands on it (`model/tests.rs`).
+pub const fn hull(size: [f32; 3], y: f32) -> Part {
+    part([0.0, y, 0.0], size, Look::Tex([crate::block::tex::FRAME; 3]))
 }
 
 /// A part turned `turn` quarter turns more than its machine, then leaned by `pitch` about its own x (`Form::Lean`):

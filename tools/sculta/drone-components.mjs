@@ -1,7 +1,7 @@
 // The drone port's live pieces, per Mk: `rig` (what stands on the deck and carries the status lamps) and `head` (what moves):
-// Mk1 a windsock, Mk2 a wind gauge's cups, Mk3 a radar dish, Mk4 a scanner bar, Mk5 one petal of the flower.
-// `factory/process/hangar_view.rs` poses them; its HEADS and PETAL constants match the points named here.
-// Frame (Z up): `rig` has the port's own origin, `head` turns about z at its own origin (the petal hinges about x there,
+// Mk1 a windsock, Mk2 a wind gauge's cups, Mk3 a radar dish, Mk4 a scanner bar, Mk5 one wind screen.
+// `factory/process/hangar_view.rs` poses them; its HEADS and SCREENS constants match the points named here.
+// Frame (Z up): `rig` has the port's own origin, `head` turns about z at its own origin (the screen hinges about x there,
 // standing up along +z with its inner face towards -y).
 import {box, cyl, pipe, solid, repeat, join} from './components.mjs';
 
@@ -105,13 +105,16 @@ const head = pick([
     repeat(5, (k) => box('slot' + k, [.075, .014, .030], [-.23 + k * .115, -.0385, .175], k === 2 ? 'poppy' : 'copper')),
     repeat(2, (k) => box('fin' + k, [.018, .10, .150], [k ? .335 : -.335, .005, .175], 'copper', .01)),
   ),
-  // One petal: a broad ivory blade with a poppy heart and a copper vein, its foot on the hinge.
+  // One wind screen: a framed panel with a glazed upper half and a ribbed foot on its hinge.
   () => join(
-    solid('blade', 'extrude2d([(-.20,0),(.20,0),(.40,.26),(.43,.42),(.30,.60),(0,.72),(-.30,.60),(-.43,.42),(-.40,.26)],-.016,.016) | rot(90,0,0)', 'ivory'),
-    solid('heart', 'extrude2d([(-.13,.05),(.13,.05),(.25,.28),(.22,.42),(0,.56),(-.22,.42),(-.25,.28)],-.021,.021) | rot(90,0,0)', 'poppy'),
-    box('vein', [.026, .050, .60], [0, 0, .31], 'copper'),
-    repeat(2, (k) => solid('side' + k, `box(.016,.047,.30) | move(0,0,.15) | rot(0,${k ? 38 : -38},0) | move(0,0,.13)`, 'copper')),
-    cyl('hinge', .030, .36, [0, 0, 0], 'petrol', 8, 'x'),
+    solid('panel', 'extrude2d([(-.44,.02),(.44,.02),(.33,.72),(-.33,.72)],-.012,.012) | rot(90,0,0)', 'ivory'),
+    solid('pane', 'extrude2d([(-.345,.30),(.345,.30),(.29,.65),(-.29,.65)],-.016,.016) | rot(90,0,0)', 'glass'),
+    repeat(2, (k) => solid('stile' + k, `box(.030,.040,.70) | rot(0,${k ? -8.9 : 8.9},0) | move(${k ? .378 : -.378},0,.37)`, 'steel')),
+    box('head', [.66, .040, .030], [0, 0, .712], 'steel'),
+    box('mid', [.76, .040, .030], [0, 0, .275], 'steel'),
+    box('mark', [.70, .030, .050], [0, 0, .20], 'poppy'),
+    box('foot', [.86, .040, .040], [0, 0, .035], 'steel'),
+    cyl('hinge', .030, .74, [0, 0, 0], 'petrol', 8, 'x'),
   ),
 ]);
 

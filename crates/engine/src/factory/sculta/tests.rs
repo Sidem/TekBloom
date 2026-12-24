@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::block::{SMELTER, STONE};
-use crate::factory::render::MESH_IDS;
+use crate::factory::render::{MESH_IDS, MESH_TINTS};
 use std::collections::BTreeSet;
 
 #[test]
@@ -48,6 +48,26 @@ fn tiers_past_the_last_use_the_last_and_unknown_blocks_have_none() {
     assert_eq!(body(SMELTER, 0).unwrap().id, meshes::bodies(SMELTER)[0].id);
     assert!(body(STONE, 0).is_none() && parts(STONE, 0).next().is_none() && anchors(STONE, 0).is_empty());
     assert_eq!(parts(SMELTER, 200).count(), meshes::parts(SMELTER).len());
+}
+
+#[test]
+fn every_item_model_has_usable_meshes_of_its_own() {
+    let mut blocks = BTreeSet::new();
+    for &block in meshes::ALL {
+        blocks.extend(meshes::bodies(block).iter().map(|m| m.id));
+    }
+    let mut seen = 0;
+    for id in 0..crate::item::ITEM_COUNT as u16 {
+        let Some(model) = item(ItemId(id)) else { continue };
+        seen += 1;
+        assert!(model.tint < MESH_TINTS && ItemId(id).as_block().is_none(), "item {id}");
+        for mesh in std::iter::once(model.body).chain(model.pieces.iter().map(|p| p.mesh)) {
+            assert!(mesh.id > 0 && mesh.id < MESH_IDS && !blocks.contains(&mesh.id), "item {id}: mesh {}", mesh.id);
+            assert!(mesh.size.iter().all(|v| v.is_finite() && *v > 0.0));
+        }
+        assert!(model.pieces.iter().all(|p| model.piece(p.name).is_some_and(|m| m.id == p.mesh.id)), "item {id}");
+    }
+    assert!(seen >= 10, "{seen} items");
 }
 
 #[test]
@@ -99,6 +119,7 @@ fn authored_meshes_stay_inside_their_footprint_and_belt_rails_inside_the_hit_hul
     use crate::factory::footprint::SINGLE;
     use crate::factory::process::spec;
 
+    let mut outside = Vec::new();
     for &block in meshes::ALL {
         let bodies = meshes::bodies(block);
         if block == BELT {
@@ -166,8 +187,14 @@ fn authored_meshes_stay_inside_their_footprint_and_belt_rails_inside_the_hit_hul
             let variants = meshes::variants(block).iter().flat_map(|(_, tiers)| tiers.iter());
             for mesh in bodies.iter().chain(variants) {
                 for p in aabb_corners(mesh.centre, mesh.size) {
-                    assert_inside(mesh.id, [1.0, 0.5, 0.5], p);
+                    check_inside(&mut outside, mesh.id, [1.0, 0.5, 0.5], p);
                 }
+            }
+            continue;
+        }
+        if block == crate::block::STREET {
+            for p in bodies.iter().flat_map(|mesh| aabb_corners(mesh.centre, mesh.size)) {
+                assert!(p[0].abs() <= 0.5 && p[1].abs() <= 2.0 + EDGE && p[2].abs() <= 0.5, "street lamp corner {p:?}");
             }
             continue;
         }
@@ -186,19 +213,27 @@ fn authored_meshes_stay_inside_their_footprint_and_belt_rails_inside_the_hit_hul
         let footprint = spec(block).map(|s| s.footprint).unwrap_or(SINGLE);
         // `Footprint::size` is `[width_x, depth_z, height_y]`, whereas mesh bounds are `[x, y, z]`.
         let [w, d, h] = footprint.size;
-        let half = [w, h, d].map(|v| f64::from(v) / 2.0);
+        let mut half = [w, h, d].map(|v| f64::from(v) / 2.0);
+        if matches!(block, crate::block::LOADING_DOCK | crate::block::UNLOADING_DOCK) {
+            // A dock is a gantry over the cars: it stands a little out at both sides of its cell and three high.
+            half = [0.8, 1.7, 0.6];
+        }
+        // The launch tower stands as tall as the rocket, its crane's hook swinging from the top.
+        let top = if block == crate::block::LAUNCH_SITE { 15.1 } else { half[1] + ABOVE };
         for (tier, mesh) in bodies.iter().enumerate() {
             for corner in aabb_corners(mesh.centre, mesh.size) {
-                assert_inside(mesh.id, half, corner);
+                check_under(&mut outside, mesh.id, half, top, corner);
             }
             for part in meshes::parts(block) {
                 let moving = &part[tier];
                 for corner in part_corners(moving) {
-                    assert_inside(moving.mesh.id, half, corner);
+                    check_under(&mut outside, moving.mesh.id, half, top, corner);
                 }
             }
         }
     }
+    outside.dedup_by_key(|(id, _)| *id);
+    assert!(outside.is_empty(), "outside their footprints (up to {ABOVE} above): {outside:#?}");
 }
 
 /// Straight-rail corners, in the cell frame `frame_geometry` uses, must sit in the original hit hull.
@@ -231,12 +266,16 @@ fn belt_inside_cell_and_hit_hull(tier: u8, mesh: &Mesh) {
     }
 }
 
-fn assert_inside(id: u32, half: [f64; 3], p: [f64; 3]) {
-    let inside = p[0].abs() <= half[0] + EDGE
-        && p[2].abs() <= half[2] + EDGE
-        && p[1] >= -half[1] - EDGE
-        && p[1] <= half[1] + ABOVE;
-    assert!(inside, "mesh {id} corner {p:?} outside footprint half {half:?} (up to {ABOVE} above)");
+fn check_inside(outside: &mut Vec<(u32, String)>, id: u32, half: [f64; 3], p: [f64; 3]) {
+    check_under(outside, id, half, half[1] + ABOVE, p);
+}
+
+/// [`check_inside`] with the height `top` a model may reach.
+fn check_under(outside: &mut Vec<(u32, String)>, id: u32, half: [f64; 3], top: f64, p: [f64; 3]) {
+    let inside = p[0].abs() <= half[0] + EDGE && p[2].abs() <= half[2] + EDGE && p[1] >= -half[1] - EDGE && p[1] <= top;
+    if !inside {
+        outside.push((id, format!("corner {p:?} outside half {half:?}")));
+    }
 }
 
 /// The eight corners of an axis-aligned mesh.
@@ -278,7 +317,7 @@ fn part_corners(moving: &Moving) -> Vec<[f64; 3]> {
         }
     };
     match mo.kind {
-        Kind::Spin => {
+        Kind::Spin | Kind::Sway => {
             for corner in aabb_corners(mesh.centre, mesh.size) {
                 let at = add(mo.pivot, corner);
                 let r = (at[0] - mo.pivot[0]).hypot(at[2] - mo.pivot[2]);
@@ -301,7 +340,23 @@ fn part_corners(moving: &Moving) -> Vec<[f64; 3]> {
                 }
             }
         }
-        Kind::Level => {
+        Kind::Turn | Kind::Rock => {
+            // The whole circle about its axis: along it the corner stays, across it goes round.
+            let k = mo.axis;
+            for corner in aabb_corners(mesh.centre, mesh.size) {
+                let along: f64 = (0..3).map(|i| corner[i] * k[i]).sum();
+                let r = (0..3).map(|i| (corner[i] - k[i] * along).powi(2)).sum::<f64>().sqrt();
+                for i in 0..3 {
+                    let wide = r * (1.0 - k[i] * k[i]).sqrt();
+                    for s in [-wide, wide] {
+                        let mut p = k.map(|v| v * along);
+                        p[i] += s;
+                        push(add(mo.pivot, p));
+                    }
+                }
+            }
+        }
+        Kind::Level | Kind::Run => {
             for d in [0.0, mo.amp] {
                 let centre = add(add(mo.pivot, mesh.centre), mo.axis.map(|v| v * d));
                 for corner in aabb_corners(centre, mesh.size) {

@@ -29,7 +29,7 @@ const MAX_PER_SPECIES = 256;
 
 const NAMES = [
   'u_viewProj', 'u_eye', 'u_skyLight', 'u_sunDir', 'u_direct', 'u_fogColor', 'u_fog', 'u_held',
-  'u_time', 'u_restDrop', 'u_headPivot', 'u_graze', ...SUN_UNIFORMS,
+  'u_time', 'u_restDrop', 'u_headPivot', 'u_poll', 'u_graze', ...SUN_UNIFORMS,
 ] as const;
 
 interface SpeciesGpu {
@@ -37,8 +37,9 @@ interface SpeciesGpu {
   instVbo: WebGLBuffer;
   indexCount: number;
   restDrop: number;
-  graze: [number, number, number, number];
+  graze: [number, number, number];
   headPivot: [number, number];
+  poll: [number, number];
   buf: Float32Array;
   count: number;
 }
@@ -110,6 +111,7 @@ export class AnimalPass {
         restDrop: poses.restDrop,
         graze: poses.graze,
         headPivot: m.headPivot,
+        poll: m.poll,
         buf: new Float32Array(MAX_PER_SPECIES * STRIDE),
         count: 0,
       };
@@ -179,8 +181,9 @@ export class AnimalPass {
     for (const s of this.species) {
       if (s.count === 0) continue;
       gl.uniform1f(u.u_restDrop, s.restDrop);
-      gl.uniform4f(u.u_graze, ...s.graze);
+      gl.uniform3f(u.u_graze, ...s.graze);
       gl.uniform2f(u.u_headPivot, s.headPivot[0], s.headPivot[1]);
+      gl.uniform2f(u.u_poll, s.poll[0], s.poll[1]);
       gl.bindVertexArray(s.vao);
       gl.drawElementsInstanced(gl.TRIANGLES, s.indexCount, gl.UNSIGNED_SHORT, 0, s.count);
       calls++;

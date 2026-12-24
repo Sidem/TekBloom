@@ -13,7 +13,7 @@
 //!
 //! To add a producer or consumer: a processor spec with a `compute` number (`process/specs.rs`); nothing here changes.
 
-use crate::block::tex;
+use crate::block::{tex, FIBRE_NODE};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Stack;
 use crate::math::{IVec3, Vec3};
@@ -23,8 +23,8 @@ use super::lines::wire;
 use super::pole::dist2;
 use super::power::{Power, FULL_SPEED};
 use super::process::{Processor, Status};
-use super::render::push_box;
-use super::{Factory, Machine};
+use super::render::push_mesh;
+use super::{sculta, Factory, Machine};
 
 /// Nodes this close (blocks between cell centres) are one grid.
 pub const LINK: i32 = 12;
@@ -230,13 +230,12 @@ impl Machine for Node {
         format!("{bar}\n{}", hud_stats(&chips).unwrap_or_default())
     }
 
-    /// A short post on a base, a cap and a lit tip.
+    /// Its Sculta body.
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, _: f64) {
-        let side = [tex::NODE_SIDE; 3];
-        push_box(out, rel + Vec3::new(0.0, -0.4, 0.0), 0.0, [0.52, 0.2, 0.52], 0.0, [tex::FRAME; 3], false);
-        push_box(out, rel + Vec3::new(0.0, -0.05, 0.0), 0.0, [0.2, 0.5, 0.2], 0.0, side, false);
-        push_box(out, rel + Vec3::new(0.0, 0.26, 0.0), 0.0, [0.36, 0.14, 0.36], 0.0, [tex::NODE_TOP; 3], false);
-        push_box(out, rel + Vec3::new(0.0, 0.42, 0.0), 0.0, [0.09, 0.2, 0.09], 0.0, [tex::FIBRE; 3], false);
+        if let Some(body) = sculta::body(FIBRE_NODE, 0) {
+            let at = rel + Vec3::new(body.centre[0], body.centre[1], body.centre[2]);
+            push_mesh(out, at, 0.0, 0.0, body.size, body.id, tex::MAT_METAL, 0);
+        }
     }
 }
 

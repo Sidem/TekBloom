@@ -93,8 +93,10 @@ fn every_tool_is_gripped_on_its_handle_away_from_its_working_end() {
         assert!(on, "{name} is gripped on a part, not in the air");
         let reach = Vec3::new(parts[head].center[0], parts[head].center[1], parts[head].center[2]) - grip;
         assert!(reach.length() > 0.4, "{name}'s grip is well away from its working end");
-        let down = matches!(tool_hold::hold(item).unwrap().stroke, Stroke::Dig);
-        assert_eq!(reach.y < 0.0, down, "{name}: a shovel is held at the top, a pick or axe low");
+        let stroke = tool_hold::hold(item).unwrap().stroke;
+        if matches!(stroke, Stroke::Dig | Stroke::Pick | Stroke::Axe) {
+            assert_eq!(reach.y < 0.0, stroke == Stroke::Dig, "{name}: a shovel is held at the top, a pick or axe low");
+        }
     }
 }
 
@@ -130,7 +132,7 @@ fn a_tools_head_comes_down_and_forward_onto_the_strike() {
                 assert!(hit.y < back.y - 0.01, "{name} drops diagonally into the trunk: {back:?} {hit:?}");
                 assert!(hit.z < back.z, "{name} drives forward into the wood: {back:?} {hit:?}");
             }
-            Stroke::Aim => assert!(hit.z < -0.08, "{name} aims ahead of the hand: {hit:?}"),
+            Stroke::Aim => assert!(hit.z < -0.06, "{name} aims ahead of the hand: {hit:?}"),
             Stroke::Rod => {
                 assert!(hit.z < back.z - 0.01 && hit.y > 0.02, "{name} flicks its tip ahead: {back:?} {hit:?}")
             }

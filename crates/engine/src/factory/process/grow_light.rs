@@ -5,15 +5,12 @@
 //! Designed to pair with `LOGIC-CTRL` clock + sky-light logic gates or a Power Breaker so players only draw 10 kW
 //! when natural sunlight is missing.
 
-use crate::block::{tex, GROW_LIGHT};
+use crate::block::GROW_LIGHT;
 use crate::farm::Farms;
-use crate::math::Vec3;
 use crate::world::World;
 
 use super::super::footprint::SINGLE;
 use super::super::power::NOT_WIRED;
-use super::super::render::push_box;
-use super::model::{part, Look, Part};
 use super::specs::{Energy, Pick, ProcessSpec, ProcessTier};
 use super::{Processor, Status};
 
@@ -38,19 +35,8 @@ pub(super) const GROW_LIGHT_SPEC: ProcessSpec = ProcessSpec {
     waiting: "Wire to power pole or logic breaker",
     map_colour: 0xe87ee0,
     compute: 0,
-    parts: &GROW_LIGHT_PARTS,
+    parts: &[],
 };
-
-/// Sleek aluminum suspended LED fixture (zero coplanar faces): mounting canopy, twin suspension rods, ribbed aluminum
-/// heat-sink housing, status lamp, and dynamic glowing diode lens strip.
-const GROW_LIGHT_PARTS: [Part; 6] = [
-    part([0.0, 0.44, 0.0], [0.42, 0.10, 0.24], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([-0.24, 0.28, 0.0], [0.05, 0.24, 0.05], Look::Tex([tex::STEEL; 3])),
-    part([0.24, 0.28, 0.0], [0.05, 0.24, 0.05], Look::Tex([tex::STEEL; 3])),
-    part([0.0, 0.12, 0.0], [0.84, 0.12, 0.46], Look::Tex([tex::STEEL, tex::MAT_GUNMETAL, tex::MAT_GUNMETAL])),
-    part([0.34, 0.12, 0.24], [0.08, 0.08, 0.04], Look::Lamp),
-    part([0.0, 0.02, 0.0], [0.1, 0.1, 0.1], Look::GrowLight),
-];
 
 impl Processor {
     /// Steps a Grow Light: sets `Status::Working` while powered and applies artificial daylight to nearby fields.
@@ -79,11 +65,4 @@ impl Processor {
             _ => "Switched off (0 kW)".to_string(),
         })
     }
-}
-
-/// Draws the bottom horticultural LED diode bar (glowing bright full-spectrum magenta when powered, dark glass off).
-pub(super) fn draw_grow_light(p: &Processor, out: &mut Vec<f32>, pivot: Vec3) {
-    let on = p.status == Status::Working && p.speed > 0;
-    let tex = if on { [tex::GROW_DIODE; 3] } else { [tex::CAB_GLASS; 3] };
-    push_box(out, pivot, 0.0, [0.76, 0.07, 0.38], 0.0, tex, on);
 }

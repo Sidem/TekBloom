@@ -26,6 +26,8 @@ pub const MESH_SHIFT: u32 = 13;
 /// Mesh ids run 1..MESH_IDS: ten bits in the packed record (`box_pack`, word 6 bits 20..29), and `MODE_LIGHT` stays an
 /// exact integer in its f32 (below 2^24) up to id 1023.
 pub(crate) const MESH_IDS: u32 = 1024;
+/// A mesh's tint is below this: the ten bits of a texture layer.
+pub(crate) const MESH_TINTS: u16 = 1024;
 /// Bit shift in `MODE_LIGHT` for a belt top's shader-driven scroll speed (`tier + 1` in bits 10..=12; 0 = static scroll).
 const BELT_SCROLL_SHIFT: u32 = 10;
 const LIGHT_MASK: u32 = 0xff << 2;
@@ -82,11 +84,11 @@ pub fn push_box(out: &mut Vec<f32>, c: Vec3, yaw: f32, s: [f32; 3], scroll: f32,
 
 /// A rigid authored mesh using the same instance transform and lighting as a box. `texture` gives its surface grain;
 /// `tint` picks the colour of its tier and status-lamp materials (tier in bits 0..=2, lamp state in bits 3..=4: 0 off,
-/// 1 working, 2 output full, 3 a problem; `render/box-glsl.ts`), carried in the side texture layer a mesh doesn't use.
+/// 1 working, 2 output full, 3 a problem) and of its dye (bits 5..=9, `dyes` in `mesh-palette.json`; `render/box-glsl.ts`), carried in the side texture layer a mesh doesn't use.
 #[allow(clippy::too_many_arguments)]
 pub fn push_mesh(out: &mut Vec<f32>, c: Vec3, yaw: f32, pitch: f32, size: [f32; 3], id: u32, texture: u16, tint: u16) {
     debug_assert!((1..MESH_IDS).contains(&id));
-    debug_assert!(tint < 32, "mesh tint is 5 bits");
+    debug_assert!(tint < MESH_TINTS, "mesh tint is 10 bits");
     push_box(out, c, yaw, size, 0.0, [texture, tint, texture], false);
     let rec = out.len() - INSTANCE_FLOATS;
     out[rec + PITCH] = pitch;

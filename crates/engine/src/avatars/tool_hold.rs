@@ -89,11 +89,11 @@ pub(super) fn hold(held: ItemId) -> Option<Hold> {
         return Some(Hold { grip: [0.0, -0.39, 0.0], stroke: Stroke::Rod, size: ROD_SIZE });
     }
     let (grip, stroke) = match tools::tool(held)?.kind {
-        ToolKind::Pickaxe => ([0.0, -0.38, 0.0], Stroke::Pick),
-        ToolKind::Axe => ([0.0, -0.38, 0.0], Stroke::Axe),
+        ToolKind::Pickaxe => ([0.0, -0.34, 0.0], Stroke::Pick),
+        ToolKind::Axe => ([0.0, -0.34, 0.0], Stroke::Axe),
         // Just below the T-handle.
         ToolKind::Shovel => ([0.0, 0.3, 0.0], Stroke::Dig),
-        // On the rubber wrap of one arm, by the elbow (`item_models/wear.rs` BLADERANG_MODEL).
+        // On the rubber wrap of one arm, by the elbow (`tools/sculta/items/tools.mjs`).
         ToolKind::Bladerang => ([-0.228, -0.01, 0.129], Stroke::Sweep),
         ToolKind::Flamethrower => ([-0.24, 0.04, 0.0], Stroke::Aim),
         ToolKind::PaintSprayer => ([-0.24, -0.06, 0.0], Stroke::Aim),

@@ -12,6 +12,20 @@ fn pigment(i: usize) -> ItemId {
     ItemId(item::PIGMENT_BLUE.0 + i as u16)
 }
 
+/// A mound of pigment is drawn in its concrete's very colour: the palette's `dyes` list, which its mesh's tint points
+/// into, repeats `HUES` (the mesh pack's build cannot read Rust).
+#[test]
+fn a_pigments_mound_wears_the_colour_of_its_hue() {
+    let palette = include_str!("../../../../../web/src/art/mesh-palette.json");
+    let list = palette.split_once("\"dyes\": {").unwrap().1.split_once('}').unwrap().0;
+    let dyes: Vec<&str> = list.split('#').skip(1).map(|s| &s[..6]).collect();
+    for (i, hue) in HUES.iter().enumerate() {
+        let tint = crate::factory::sculta::item(pigment(i)).expect("a mound").tint;
+        let [r, g, b] = hue.map(|v| v as u8);
+        assert_eq!(dyes[usize::from(tint >> 5)], format!("{r:02X}{g:02X}{b:02X}"), "{}", item::name(pigment(i)));
+    }
+}
+
 /// What the ground gives and the pumpjack fills: the only things a player does not make from something else.
 fn raw() -> HashSet<ItemId> {
     let ground = [

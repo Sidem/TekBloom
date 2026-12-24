@@ -108,15 +108,16 @@ void main() {
   if (${part(PART.legL, PART.legR)}) {
     vec2 cyc = part == ${PART.legR} ? legR : legL;
     // Sitting, the knees come up in front and the feet stand on the floor.
-    bend(pos, norm, ${f(JOINT.knee)}, -walk * (0.12 + 1.0 * cyc.y) - sit * 1.5);
-    bend(pos, norm, 0.1, -1.2 * sleep); // toes under the blanket
-    float hip = walk * 0.5 * cyc.x + walk * 0.12 * cyc.y + sit * 1.98;
+    bend(pos, norm, ${f(JOINT.knee)}, -walk * (0.12 + 1.0 * cyc.y) - sit * 1.55);
+    bend(pos, norm, 0.09, -1.2 * sleep); // toes under the blanket
+    float hip = walk * 0.5 * cyc.x + walk * 0.12 * cyc.y + sit * 2.2;
     pos.xy = vec2(0.0, ${f(JOINT.hip)}) + rot2(pos.xy - vec2(0.0, ${f(JOINT.hip)}), hip);
     norm.xy = rot2(norm.xy, hip);
   } else if (part == ${PART.skirt}) {
     // The skirt swings a little with the steps and lies over the lap when sitting.
-    float below = smoothstep(0.78, 0.45, pos.y);
+    float below = smoothstep(0.92, 0.55, pos.y);
     float swing = below * (walk * 0.16 * legR.x * sign(pos.z) + sit * 1.62);
+    pos.x *= 1.0 - 0.6 * sit * below;
     pos.xy = vec2(0.0, ${f(JOINT.hip)}) + rot2(pos.xy - vec2(0.0, ${f(JOINT.hip)}), swing);
     norm.xy = rot2(norm.xy, swing);
   } else if (${part(PART.armL, PART.armR)}) {
@@ -179,10 +180,10 @@ void main() {
     if (zone == ${ZONE.blanket}) pos.y *= 1.0 + 0.04 * breathe;
   } else {
     // Sitting drops the hips to the floor; walking bobs, twice a cycle.
-    pos.y += -sit * 0.53 + walk * 0.016 * cos(phase * 4.0 * PI) - walk * 0.012;
+    pos.y += -sit * 0.68 + walk * 0.016 * cos(phase * 4.0 * PI) - walk * 0.012;
     // Lying on the back, head towards -X.
     float lie = sleep * 0.5 * PI;
-    pos.xy = rot2(pos.xy - vec2(0.0, 0.8 * sleep), lie) + vec2(0.0, 0.2 * sleep);
+    pos.xy = rot2(pos.xy - vec2(0.0, 0.9 * sleep), lie) + vec2(0.0, 0.2 * sleep);
     norm.xy = rot2(norm.xy, lie);
   }
   pos *= has ? i_self.x : 0.0;
@@ -227,34 +228,41 @@ const vec3 HAIR[6] = vec3[6](
   vec3(0.13, 0.11, 0.11), vec3(0.27, 0.18, 0.12), vec3(0.45, 0.28, 0.15),
   vec3(0.66, 0.35, 0.16), vec3(0.83, 0.67, 0.40), vec3(0.72, 0.70, 0.67));
 
+// Whether a point of the skull lies above the hairline: across the brow, over the ears and down to the nape. The hair's
+// own shape starts a little higher, so its edge never shows.
+bool haired(vec3 p) {
+  return abs(p.z) < 0.0745 && p.y > 1.612 - 0.036 * smoothstep(0.055, 0.0, p.x) - 0.11 * smoothstep(-0.028, -0.05, p.x);
+}
+
 vec3 rgb(uint c) { return vec3(uvec3(c >> 16u, c >> 8u, c) & 255u) / 255.0; }
 
 vec3 coat(int part, float y, vec3 cloth, vec3 accent, bool stripes, bool inside) {
   vec3 c = cloth;
   bool arm = ${part(PART.armL, PART.armR)};
-  if (stripes && part != ${PART.skirt}) c = mix(c, accent, step(0.62, fract(y * 13.0)) * 0.85);
-  if (arm) return mix(c, accent, step(y, 0.715));                              // cuffs
-  if (part == ${PART.skirt}) return mix(c, accent, smoothstep(0.345, 0.335, y)) * (inside ? 0.35 : 1.0); // its hem and lining
-  c = mix(c, accent, step(1.135, y) + step(y, 0.63));                          // collar and hem
-  return mix(c, vec3(0.20, 0.15, 0.11), step(0.80, y) * step(y, 0.85));        // belt
+  if (stripes && part != ${PART.skirt}) c = mix(c, accent, step(0.72, fract(y * 17.0)) * 0.7);
+  if (arm) return mix(c, accent, step(y, 0.835));                              // cuffs
+  if (part == ${PART.skirt}) return mix(c, accent, smoothstep(0.392, 0.384, y)) * (inside ? 0.35 : 1.0); // its hem and lining
+  c = mix(c, accent, step(y, 0.742));                                         // hem
+  return mix(c, vec3(0.20, 0.15, 0.11), step(0.955, y) * step(y, 0.999));      // belt
 }
 
 void main() {
   int part = v_kind.x, zone = v_kind.y;
   uint flags = v_look.w;
   vec3 cloth = rgb(v_look.x), accent = rgb(v_look.z), c;
-  if (zone == ${ZONE.skin}) c = SKIN[int(flags & 7u)];
+  bool hair = part == ${PART.head} && zone == ${ZONE.skin} && ((flags >> 6u) & 3u) != 3u && haired(v_local);
+  if (zone == ${ZONE.skin} && !hair) c = SKIN[int(flags & 7u)];
   else if (zone == ${ZONE.coat}) {
-    bool inside = v_local.y < 0.305 && length(v_local.xz / vec2(0.2, 0.235)) < 0.96;
+    bool inside = v_local.y < 0.352 && length(v_local.xz / vec2(0.196, 0.228)) < 0.96;
     c = coat(part, v_local.y, cloth, accent, (flags & 8192u) != 0u, inside);
   }
   else if (zone == ${ZONE.legs}) c = rgb(v_look.y);
   else if (zone == ${ZONE.shoe}) c = vec3(0.25, 0.18, 0.13);
-  else if (zone == ${ZONE.hair}) c = HAIR[int((flags >> 3u) & 7u)];
-  else if (zone == ${ZONE.eye}) c = mix(vec3(0.10, 0.08, 0.08), SKIN[int(flags & 7u)] * 0.6, v_lid);
-  else if (zone == ${ZONE.mouth}) c = SKIN[int(flags & 7u)] * vec3(0.62, 0.36, 0.36);
-  else if (zone == ${ZONE.straw}) c = mix(vec3(0.85, 0.70, 0.40), accent, step(1.525, v_local.y) * step(v_local.y, 1.56));
-  else if (zone == ${ZONE.cap}) c = mix(accent, cloth, step(1.51, v_local.y));
+  else if (hair || zone == ${ZONE.hair}) c = HAIR[int((flags >> 3u) & 7u)];
+  else if (zone == ${ZONE.eye}) c = mix(vec3(0.17, 0.11, 0.08), SKIN[int(flags & 7u)] * 0.6, v_lid);
+  else if (zone == ${ZONE.mouth}) c = SKIN[int(flags & 7u)] * vec3(0.74, 0.50, 0.46);
+  else if (zone == ${ZONE.straw}) c = mix(vec3(0.85, 0.70, 0.40), accent, step(1.635, v_local.y) * step(v_local.y, 1.66));
+  else if (zone == ${ZONE.cap}) c = mix(accent, cloth, step(1.647, v_local.y));
   else if (zone == ${ZONE.leather}) c = vec3(0.43, 0.29, 0.18);
   else if (zone == ${ZONE.wood}) c = vec3(0.62, 0.45, 0.27) * (0.86 + 0.14 * step(0.14, fract(v_local.y * 15.0)));
   else if (zone == ${ZONE.clay}) c = v_norm.y > 0.6 ? vec3(0.83, 0.66, 0.38) : vec3(0.60, 0.34, 0.24);

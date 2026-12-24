@@ -9,6 +9,7 @@ use crate::factory::smoke::{self, SmokeTrack};
 use crate::math::{anim_sin, Vec3};
 
 use super::model::{lamp, local, local_sc, DIR_SC};
+use super::pose::{about, axes, point};
 use super::{Processor, Status};
 use crate::factory::sculta::{anchors, body, parts, AnchorKind, Kind};
 
@@ -18,6 +19,7 @@ const ANCHOR_KEY: u8 = 0x80;
 /// Draw the Sculta body if the block has one; the caller then skips its textured casing parts.
 pub(super) fn draw_static(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32) -> bool {
     let Some(body) = body(p.spec.block, p.tier) else { return false };
+    let body = if p.is_compact() { body.scaled([super::pump::COMPACT as f32; 3]) } else { body };
     let (s, c) = DIR_SC[p.dir as usize & 3];
     push_mesh(out, local_sc(centre, s, c, body.centre), yaw, 0.0, body.size, body.id, tex::MAT_METAL, tint(p, false));
     true
@@ -51,31 +53,50 @@ pub(super) fn draw_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
     let lit = tint(p, true);
     for part in parts(p.spec.block, p.tier) {
         let (m, mo) = (part.mesh, part.motion);
+        if mo.live && !working {
+            continue;
+        }
         let [x, y, z] = m.centre;
         for copy in 0..mo.copies {
             let wave = anim_sin(clock * mo.rate + f64::from(copy) * mo.stagger);
+            let quarter = usize::from(copy) * 4 / usize::from(mo.copies);
+            if matches!(mo.kind, Kind::Turn | Kind::Rock) {
+                let angle = match mo.kind {
+                    Kind::Turn => (clock * mo.rate + f64::from(copy) * mo.stagger) % std::f64::consts::TAU,
+                    _ if working => mo.base + mo.amp * wave,
+                    _ => mo.rest,
+                };
+                let frame = axes(p.dir + quarter as u8);
+                m.push(out, centre + point(frame, mo.pivot), about(frame, mo.axis, angle), lit);
+                continue;
+            }
             // The part's turn about the vertical, its pitch, and its mesh centre from the pivot after both.
             let (turn, pitch, off) = match mo.kind {
-                Kind::Spin => {
-                    let angle = clock * mo.rate;
+                Kind::Spin | Kind::Sway => {
+                    let angle = match mo.kind {
+                        Kind::Spin => clock * mo.rate,
+                        _ if working => mo.base + mo.amp * wave,
+                        _ => mo.rest,
+                    };
                     let (sa, ca) = angle.sin_cos();
                     (angle as f32, 0.0, [ca * x - sa * z, y, sa * x + ca * z])
-                }
-                Kind::Slide => {
-                    let d = if working { mo.amp * wave } else { mo.rest };
-                    (0.0, 0.0, [x + mo.axis[0] * d, y + mo.axis[1] * d, z + mo.axis[2] * d])
-                }
-                Kind::Level => {
-                    let d = mo.amp * f64::from(p.out.fullness()) / 100.0;
-                    (0.0, 0.0, [x + mo.axis[0] * d, y + mo.axis[1] * d, z + mo.axis[2] * d])
                 }
                 Kind::Hinge => {
                     let pitch = if working { mo.base + mo.amp * wave } else { mo.rest } as f32;
                     let (sp, cp) = f64::from(pitch).sin_cos();
                     (0.0, pitch, [x, cp * y - sp * z, sp * y + cp * z])
                 }
+                // Along its axis.
+                _ => {
+                    let d = match mo.kind {
+                        Kind::Level => mo.amp * f64::from(p.bulk().map_or(p.out.fullness(), |b| b.fullness())) / 100.0,
+                        Kind::Run => mo.amp * (clock * mo.rate + f64::from(copy) * mo.stagger).fract(),
+                        _ if working => mo.amp * wave,
+                        _ => mo.rest,
+                    };
+                    (0.0, 0.0, [x + mo.axis[0] * d, y + mo.axis[1] * d, z + mo.axis[2] * d])
+                }
             };
-            let quarter = usize::from(copy) * 4 / usize::from(mo.copies);
             let (rs, rc) = DIR_SC[quarter & 3];
             let around = local_sc(Vec3::new(0.0, 0.0, 0.0), rs, rc, [0, 1, 2].map(|a| mo.pivot[a] + off[a]));
             let at = local_sc(centre, s, c, [around.x, around.y, around.z]);

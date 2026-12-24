@@ -33,7 +33,7 @@ use super::{Energy, Extra, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 mod view;
 
-pub(super) use view::draw as draw_jack;
+pub(super) use view::{draw as draw_jack, COMPACT};
 
 #[cfg(test)]
 mod tests;
@@ -129,14 +129,10 @@ pub const PUMPJACK_SPEC: ProcessSpec = ProcessSpec {
     parts: &PARTS,
 };
 
-/// The whole machine, still and moving, is drawn by `view.rs` from this part (its box is the footprint).
-///
-/// The slab under it is the tier's band (`Look::Band`: the Mk studs on its sides, its stripe in the kit's colour), a hair
-/// outside the concrete pad `view.rs` lays; a one-block pumpjack from an old save has no room for it (`model.rs`).
-const PARTS: [Part; 2] = [
-    part([0.0, -1.44, 0.0], [1.9, 0.12, 2.9], Look::Band(tex::CONCRETE)),
-    part([0.0, 0.0, 0.0], [2.0, 3.0, 3.0], Look::Jack),
-];
+/// The slab under its Sculta body is the tier's band (`Look::Band`: the Mk studs on its sides, its stripe in the kit's
+/// colour), which a one-block pumpjack from an old save has no room for (`model.rs`); `view.rs` draws what moves.
+const PARTS: [Part; 2] =
+    [part([0.0, -1.44, 0.0], [1.9, 0.12, 2.9], Look::Band(tex::CONCRETE)), part([0.0; 3], [0.0; 3], Look::Jack)];
 
 /// Deterministic associated gas-to-oil ratio for an oil deposit: 1 raw gas barrel per `2..=4` crude oil barrels.
 pub fn associated_gas_ratio(key: DepositKey) -> u32 {

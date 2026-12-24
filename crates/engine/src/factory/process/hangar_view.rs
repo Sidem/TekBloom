@@ -1,7 +1,7 @@
 //! What stands and moves on a drone port's deck (`hangar.rs`): the masts with their status lamps, one moving head a Mk
-//! (windsock, wind gauge, radar dish, scanner bar, the petals of the flower), and where its drones wait. The meshes are
+//! (windsock, wind gauge, radar dish, scanner bar, the wind screens), and where its drones wait. The meshes are
 //! attachments of the Sculta recipe (`tools/sculta/drone-components.mjs`), whose measures the constants here match.
-//! Presentation only: the wind and the turns come from the render clock, the petals ease in `Processor::display_turn`
+//! Presentation only: the wind and the turns come from the render clock, the screens ease in `Processor::display_turn`
 //! (a port shows no product), the parked drones are the fleet at home, drawn by `drone_view.rs`.
 
 use std::f64::consts::{FRAC_PI_4, TAU};
@@ -20,15 +20,15 @@ use super::Processor;
 const DECK: f64 = 0.23;
 /// Where the heads of Mk1 to Mk4 turn, in the machine's frame (front towards +z).
 const HEADS: [[f64; 3]; 4] = [[1.37, 1.26, -1.37], [1.37, 1.26, -1.37], [1.37, 1.05, -1.37], [1.06, 0.845, 1.06]];
-/// The petals' hinges: how many, how far out and how high.
-const PETALS: usize = 8;
+/// The wind screens' hinges: how many, how far out and how high.
+const SCREENS: usize = 8;
 const HINGE: (f64, f64) = (1.33, 0.262);
-/// How far a petal leans in when the flower is shut and open, in radians. Every other one leans a little more, so
+/// How far a screen leans in when the port is shut and open, in radians. Every other one leans a little more, so
 /// neighbours pass over each other.
 const SHUT: f64 = 0.72;
 const OPEN: f64 = -0.16;
 const WEAVE: f64 = 0.07;
-/// Radians a second a powered dish or scanner turns, and how much of its way a petal goes in a second.
+/// Radians a second a powered dish or scanner turns, and how much of its way a screen goes in a second.
 const SWEEP: f64 = 0.8;
 const UNFOLD: f64 = 0.9;
 /// The longest step one frame may move them, in seconds (a port back in sight doesn't jump).
@@ -45,7 +45,7 @@ const BERTHS: [&[[f64; 2]]; 5] = [
 const RING: [[f64; 2]; 8] =
     [[-0.95, 0.95], [0.95, 0.95], [-0.95, -0.95], [0.95, -0.95], [0.0, 0.95], [0.0, -0.95], [-0.95, 0.0], [0.95, 0.0]];
 /// How high a waiting drone's middle is over the deck, and a cargo drone's, which stands on its crate.
-const PARKED: f64 = 0.13;
+const PARKED: f64 = 0.15;
 const PARKED_CARGO: f64 = 0.48;
 
 pub(super) fn draw_port(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
@@ -60,8 +60,8 @@ pub(super) fn draw_port(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f3
             let goal = if p.port().is_some_and(|(_, port)| port.busy) { 1.0 } else { 0.0 };
             open + (goal - open).clamp(-UNFOLD * dt, UNFOLD * dt)
         });
-        for k in 0..PETALS {
-            let (foot, axes) = petal(k, open);
+        for k in 0..SCREENS {
+            let (foot, axes) = screen(k, open);
             head.push(out, centre + foot, axes, lit);
         }
         return;
@@ -81,9 +81,9 @@ fn windsock(time: f64) -> f64 {
     0.6 + 0.30 * anim_sin(time * 0.31) + 0.10 * anim_sin(time * 1.7)
 }
 
-/// The hinge of petal `k` from the port's middle and its axes, `open` 0 (a bud) to 1 (upright, leaning out a little). Its
+/// The hinge of screen `k` from the port's middle and its axes, `open` 0 (shut) to 1 (upright, leaning out a little). Its
 /// inner face (+z) looks at the middle.
-fn petal(k: usize, open: f64) -> (Vec3, [Vec3; 3]) {
+fn screen(k: usize, open: f64) -> (Vec3, [Vec3; 3]) {
     let (s, c) = (k as f64 * FRAC_PI_4).sin_cos();
     let (inward, up) = (Vec3::new(-s, 0.0, -c), Vec3::new(0.0, 1.0, 0.0));
     let lean = SHUT + (OPEN - SHUT) * open + if k % 2 == 1 { WEAVE } else { 0.0 };

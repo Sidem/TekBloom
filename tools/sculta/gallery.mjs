@@ -3,6 +3,12 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {initSync,Game} from '../../web/src/wasm/engine.js';
+const yard = process.argv.find((a) => a.startsWith('--yard='));
+if (yard) {
+  const {writeYard} = await import('./gallery-yard.mjs');
+  writeYard(yard.slice(7));
+  process.exit(0);
+}
 if (process.argv.includes('--workshop')) {
   const {writeWorkshopGallery} = await import('./gallery-workshop.mjs');
   writeWorkshopGallery();
