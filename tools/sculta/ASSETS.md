@@ -79,9 +79,9 @@ the filter was revised to be immediately distinguishable from the splitter and a
 - [~] Sensor · `factory/sensor/view.rs` · field instrument in a petrol case (1,284 triangles) whose lid is the sign of its mode; a caged `lens` (144) is green for yes and red for no, a `needle` (32) shows the reading on both sides of the dial, a `lever` (120) stands on a switch and an `antenna` (196) carries the colour of its radio channel; user review and visual/GPU gate pending
 - [~] Logic Bench · `factory/process/bench/view.rs` · timber workbench with patch cables, valves, drawers and a work lamp (2,268 triangles); every post shows its letter and a `lamp` (88), a program `drum` (492) turns once a run, and the strip of 16 lights along the front fills green or stops red; user review and visual/GPU gate pending
 - [~] Drone Port Mk1–Mk5 · `factory/process/hangar_view.rs` · timber stage with a windsock, steel pad with a wind gauge, charging deck with a radar dish, carrier deck with a control cab and scanner bar, and a flower whose eight petals open when drones leave (1,420–2,184 triangles/Mk, `rig` 336–1,380, `head` 120–340); drones at home wait on the deck; the drones' own models are still boxes; user review and visual/GPU gate pending
-- [ ] Upgrader
-- [ ] Recycler
-- [ ] Glass Kiln
+- [~] Upgrader · `factory/process/upgrader/view.rs` · a revolver press over a round table (2,100 triangles): the `turret` (696) swings the `head` (284) in the colour of each step's kit over the piece, which leaves the press a Mk higher; four `jaw`s (56) grip it and two `arm`s (188) reach in; user review and visual/GPU gate pending
+- [~] Recycler · `factory/process/recycler/view.rs` · a hungry face under a red hopper (1,624 triangles): the `eyes` (192) are its status lamp, two toothed `roll`s (356) pull the items under, a `wheel` (400) turns with them and coins slide out of its mouth into a tray that fills; user review and visual/GPU gate pending
+- [~] Glass Kiln · `factory/process/kiln/view.rs` · brick beehive with a crooked chimney (1,996 triangles), a `glow` (40) in its arch and a blow`pipe` (96) on a fork; the `gather` (168) on its end grows with every batch of glass, clay is fired without it; user review and visual/GPU gate pending
 - [ ] Weather Station
 - [ ] Seismic Thumper Mk1–Mk3
 - [ ] Site Grader

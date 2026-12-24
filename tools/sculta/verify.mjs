@@ -24,6 +24,8 @@ import {verifyPower} from './verify-power.mjs';
 import {powerFamilies} from './gallery-power.mjs';
 import {verifyControl} from './verify-control.mjs';
 import {controlFamilies} from './gallery-control.mjs';
+import {verifyWorkshop} from './verify-workshop.mjs';
+import {workshopFamilies} from './gallery-workshop.mjs';
 const w=initSync({module:fs.readFileSync('web/src/wasm/engine_bg.wasm')});
 for(const name of ['Research','Gallery']){
   const g=Game.load(zlib.gunzipSync(fs.readFileSync('artifacts/sculta/TekBloom-Mk-'+name+'.ocworld')),4);
@@ -45,8 +47,8 @@ for(const name of ['Research','Gallery']){
     while(g.next_static_box_event())collect(g.static_box_ptr(),g.static_box_count(),staticIds,false,true);
     collect(g.mesh_instance_ptr(),g.mesh_instance_count(),dynamicIds,true);
   }
-  const stat=recipes.filter(a=>a.part==='body'&&!['lift','underpass',...routerFamilies,...starterFamilies,...starterPowerFamilies,...campFamilies,...industryFamilies,...waterFamilies,...earthworksFamilies,...powerFamilies,...controlFamilies].includes(a.family));
-  const dyn=recipes.filter(a=>a.motion&&!starterFamilies.includes(a.family)&&!starterPowerFamilies.includes(a.family)&&!campFamilies.includes(a.family)&&!industryFamilies.includes(a.family)&&!waterFamilies.includes(a.family)&&!earthworksFamilies.includes(a.family)&&!powerFamilies.includes(a.family)&&!controlFamilies.includes(a.family));
+  const stat=recipes.filter(a=>a.part==='body'&&!['lift','underpass',...routerFamilies,...starterFamilies,...starterPowerFamilies,...campFamilies,...industryFamilies,...waterFamilies,...earthworksFamilies,...powerFamilies,...controlFamilies,...workshopFamilies].includes(a.family));
+  const dyn=recipes.filter(a=>a.motion&&!starterFamilies.includes(a.family)&&!starterPowerFamilies.includes(a.family)&&!campFamilies.includes(a.family)&&!industryFamilies.includes(a.family)&&!waterFamilies.includes(a.family)&&!earthworksFamilies.includes(a.family)&&!powerFamilies.includes(a.family)&&!controlFamilies.includes(a.family)&&!workshopFamilies.includes(a.family));
   for(const a of stat)assert(staticIds.has(a.id),'Missing static '+a.name);
   for(const a of dyn)assert(dynamicIds.has(a.id),'Missing dynamic '+a.name);
   for(const a of stat.filter(a=>a.family==='belt'))
@@ -133,6 +135,7 @@ verifyWater(w);
 verifyEarthworks(w);
 verifyPower(w);
 verifyControl(w);
+verifyWorkshop(w);
 // The real engine's item ABI, selected-hand stream, dropped entity stream and riding items must preserve mesh IDs.
 const g=Game.new_creative(42,4);
 const step=n=>{for(let i=0;i<n;i++){

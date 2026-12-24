@@ -99,8 +99,8 @@ fn petal(k: usize, open: f64) -> (Vec3, [Vec3; 3]) {
 }
 
 impl Processor {
-    /// Steps the eased value a port keeps for its moving head: `next(value, seconds)`.
-    fn eased(&self, time: f64, next: impl Fn(f64, f64) -> f64) -> f64 {
+    /// Steps the value a machine without a product display keeps for its moving part: `next(value, seconds)`.
+    pub(super) fn eased(&self, time: f64, next: impl Fn(f64, f64) -> f64) -> f64 {
         let (last, value) = self.display_turn.get();
         let value = next(f64::from(value), (time - last).clamp(0.0, MAX_STEP));
         self.display_turn.set((time, value as f32));

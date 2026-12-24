@@ -30,7 +30,6 @@ mod gas;
 mod grader;
 mod icon_frame;
 mod industry;
-mod kiln;
 mod larder;
 mod livestock;
 mod machines;
@@ -40,6 +39,7 @@ mod placed;
 mod plants;
 mod shapes;
 mod space;
+mod sprayer;
 mod stock;
 pub use fish::ROD_REEL;
 pub use stock::is_heap;
@@ -396,7 +396,7 @@ fn parts_uncached(item: ItemId) -> &'static [Part] {
                 street::parts,
                 thumper::parts,
                 grader::parts,
-                kiln::parts,
+                sprayer::parts,
                 belts::parts,
                 machines::parts,
                 placed::parts,

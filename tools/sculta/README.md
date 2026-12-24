@@ -59,6 +59,8 @@ Hoist Winches round 40-block shafts, and Silos from empty to full.
 to full and one feeding a winch, Power Breakers closed, open and on a signal channel, and two wired Long-Distance Poles.
 `npm run art:gallery -- --control` writes `TekBloom-Control.ocworld`: Sensors in all nine modes on and off and in a wired
 chain, Logic Benches idle, stopped and solved, and Drone Ports Mk1–Mk5 with drones at home, out building and without power.
+`npm run art:gallery -- --workshop` writes `TekBloom-Workshop.ocworld`: Upgraders raising a pole, a smelter and a drone port,
+Recyclers eating, full and without power, and belt-fed Glass Kilns in five colours, firing clay and out of fuel.
 Moving meshes have a stream of their own (`mesh_instance_ptr`, not `instance_ptr`); cached hulls come from `static_box_ptr`.
 For a belt-focused spawn view, use `node tools/sculta/gallery.mjs --belts` and
 import `TekBloom-Belt-Gallery.ocworld` from `artifacts/sculta/`.

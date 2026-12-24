@@ -10,7 +10,7 @@ use crate::block::{tex, GLASS_KILN};
 use crate::recipes::Category;
 
 use super::super::footprint::SINGLE;
-use super::model::{part, round, Look, Part};
+use super::model::{part, Look, Part};
 use super::specs::{Energy, Pick, ProcessSpec, ProcessTier};
 
 pub(super) const GLASS_KILN_SPEC: ProcessSpec = ProcessSpec {
@@ -29,31 +29,14 @@ pub(super) const GLASS_KILN_SPEC: ProcessSpec = ProcessSpec {
     parts: &KILN_PARTS,
 };
 
-const KILN_BRICK: [u16; 3] = [tex::KILN_TOP, tex::KILN_SIDE, tex::MAT_GUNMETAL];
-
-/// Firebrick glassblowing kiln with cast-iron hearth, arched crucible window (`Look::Fire`), chimney with smoke
-/// (`Look::Smoke`), product display shelf (`Look::Product`), brass damper knob and status lamp.
-const KILN_PARTS: [Part; 10] = [
-    // Cast-iron hearth plinth.
-    part([0.0, -0.43, 0.0], [0.94, 0.14, 0.94], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    // Firebrick kiln body.
-    part([0.0, -0.06, -0.04], [0.84, 0.60, 0.80], Look::Tex(KILN_BRICK)),
-    // Upper tapered refractory crown (y = 0.24 .. 0.36, z = -0.40 .. +0.28).
-    round([0.0, 0.30, -0.06], [0.68, 0.12, 0.68], Look::Tex(KILN_BRICK)),
-    // Cast-iron chimney flue (y = 0.36 .. 0.48) & smoke vent.
-    round([-0.20, 0.42, -0.22], [0.18, 0.12, 0.18], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([-0.20, 0.56, -0.22], [0.45, 0.0, 0.0], Look::Smoke),
-    // Front iron arch frame around the molten-glass crucible window.
-    part([0.0, -0.08, 0.37], [0.54, 0.36, 0.08], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    // Glowing crucible window (dark soot when idle, warm molten glow when working).
-    part([0.0, -0.10, 0.415], [0.40, 0.24, 0.04], Look::Fire(tex::SOOT)),
-    // Brass damper valve on the right side.
-    part([0.44, -0.06, 0.04], [0.06, 0.12, 0.12], Look::Tex([tex::MAT_BRASS; 3])),
-    // Product display standing flush on the crown (y = 0.36 .. 0.72), clear of the chimney from every angle.
-    part([0.08, 0.54, 0.06], [0.36, 0.36, 0.36], Look::Product),
-    // Status lamp on the front-right shoulder (y = 0.24 .. 0.32, z = 0.285 .. 0.355, clear of the crown).
-    part([0.34, 0.28, 0.32], [0.10, 0.08, 0.07], Look::Lamp),
+/// The Sculta beehive (boxed here for the display's sake), what moves at it, and the product on its cap.
+const KILN_PARTS: [Part; 3] = [
+    part([0.0, -0.055, -0.07], [0.80, 0.61, 0.80], Look::Tex([tex::KILN_TOP, tex::KILN_SIDE, tex::MAT_GUNMETAL])),
+    part([0.0, 0.0, 0.0], [0.96, 0.96, 0.96], Look::Kiln),
+    part([0.06, 0.43, -0.05], [0.36, 0.36, 0.36], Look::Product),
 ];
+
+pub(super) mod view;
 
 #[cfg(test)]
 mod tests;

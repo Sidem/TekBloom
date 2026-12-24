@@ -76,6 +76,12 @@ pub enum Look {
     Feed,
     /// Moving fittings use their own local pivot and stay seated when powered down.
     Instrument(super::instruments::Drive),
+    /// An upgrader's revolver, jaws, arms and the piece between them (`upgrader/view.rs`).
+    Upgrader,
+    /// A recycler's rolls, flywheel and eyes, and what goes in and comes out (`recycler/view.rs`).
+    Recycler,
+    /// A glass kiln's fire, lamp and blowpipe (`kiln/view.rs`).
+    Kiln,
     /// A logic bench's lettered posts, their lamps and the strip of lights that follows a run (`bench/view.rs`).
     Bench,
 }

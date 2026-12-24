@@ -274,6 +274,18 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
                 drive.draw(p, out, at, yaw, time);
                 continue;
             }
+            Look::Upgrader => {
+                super::upgrader::view::draw_upgrader(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::Recycler => {
+                super::recycler::view::draw_recycler(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::Kiln => {
+                super::kiln::view::draw_kiln(p, out, centre, time);
+                continue;
+            }
             Look::Bench => {
                 super::bench::draw_bench(p, out, centre, yaw);
                 continue;

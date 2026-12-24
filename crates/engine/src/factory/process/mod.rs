@@ -66,6 +66,7 @@ mod parts;
 mod pasture_gate;
 mod pods;
 mod port_mouth;
+mod pose;
 mod press_view;
 mod pump;
 mod rectenna;

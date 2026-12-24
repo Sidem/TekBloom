@@ -251,6 +251,9 @@ fn boxed(p: &Part) -> bool {
             | Look::Pour
             | Look::Instrument(_)
             | Look::Bench
+            | Look::Upgrader
+            | Look::Recycler
+            | Look::Kiln
             | Look::Work
             | Look::Crane
             | Look::Winch

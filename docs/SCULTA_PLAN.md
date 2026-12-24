@@ -71,7 +71,8 @@ Each step is one task, one session or two, finished green with `npm run check` a
     and Steam Turbine (`--industry` gallery + verification pass), then Pump Mk1–Mk3, Pipe, Outlet and
     Water Wheel (`--water` gallery + verification pass) and Quarry Mk1–Mk3, Hoist Winch,
     Forester Mk1–Mk3 and Silo (`--earthworks`), Solar Panel, Accumulator, Power Breaker and
-    Long-Distance Pole (`--power`), and Sensor, Logic Bench and Drone Port Mk1–Mk5 (`--control`).
+    Long-Distance Pole (`--power`), Sensor, Logic Bench and Drone Port Mk1–Mk5 (`--control`), and
+    Upgrader, Recycler and Glass Kiln (`--workshop`).
 6. **SCULTA-ICONS, one model everywhere.** Icons, held items, dropped items and items on belts come from the mesh:
    either the icon painter draws meshes, or the build bakes an icon atlas from Sculta's iso view export. Grip comes
    from the hand anchor or the mesh bounds (`avatars/grasp.rs`). Done when the held Smelter matches the placed one.

@@ -157,6 +157,22 @@ The control gallery with 300 more sensors and 20 more ports of 8 drones each, 07
 
 No headless frame went over 16.6 ms in either, and both remesh the same 161 chunks in 10 s of standing still.
 
+### Upgraders, recyclers and glass kilns (2026-12-24)
+
+The workshop gallery with 20 more upgraders, 20 recyclers and 40 belt-fed kilns, all at work, ce2a1e5 against the build with these three, two runs each in turn, RTX 3060, uncapped. Both builds held unrelated, uncommitted sound work.
+
+| | ce2a1e5 | With these three |
+|---|---|---|
+| Chrome frame p50 | 2.0 / 1.8 ms | 2.4 / 2.5 ms |
+| Chrome frame p95 | 9.4 / 9.7 ms | 10.1 / 9.7 ms |
+| Draw calls | 109-111 | 134-136 |
+| GPU boxes and meshes | 0.24 ms | 0.37 ms |
+| GPU frame | 4.0 ms | 4.2 ms |
+| Engine share, average (headless, still) | 0.84 / 0.85 ms | 0.93 / 0.91 ms |
+| Moving instances | 2,056 | 2,146 |
+
+No headless frame went over 16.6 ms in either, and both remesh the same 25 chunks in 10 s of standing still.
+
 ## Remaining gate
 
 The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.

@@ -310,5 +310,21 @@
   "sensor-lens-mk1": 309,
   "sensor-needle-mk1": 310,
   "sensor-lever-mk1": 311,
-  "sensor-antenna-mk1": 312
+  "sensor-antenna-mk1": 312,
+  "glass_kiln-mk1": 313,
+  "glass_kiln-glow-mk1": 314,
+  "glass_kiln-pipe-mk1": 315,
+  "glass_kiln-gather-mk1": 316,
+  "glass_kiln-lamp-mk1": 317,
+  "recycler-mk1": 318,
+  "recycler-heap-mk1": 319,
+  "recycler-roll-mk1": 320,
+  "recycler-wheel-mk1": 321,
+  "recycler-eyes-mk1": 322,
+  "upgrader-mk1": 323,
+  "upgrader-turret-mk1": 324,
+  "upgrader-head-mk1": 325,
+  "upgrader-jaw-mk1": 326,
+  "upgrader-arm-mk1": 327,
+  "upgrader-lamp-mk1": 328
 }

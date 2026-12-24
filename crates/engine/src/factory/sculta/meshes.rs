@@ -26,6 +26,7 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
         block::DRONE_PORT => const { &[mesh(290, [0.000002, -0.03, 0.00675], [2.980001, 0.64, 2.9985]), mesh(291, [0.0, -0.055, 0.0065], [2.960001, 0.585, 2.973001]), mesh(292, [0.0, -0.053, 0.011062], [2.96, 0.589, 2.982124]), mesh(293, [0.0, 0.24875, 0.006], [2.960001, 1.1925, 2.972001]), mesh(294, [0.0, -0.03875, 0.01], [2.96, 0.6175, 2.98])] },
         block::FILTER => const { &[mesh(72, [0.0, -0.04, 0.0], [0.94, 0.92, 0.94])] },
         block::FORESTER => const { &[mesh(237, [0.01125, -0.0365, 0.0], [0.9775, 0.938, 0.974]), mesh(238, [0.0, -0.11475, 0.0], [0.985, 0.7895, 0.96]), mesh(239, [0.0, -0.1535, 0.0], [0.96, 0.693, 0.95168])] },
+        block::GLASS_KILN => const { &[mesh(313, [0.0, -0.012866, -0.001493], [0.96, 0.974268, 0.96311])] },
         block::WINCH => const { &[mesh(276, [0.0, 0.1875, -0.002395], [0.97, 1.375, 0.974791])] },
         block::LIFT => const { &[mesh(43, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(44, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(45, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(46, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0])] },
         block::LOGIC_BENCH => const { &[mesh(305, [0.0, 0.102201, -0.01375], [4.95, 1.204401, 0.8875])] },
@@ -41,6 +42,7 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
         block::POLE => const { &[mesh(118, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.38]), mesh(119, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.38]), mesh(120, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.38]), mesh(121, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.46])] },
         block::PUMP => const { &[mesh(180, [0.0, -0.0275, 0.0], [0.86, 0.925, 0.86]), mesh(181, [0.0, -0.0275, 0.0], [0.86, 0.925, 0.86]), mesh(182, [0.0, -0.0275, 0.0], [0.86, 0.925, 0.86])] },
         block::QUARRY => const { &[mesh(198, [0.01875, 0.3225, 0.004067], [0.9925, 1.645, 1.021866]), mesh(199, [0.0, 0.212304, 0.004776], [0.955, 1.424609, 0.964553]), mesh(200, [0.0, 0.2825, -0.012434], [0.955, 1.565, 0.979867])] },
+        block::RECYCLER => const { &[mesh(318, [0.0, 0.065, 0.0], [1.92, 1.73, 1.92])] },
         block::RESEARCH_CENTER => const { &[mesh(3, [0.0, 0.025, 0.0], [1.87, 1.65, 1.87]), mesh(13, [0.0, 0.025, 0.0], [1.87, 1.65, 1.87]), mesh(14, [0.0, 0.025, 0.0], [1.87, 1.65, 1.87]), mesh(15, [0.0, 0.025, 0.0], [1.87, 1.65, 1.87]), mesh(16, [0.0, 0.025, 0.0], [1.87, 1.65, 1.87])] },
         block::LAB => const { &[mesh(130, [0.0, 0.0795, 0.0], [0.93, 1.159, 0.93]), mesh(131, [0.0, 0.0795, 0.0], [0.93, 1.159, 0.93]), mesh(132, [0.0, 0.0795, 0.0], [0.93, 1.159, 0.93]), mesh(133, [0.0, 0.0795, 0.0], [0.93, 1.159, 0.93])] },
         block::SENSOR => const { &[mesh(308, [0.0, -0.076, 0.00425], [0.82, 0.848, 0.9285])] },
@@ -53,6 +55,7 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
         block::STORAGE => const { &[mesh(97, [0.0, 0.0, 0.0], [0.978, 1.0, 0.946]), mesh(98, [0.0, 0.0, 0.0], [0.96, 1.0, 0.999]), mesh(99, [0.0, 0.0, 0.0], [0.94, 1.0, 0.94]), mesh(100, [0.0, 0.0, 0.0], [0.964, 1.0, 0.968]), mesh(101, [0.0, 0.0, 0.0], [0.972, 1.0, 0.996])] },
         block::TORCH => const { &[mesh(143, [0.0, -0.0705, 0.0], [0.192, 0.733, 0.192])] },
         block::UNDERPASS_IN => const { &[mesh(63, [0.0, 0.335, 0.0], [1.0, 0.67, 1.0]), mesh(64, [0.0, 0.335, 0.0], [1.0, 0.67, 1.0]), mesh(65, [0.0, 0.335, 0.0], [1.0, 0.67, 1.0]), mesh(66, [0.0, 0.335, 0.0], [1.0, 0.67, 1.0])] },
+        block::UPGRADER => const { &[mesh(323, [0.0, 0.029, -0.005], [1.92, 1.658, 1.93])] },
         block::WATER_WHEEL => const { &[mesh(186, [0.0, -0.6535, 0.0], [1.68, 1.693, 0.99])] },
         _ => &[],
     }
@@ -87,6 +90,12 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
             ("head", &[mesh(267, [0.0, -0.02, -0.524], [1.184, 1.09, 0.652]), mesh(268, [0.0, -0.0325, -0.57375], [1.172769, 1.025, 0.7425]), mesh(269, [0.0, -0.005, -0.53625], [1.18, 1.03, 0.6725])]),
             ("claw", &[mesh(270, [0.035, 0.0, 0.465], [0.47, 0.63, 1.01]), mesh(271, [0.061, 0.0, 0.475], [0.502, 0.645, 1.05]), mesh(272, [0.0575, 0.0, 0.47], [0.535, 0.636, 1.06])]),
             ("saw", &[mesh(273, [0.52, 0.0, 0.024822], [1.09, 0.05, 0.370355]), mesh(274, [0.4725, 0.0, -0.00458], [1.115, 0.05, 0.17084]), mesh(275, [0.4625, 0.025, 0.0], [0.945, 0.09, 0.71])]),
+        ] },
+        block::GLASS_KILN => const { &[
+            ("glow", &[mesh(314, [0.0, -0.175, 0.338], [0.25, 0.32, 0.036])]),
+            ("pipe", &[mesh(315, [0.0, 0.265, 0.0], [0.05, 0.49, 0.044])]),
+            ("gather", &[mesh(316, [0.0, 0.0, 0.0], [0.11, 0.11, 0.11])]),
+            ("lamp", &[mesh(317, [-0.24, -0.3235, 0.42], [0.08, 0.073, 0.076085])]),
         ] },
         block::WINCH => const { &[
             ("drum", &[mesh(277, [0.0, 0.0, 0.0], [0.6, 0.578, 0.57547])]),
@@ -135,6 +144,11 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
             ("guide", &[mesh(234, [0.0, 0.565, 0.070888], [0.775529, 0.93, 0.26321]), mesh(235, [0.0, 0.56, 0.046246], [0.34, 0.92, 0.312493]), mesh(236, [0.0, 0.565, 0.051246], [0.2, 0.93, 0.302493])]),
             ("drum", &[mesh(231, [0.0, 0.0, 0.0], [0.66, 0.503, 0.4984]), mesh(232, [0.0, 0.0, 0.0], [0.37, 0.47, 0.47]), mesh(233, [0.0, 0.0, 0.0], [0.23, 0.39, 0.384075])]),
         ] },
+        block::RECYCLER => const { &[
+            ("roll", &[mesh(320, [0.0, -0.000088, -0.00032], [1.06, 0.409822, 0.409057])]),
+            ("wheel", &[mesh(321, [0.0, 0.0, 0.0], [0.125, 0.584, 0.584])]),
+            ("eyes", &[mesh(322, [0.0, 0.16, 0.606], [0.85, 0.25, 0.042])]),
+        ] },
         block::SENSOR => const { &[
             ("lens", &[mesh(309, [0.0, -0.098, -0.275], [0.702, 0.296, 0.184])]),
             ("needle", &[mesh(310, [0.0, 0.050108, 0.033], [0.048, 0.141785, 0.066])]),
@@ -153,6 +167,13 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
         ] },
         block::UNDERPASS_IN => const { &[
             ("hood", &[mesh(67, [0.0, 0.335, -0.4], [0.96, 0.67, 0.2]), mesh(68, [0.0, 0.335, -0.4], [0.96, 0.67, 0.2]), mesh(69, [0.0, 0.335, -0.4], [0.96, 0.67, 0.2]), mesh(70, [0.0, 0.335, -0.4], [0.96, 0.67, 0.2])]),
+        ] },
+        block::UPGRADER => const { &[
+            ("turret", &[mesh(324, [0.0, 0.0, 0.0], [0.89, 0.085, 0.89])]),
+            ("head", &[mesh(325, [0.0, 0.245, 0.0], [0.204, 0.49, 0.198885])]),
+            ("jaw", &[mesh(326, [0.0, 0.07375, 0.085], [0.105, 0.1375, 0.17])]),
+            ("arm", &[mesh(327, [0.0, 0.1575, 0.184261], [0.14, 0.315, 0.50167])]),
+            ("lamp", &[mesh(328, [0.0, 0.035, 0.0], [0.11, 0.07, 0.11])]),
         ] },
         block::WATER_WHEEL => const { &[
             ("wheel", &[mesh(187, [0.0, 0.0, 0.0], [2.84, 2.84, 0.985])]),
@@ -253,6 +274,11 @@ pub(super) fn parts(id: BlockId) -> &'static [&'static [Moving]] {
                 Moving { mesh: mesh(185, [0.0, 0.004, 0.0], [0.31, 0.055, 0.31]), motion: Motion { kind: Kind::Spin, pivot: [0.0, 0.462, 0.0], axis: [1.0, 0.0, 0.0], rate: 14.0, amp: 0.0, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
             ],
         ] },
+        block::RECYCLER => const { &[
+            &[
+                Moving { mesh: mesh(319, [0.0, 0.011489, -0.0025], [1.18, 0.092979, 0.200975]), motion: Motion { kind: Kind::Level, pivot: [0.0, -0.25, 0.8], axis: [0.0, 1.0, 0.0], rate: 0.0, amp: 0.085, base: 0.0, rest: 0.0, copies: 1, stagger: 0.0 } },
+            ],
+        ] },
         block::RESEARCH_CENTER => const { &[
             &[
                 Moving { mesh: mesh(4, [0.0, 0.258, -0.00875], [0.56, 0.584, 0.2275]), motion: Motion { kind: Kind::Hinge, pivot: [0.0, 0.28, 0.57], axis: [1.0, 0.0, 0.0], rate: 1.8, amp: 0.035, base: 0.39, rest: -0.5, copies: 4, stagger: 0.0 } },
@@ -324,6 +350,9 @@ pub(super) fn anchors(id: BlockId) -> &'static [&'static [Anchor]] {
         block::COAL_MINER => const { &[
             &[Anchor { kind: AnchorKind::Smoke, at: [-0.26, 0.95, -0.26], size: 0.4 }],
         ] },
+        block::GLASS_KILN => const { &[
+            &[Anchor { kind: AnchorKind::Smoke, at: [-0.235, 0.47, -0.29], size: 0.45 }, Anchor { kind: AnchorKind::Display, at: [0.06, 0.253, -0.05], size: 1.0 }],
+        ] },
         block::SMELTER => const { &[
             &[Anchor { kind: AnchorKind::Smoke, at: [-0.17, 0.86, -0.24], size: 0.5 }, Anchor { kind: AnchorKind::Display, at: [0.11, 0.4025, -0.04], size: 1.0 }],
             &[Anchor { kind: AnchorKind::Smoke, at: [-0.18, 0.93, -0.27], size: 0.5 }, Anchor { kind: AnchorKind::Display, at: [-0.165, 0.445, 0.02], size: 1.0 }],
@@ -334,6 +363,9 @@ pub(super) fn anchors(id: BlockId) -> &'static [&'static [Anchor]] {
         block::TURBINE => const { &[
             &[Anchor { kind: AnchorKind::Smoke, at: [0.02, 0.94, 0.0], size: 0.42 }],
         ] },
+        block::UPGRADER => const { &[
+            &[Anchor { kind: AnchorKind::Display, at: [0.0, 0.858, -0.6], size: 1.0 }],
+        ] },
         _ => &[],
     }
 }
@@ -341,4 +373,4 @@ pub(super) fn anchors(id: BlockId) -> &'static [&'static [Anchor]] {
 /// Every block with Sculta meshes, for tests.
 #[cfg(test)]
 #[rustfmt::skip]
-pub(super) const ALL: &[BlockId] = &[block::ACCUMULATOR, block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::DRONE_PORT, block::FILTER, block::FORESTER, block::WINCH, block::LIFT, block::LOGIC_BENCH, block::LONG_POLE, block::MERGER, block::MINER, block::WASHER, block::OUTLET, block::PIPE, block::POWER_BELT, block::POWER_BREAKER, block::CABLE, block::POLE, block::PUMP, block::QUARRY, block::RESEARCH_CENTER, block::LAB, block::SENSOR, block::SIGN, block::SILO, block::SMELTER, block::SOLAR_PANEL, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN, block::WATER_WHEEL];
+pub(super) const ALL: &[BlockId] = &[block::ACCUMULATOR, block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::DRONE_PORT, block::FILTER, block::FORESTER, block::GLASS_KILN, block::WINCH, block::LIFT, block::LOGIC_BENCH, block::LONG_POLE, block::MERGER, block::MINER, block::WASHER, block::OUTLET, block::PIPE, block::POWER_BELT, block::POWER_BREAKER, block::CABLE, block::POLE, block::PUMP, block::QUARRY, block::RECYCLER, block::RESEARCH_CENTER, block::LAB, block::SENSOR, block::SIGN, block::SILO, block::SMELTER, block::SOLAR_PANEL, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN, block::UPGRADER, block::WATER_WHEEL];

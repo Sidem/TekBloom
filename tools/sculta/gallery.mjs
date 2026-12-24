@@ -3,6 +3,11 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {initSync,Game} from '../../web/src/wasm/engine.js';
+if (process.argv.includes('--workshop')) {
+  const {writeWorkshopGallery} = await import('./gallery-workshop.mjs');
+  writeWorkshopGallery();
+  process.exit(0);
+}
 if (process.argv.includes('--control')) {
   const {writeControlGallery} = await import('./gallery-control.mjs');
   writeControlGallery();

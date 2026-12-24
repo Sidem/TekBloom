@@ -24,6 +24,8 @@ use super::super::ticks;
 use super::model::{part, Look, Part};
 use super::{Energy, Extra, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
+pub(super) mod view;
+
 #[cfg(test)]
 mod tests;
 
@@ -56,19 +58,10 @@ pub const RECYCLER_SPEC: ProcessSpec = ProcessSpec {
     parts: &PARTS,
 };
 
-const BODY: [u16; 3] = [tex::RECYCLER_TOP, tex::RECYCLER_SIDE, tex::FRAME];
-const FRAME: Look = Look::Tex([tex::FRAME; 3]);
-
-/// Across and deep 2, 2 high (±1): a banded plinth, a green housing, a wide hopper on top with a dark grate, a feed
-/// chute on the back, a coin tray at the front (gold) and a status lamp.
-const PARTS: [Part; 7] = [
+/// A banded plinth under the Sculta body, and what moves in it.
+const PARTS: [Part; 2] = [
     part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.2, 0.0], [1.8, 1.2, 1.8], Look::Tex(BODY)),
-    part([0.0, 0.55, 0.0], [1.5, 0.3, 1.5], FRAME),
-    part([0.0, 0.72, 0.0], [1.2, 0.08, 1.2], Look::Tex([tex::RECYCLER_TOP; 3])),
-    part([0.0, 0.0, -0.95], [0.9, 0.7, 0.3], FRAME),
-    part([0.0, -0.55, 0.92], [1.2, 0.3, 0.3], Look::Tex([tex::COIN; 3])),
-    part([0.78, 0.2, 0.92], [0.14, 0.1, 0.14], Look::Lamp),
+    part([0.0, 0.0, 0.0], [1.9, 1.7, 1.9], Look::Recycler),
 ];
 
 impl Processor {

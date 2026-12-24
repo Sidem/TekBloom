@@ -12,6 +12,8 @@ use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::model::{part, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier};
 
+pub(super) mod view;
+
 #[cfg(test)]
 mod tests;
 
@@ -43,20 +45,10 @@ pub const UPGRADER_SPEC: ProcessSpec = ProcessSpec {
     parts: &PARTS,
 };
 
-const BODY: [u16; 3] = [tex::STEEL, tex::ASSEMBLER_SIDE, tex::FRAME];
-const FRAME: Look = Look::Tex([tex::FRAME; 3]);
-const STEEL: Look = Look::Tex([tex::STEEL; 3]);
-
-/// Across and deep 2, 2 high (±1): a banded plinth, a low housing, two posts and a crossbar over it with a platen that
-/// presses down while it works, a kit chute on the back, a status lamp and the product display on the crossbar.
-const PARTS: [Part; 9] = [
+/// A banded plinth under the Sculta press, whose beam (boxed here for the display's sake) carries the product.
+const PARTS: [Part; 4] = [
     part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.4, 0.0], [1.8, 0.8, 1.8], Look::Tex(BODY)),
-    part([-0.7, 0.55, 0.0], [0.14, 1.0, 0.14], STEEL),
-    part([0.7, 0.55, 0.0], [0.14, 1.0, 0.14], STEEL),
-    part([0.0, 1.0, 0.0], [1.5, 0.12, 0.2], FRAME),
-    part([0.0, 0.62, 0.0], [0.7, 0.2, 0.7], Look::Press(1.0, [tex::IRON_PLATE; 3])),
-    part([0.0, 0.2, -0.95], [0.9, 0.4, 0.3], FRAME),
-    part([0.78, 0.1, 0.92], [0.14, 0.1, 0.14], Look::Lamp),
-    part([0.0, 1.36, 0.0], super::parts::DISPLAY, Look::Product),
+    part([0.0, 0.76, -0.6], [1.52, 0.2, 0.3], Look::Tex([tex::FRAME; 3])),
+    part([0.0, 0.0, 0.0], [1.9, 1.7, 1.9], Look::Upgrader),
+    part([0.0, 1.16, -0.6], super::parts::DISPLAY, Look::Product),
 ];
