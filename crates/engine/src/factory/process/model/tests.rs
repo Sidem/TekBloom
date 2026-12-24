@@ -30,6 +30,28 @@ fn no_model_has_two_faces_in_one_plane() {
     assert!(clashes.is_empty(), "coplanar faces:\n{}", clashes.join("\n"));
 }
 
+#[test]
+fn a_silos_pointer_climbs_as_it_fills() {
+    use crate::block::{IRON_ORE, SILO};
+    use crate::factory::process::{hybrid, spec};
+    use crate::math::IVec3;
+    let mut p = Processor::new(IVec3::ZERO, spec(SILO).unwrap(), 0);
+    let height = |p: &Processor| {
+        let mut out = Vec::new();
+        hybrid::draw_dynamic(p, &mut out, Vec3::ZERO, 0.0, 0.0);
+        assert_eq!(out.len(), crate::factory::INSTANCE_FLOATS, "one pointer");
+        out[1]
+    };
+    let empty = height(&p);
+    let slots = p.out.slots.len() as u32;
+    let stack = p.out.space_for(IRON_ORE.into()) / slots;
+    p.out.add(IRON_ORE.into(), stack * slots / 2);
+    let half = height(&p);
+    p.out.add(IRON_ORE.into(), stack * slots);
+    let run = crate::factory::sculta::parts(SILO, 0).next().unwrap().motion.amp as f32;
+    assert!((height(&p) - empty - run).abs() < 1e-4 && (half - empty - run / 2.0).abs() < 0.02, "{empty} {half}");
+}
+
 /// The same for the locomotive and the wagon (`trains/model.rs`), their boxes taken as parts.
 #[test]
 fn no_train_car_has_two_faces_in_one_plane() {
@@ -231,6 +253,7 @@ fn boxed(p: &Part) -> bool {
             | Look::Bench
             | Look::Work
             | Look::Crane
+            | Look::Winch
             | Look::Jack
             | Look::Thumper
             | Look::WaterWheel

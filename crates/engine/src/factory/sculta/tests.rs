@@ -295,6 +295,14 @@ fn part_corners(moving: &Moving) -> Vec<[f64; 3]> {
                 }
             }
         }
+        Kind::Level => {
+            for d in [0.0, mo.amp] {
+                let centre = add(add(mo.pivot, mesh.centre), mo.axis.map(|v| v * d));
+                for corner in aabb_corners(centre, mesh.size) {
+                    push(corner);
+                }
+            }
+        }
         Kind::Hinge if mo.amp >= std::f64::consts::PI => {
             // The working swing covers a full turn about X, so each corner reaches its circle, plus wherever it rests.
             for corner in aabb_corners(mesh.centre, mesh.size) {

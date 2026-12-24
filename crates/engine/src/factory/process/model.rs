@@ -47,6 +47,8 @@ pub enum Look {
     /// The assembler's work cell in motion (`assembly_view.rs`): its arms, the batch's inputs, the work cloud, the
     /// hammer and the product. No box; the part only marks the fixture's top.
     Work,
+    /// A hoist winch's drum and depth dial, turned by whoever rides its shaft (`hoist.rs`).
+    Winch,
     /// A forester's crane (`forester/view.rs`): no box, but the crane from the part's centre (its pivot), its head, and the fence round its patch.
     Crane,
     /// A pumpjack (`pump/view.rs`): no box, but the whole machine, its beam rocking with its turning crank.
@@ -303,6 +305,10 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::Crane => {
                 super::forester::draw_crane(p, out, rel, at, time);
+                continue;
+            }
+            Look::Winch => {
+                super::hoist::draw_winch(p, out, centre, yaw);
                 continue;
             }
             Look::Jack => {

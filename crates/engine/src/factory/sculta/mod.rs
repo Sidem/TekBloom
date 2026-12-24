@@ -5,11 +5,14 @@
 //! Invariants: mesh ids are stable (`tools/sculta/ids.json`) and fit `push_mesh`; a tier past the last authored one
 //! uses the last; coordinates are machine-local blocks from the footprint centre, Y up. Processor and belt
 //! presentation consume the same registry.
+//! A part the machine poses itself is an attachment (`variant`), pushed with `Mesh::push`.
 //! To add a motion or anchor kind: a variant here, its name in `registry.mjs`, its use in `hybrid.rs`.
 
 mod meshes;
 
-use crate::block::BlockId;
+use super::render::{mark_mesh, push_framed, Framed};
+use crate::block::{tex, BlockId};
+use crate::math::Vec3;
 
 /// Rigid mesh metadata: geometry lives normalized in the host; centre and size are machine-local blocks.
 #[derive(Clone, Copy, Debug)]
@@ -17,6 +20,17 @@ pub(crate) struct Mesh {
     pub id: u32,
     pub centre: [f64; 3],
     pub size: [f32; 3],
+}
+
+impl Mesh {
+    /// Pushes the mesh with its recipe's origin at `at` and its own x, y and z along the unit vectors `axes`
+    /// (right-handed), tinted by `tint` (`push_mesh`).
+    pub fn push(self, out: &mut Vec<f32>, at: Vec3, axes: [Vec3; 3], tint: u16) {
+        let c = axes[0] * self.centre[0] + axes[1] * self.centre[1] + axes[2] * self.centre[2];
+        let layers = [tex::MAT_METAL, tint, tex::MAT_METAL];
+        push_framed(out, at + c, axes, self.size, layers, Framed { taper: None, slide: None });
+        mark_mesh(out, self.id);
+    }
 }
 
 /// How an animated part moves while its machine works (`hybrid::draw_dynamic`).
@@ -28,6 +42,8 @@ pub(crate) enum Kind {
     Slide,
     /// Tilts about the X axis through its pivot to `base + amp * sin(phase)` radians.
     Hinge,
+    /// Stands `amp` times how full the machine's output is along `axis`, working or not (a gauge's pointer).
+    Level,
 }
 
 /// An animated part's motion; phase = clock * `rate` + copy * `stagger`, and the clock stands still unless it works.

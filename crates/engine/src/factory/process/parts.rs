@@ -281,19 +281,8 @@ pub(super) const CELL_PARTS: [Part; 20] = [
     part([0.0, 1.18, 0.0], DISPLAY, Look::Product),
 ];
 
-const CONCRETE_RINGS: [u16; 3] = [tex::SILO_TOP, tex::SILO_SIDE, tex::FRAME];
-
-/// A tall round concrete drum (two crossed parts) on a banded plinth with two steel rings, a low round roof with a
-/// hatch, and a status lamp on its front.
-pub(super) const SILO_PARTS: [Part; 10] = [
+/// The authored silo's plinth, and the status lamp on its port house.
+pub(super) const SILO_PARTS: [Part; 2] = [
     part([0.0, -1.4, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    round([0.0, -0.05, 0.0], [1.8, 2.6, 1.8], Look::Tex(CONCRETE_RINGS)),
-    round([0.0, 0.5, 0.0], [1.9, 0.1, 1.9], FRAME),
-    round([0.0, -0.6, 0.0], [1.9, 0.1, 1.9], FRAME),
-    round([0.0, 1.32, 0.0], [1.3, 0.14, 1.3], Look::Tex([tex::SILO_TOP, tex::FRAME, tex::FRAME])),
-    part([0.0, -1.1, 0.92], [0.14, 0.1, 0.06], Look::Lamp),
-    tapered([0.0, 1.30, 0.0], [1.81, 0.15, 1.81], STEEL, 0.71),
-    round([0.0, 1.43, 0.0], [0.46, 0.08, 0.46], Look::Tex([tex::SILO_TOP, tex::MAT_BRASS, tex::FRAME])),
-    part([0.48, 0.0, 0.79], [0.32, 2.52, 0.045], Look::Tex([tex::LADDER; 3])),
-    part([0.0, -0.93, 0.874], [0.62, 0.64, 0.09], JOINT),
+    part([0.0, -1.1, 0.965], [0.14, 0.1, 0.06], Look::Lamp),
 ];

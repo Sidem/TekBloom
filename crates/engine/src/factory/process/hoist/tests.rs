@@ -82,6 +82,36 @@ fn without_power_a_wire_or_a_winch_at_the_top_the_shaft_is_a_ladder() {
 }
 
 #[test]
+fn the_drum_and_the_dial_follow_a_rider_and_stand_still_without_one() {
+    let at = IVec3::new(0, TOP + 1, 0);
+    let mut f = plant(at, true);
+    run(&mut f, 5);
+    let drawn = |f: &Factory| {
+        let Some(&Slot::Process(i)) = f.at.get(&at) else { panic!("no winch") };
+        let mut out = Vec::new();
+        draw_winch(&f.processors[i as usize], &mut out, Vec3::ZERO, 0.0);
+        assert_eq!(out.len(), 2 * crate::factory::INSTANCE_FLOATS, "a drum and a hand");
+        out
+    };
+    let ride = |f: &Factory, x: f64, y: f64| f.show_rider(Vec3::new(x, y, 0.5), &mut |x, y, z| shaft(x, y, z));
+    let still = drawn(&f);
+    run(&mut f, 60);
+    assert_eq!(drawn(&f), still, "running, but nobody rides");
+    ride(&f, 0.5, 95.0);
+    let deep = drawn(&f);
+    assert_ne!(deep, still, "a rider turns it");
+    ride(&f, 0.5, 90.0);
+    assert_ne!(drawn(&f), deep, "and turns it on");
+    let left = drawn(&f);
+    ride(&f, 5.5, 95.0);
+    assert_eq!(drawn(&f), left, "someone beside the shaft does not");
+    let dark = plant(at, false);
+    let before = drawn(&dark);
+    ride(&dark, 0.5, 95.0);
+    assert_eq!(drawn(&dark), before, "nor a climber while it has no power");
+}
+
+#[test]
 fn a_body_rises_in_a_powered_shaft_three_times_faster_than_on_a_ladder() {
     let rise = |hoist: f64| {
         let mut p = Player::new(Vec3::new(0.5, 82.0, 0.5));

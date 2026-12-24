@@ -11,8 +11,8 @@ use std::cell::Cell;
 use std::sync::OnceLock;
 
 use super::icon_frame::outline_points;
-use super::Part;
-use crate::block::{self, BlockId};
+use super::{Form, Part};
+use crate::block::{self, tex, BlockId};
 use crate::factory::{sculta, shape_of, tiers, Factory, FACES, INSTANCE_FLOATS};
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
@@ -123,9 +123,13 @@ fn model(world: &mut World, p: &Placed, tier: u8) -> Vec<Part> {
     let mut out = Vec::new();
     f.write_instances(&mut out, pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.0, 64.0);
     // With neighbours, only what stands in the piece's own cell (a joint's flange on its faces included); of a quarry
-    // only its station, not the rig over the pit.
+    // only its station, not the rig over the pit; of a forester its carrier and crane (with its ropes), not the fence.
     let own = |r: &&[f32]| match (p.block, around.is_empty()) {
         (block::QUARRY, _) => r[0].abs() <= 0.45 && r[1] <= 1.0 && r[2].abs() <= 0.45,
+        (block::FORESTER, _) => {
+            let form = shape_of(r).0;
+            matches!(form, Form::Mesh(..)) || r[8] as u16 == tex::WOOL_FLEECE || r[..3].iter().all(|c| c.abs() <= 0.45)
+        }
         (_, true) => true,
         _ => r[..3].iter().all(|c| c.abs() <= 0.501),
     };
@@ -137,8 +141,34 @@ fn model(world: &mut World, p: &Placed, tier: u8) -> Vec<Part> {
             Part { center, size, yaw, tex, form }
         })
         .collect();
+    if p.block == block::FORESTER {
+        shrink_crane(&mut parts, tier);
+    }
     fit(&mut parts);
     back_to_front(parts)
+}
+
+/// A forester's crane, several blocks long, shrunk about its pivot until it stands `CRANE_HIGH` over its carrier, so the
+/// item shows both.
+fn shrink_crane(parts: &mut [Part], tier: u8) {
+    const CRANE_HIGH: f32 = 0.75;
+    let body = sculta::body(block::FORESTER, tier).map_or(0, |b| b.id);
+    // The turret stands on the pivot.
+    let Some(turret) = sculta::variant(block::FORESTER, "turret", tier) else { return };
+    let Some(at) = parts.iter().find(|p| matches!(p.form, Form::Mesh(id, _) if id == turret.id)) else { return };
+    let pivot = [at.center[0], at.center[1] - turret.centre[1] as f32, at.center[2]];
+    let high = parts.iter().map(|p| p.center[1]).fold(0.0, f32::max);
+    let k = (CRANE_HIGH / high).min(1.0);
+    for p in parts.iter_mut() {
+        let crane = match p.form {
+            Form::Mesh(id, _) => id != body,
+            _ => p.tex[0] == tex::WOOL_FLEECE,
+        };
+        if crane {
+            p.center = [0, 1, 2].map(|i| pivot[i] + (p.center[i] - pivot[i]) * k);
+            p.size = p.size.map(|s| s * k);
+        }
+    }
 }
 
 /// The parts in the order the icon paints them (it has no depth test): one that lies wholly behind, left of or under

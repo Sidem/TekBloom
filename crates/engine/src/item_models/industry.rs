@@ -7,7 +7,6 @@ use crate::block::{self, tex, BlockId};
 
 pub(super) fn parts(block: BlockId) -> &'static [Part] {
     match block {
-        block::SILO => &SILO,
         block::REACTOR => &REACTOR,
         block::ARC_FURNACE => &ARC,
         block::GAS_PLANT => &GAS,
@@ -21,15 +20,6 @@ pub(super) fn parts(block: BlockId) -> &'static [Part] {
 const BED: Part = faced([0.0, -0.46, 0.0], [0.92, 0.08, 0.86], tex::MAT_METAL, tex::FRAME);
 const BRASS: u16 = tex::MAT_BRASS;
 const DARK: u16 = tex::MAT_GUNMETAL;
-const SILO: [Part; 7] = [
-    cylinder([0.0, -0.46, 0.0], 0.70, 0.08, DARK),
-    cylinder([0.0, -0.30, 0.0], 0.62, 0.24, tex::SILO_SIDE),
-    cylinder([0.0, -0.155, 0.0], 0.66, 0.05, tex::FRAME),
-    cylinder([0.0, 0.01, 0.0], 0.62, 0.28, tex::SILO_SIDE),
-    cylinder([0.0, 0.175, 0.0], 0.66, 0.05, tex::FRAME),
-    frustum([0.0, 0.29, 0.0], 0.63, 0.18, 0.58, tex::MAT_METAL),
-    cylinder([0.0, 0.40, 0.0], 0.32, 0.04, tex::SILO_TOP),
-];
 const REACTOR: [Part; 10] = [
     BED,
     cylinder([0.0, -0.34, 0.0], 0.88, 0.16, tex::REACTOR_SIDE),

@@ -393,6 +393,22 @@ fn iron_steel_and_aluminium_ingots_and_plates_have_distinct_models_and_silhouett
 }
 
 #[test]
+fn the_forester_item_is_its_carrier_and_crane_without_the_fence() {
+    use crate::block::{tex, FORESTER};
+    use crate::factory::{sculta, tiers};
+    for (tier, &item) in (0..).zip(tiers::family(FORESTER).unwrap().items) {
+        let model = parts(item);
+        let count = |id| model.iter().filter(|p| matches!(p.form, Form::Mesh(m, _) if m == id)).count();
+        assert_eq!(count(sculta::body(FORESTER, tier).unwrap().id), 1, "Mk{}", tier + 1);
+        for (name, n) in [("turret", 1), ("boom", 1), ("stick", 1), ("head", 1), ("claw", 2), ("saw", 1)] {
+            assert_eq!(count(sculta::variant(FORESTER, name, tier).unwrap().id), n, "Mk{} {name}", tier + 1);
+        }
+        assert!(!model.iter().any(|p| p.tex[0] == tex::PLANKS), "Mk{} carries its fence", tier + 1);
+        assert!(model.iter().all(|p| p.center.iter().all(|c| c.abs() <= 0.5)), "Mk{} fits the cube", tier + 1);
+    }
+}
+
+#[test]
 fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
     use crate::factory::{sculta, tiers, INSTANCE_FLOATS, MESH_SHIFT};
     use crate::math::Vec3;
@@ -400,6 +416,9 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
         for (tier, &item) in family.items.iter().enumerate() {
             let tier = tier as u8;
             let Some(body) = sculta::body(family.block, tier) else { continue };
+            if family.block == crate::block::FORESTER {
+                continue; // `the_forester_item_is_its_carrier_and_crane_without_the_fence`.
+            }
             let expected = std::iter::once(body.id)
                 .chain(
                     sculta::parts(family.block, tier)

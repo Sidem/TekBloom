@@ -31,7 +31,7 @@ pub(super) fn body_top(p: &Processor) -> Option<f64> {
 
 /// A mesh's tint (`push_mesh`): its tier's colour, and for a part drawn every frame the status lamp's state from live status.
 /// A static body is cached until its chunk changes, so its status lamps stay off.
-fn tint(p: &Processor, live: bool) -> u16 {
+pub(super) fn tint(p: &Processor, live: bool) -> u16 {
     let lamp = match lamp(p.status) {
         _ if !live => 0,
         tex::LAMP_GREEN => 1,
@@ -63,6 +63,10 @@ pub(super) fn draw_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
                 }
                 Kind::Slide => {
                     let d = if working { mo.amp * wave } else { mo.rest };
+                    (0.0, 0.0, [x + mo.axis[0] * d, y + mo.axis[1] * d, z + mo.axis[2] * d])
+                }
+                Kind::Level => {
+                    let d = mo.amp * f64::from(p.out.fullness()) / 100.0;
                     (0.0, 0.0, [x + mo.axis[0] * d, y + mo.axis[1] * d, z + mo.axis[2] * d])
                 }
                 Kind::Hinge => {

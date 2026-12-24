@@ -1,7 +1,7 @@
-//! How a forester looks (presentation only). The machine: a yellow carrier on outriggers with a glazed cab, a log bunk
-//! with stakes, and a slewing column carrying the crane. The crane and what it holds are drawn each frame from the job
-//! and its progress ([`pose`]): `crane.rs` the knuckle boom and harvester head, `scene.rs` the fence round the patch,
-//! the logs on the ground and on the bunk, and a red marker where uneven ground stops it.
+//! How a forester looks (presentation only). The machine is the Sculta carrier of its Mk with a log bunk
+//! (`tools/sculta/families/forester.mjs`). The crane and what it holds are drawn each frame from the job and its progress
+//! ([`pose`]): `crane.rs` the crane and harvester head, `scene.rs` the fence round the patch, the logs on the ground and
+//! on the bunk, and a red marker where uneven ground stops it.
 
 use crate::block::{self, tex, BlockId};
 use crate::math::Vec3;
@@ -9,16 +9,14 @@ use crate::TICK;
 
 use super::super::super::power::FULL_SPEED;
 use super::super::super::{ticks, DIRS};
-use super::super::model::{local, part, round, Look, Part};
+use super::super::model::{local, part, Look, Part};
 use super::super::{Extra, Processor, Status};
-use super::{Forest, Job, Patch, Spot, HOME, SIZES};
+use super::{Forest, Job, Patch, Spot, HOME};
 use super::{
     BUCK_SECONDS, CUT_SECONDS, FELL_SECONDS, GATHER_SECONDS, GRIP_SECONDS, HAUL_SECONDS, PLANT_SECONDS, REACH_SECONDS,
     REST_SECONDS, UNLOAD_SECONDS,
 };
 
-/// The carrier's paint (the grid accents' yellow, a flat solid layer).
-pub(super) const YELLOW: u16 = tex::GRID_FIRST + 4;
 /// Default oak log faces `[top, side, bottom]`, used for the patch fence and as a fallback when no species is set.
 pub(super) const OAK_LOGS: [u16; 3] = [tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP];
 
@@ -75,24 +73,13 @@ const GRIP_HEIGHT: f64 = 0.55;
 const LAID: f64 = 0.45;
 /// The head hovers this high over a plot it is about to plant, and over the bunk.
 const HOVER: f64 = 1.1;
+/// How far the claws close on a bundle of logs, which is wider than a trunk.
+const HUG: f64 = 0.3;
 
-pub(super) const PARTS: [Part; 17] = [
+/// The tier band (where a tiered machine's studs go), the crane from its pivot, and the lamp on its post.
+pub(super) const PARTS: [Part; 3] = [
     part([0.0, -0.44, 0.0], [0.96, 0.12, 0.96], Look::Band(tex::FRAME)),
-    part([0.4, -0.4, 0.4], [0.14, 0.18, 0.14], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([-0.4, -0.4, 0.4], [0.14, 0.18, 0.14], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.4, -0.4, -0.4], [0.14, 0.18, 0.14], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([-0.4, -0.4, -0.4], [0.14, 0.18, 0.14], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.0, -0.27, 0.02], [0.84, 0.22, 0.82], Look::Tex([YELLOW, YELLOW, tex::MAT_GUNMETAL])),
-    round([0.0, -0.13, -0.2], [0.44, 0.08, 0.44], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    round([0.0, 0.0, -0.2], [0.26, 0.24, 0.26], Look::Tex([YELLOW; 3])),
     part(PIVOT, [0.1, 0.1, 0.1], Look::Crane),
-    part([0.25, 0.0, 0.2], [0.36, 0.32, 0.34], Look::Tex([YELLOW; 3])),
-    part([0.25, 0.04, 0.375], [0.28, 0.17, 0.02], Look::Tex([tex::CAB_GLASS; 3])),
-    part([0.435, 0.04, 0.2], [0.02, 0.17, 0.26], Look::Tex([tex::CAB_GLASS; 3])),
-    part([0.25, 0.175, 0.2], [0.4, 0.03, 0.38], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([-0.24, -0.15, 0.2], [0.42, 0.03, 0.42], Look::Tex([tex::FRAME; 3])),
-    part([-0.42, 0.0, 0.2], [0.04, 0.28, 0.4], Look::Tex([tex::STEEL; 3])),
-    part([-0.06, 0.0, 0.2], [0.04, 0.28, 0.4], Look::Tex([tex::STEEL; 3])),
     part([0.42, -0.14, -0.3], [0.06, 0.08, 0.1], Look::Lamp),
 ];
 
@@ -134,8 +121,7 @@ pub(in crate::factory::process) fn draw_crane(p: &Processor, out: &mut Vec<f32>,
     let yaw = p.dir as f32 * std::f32::consts::FRAC_PI_2;
     let at = Place { p, f, rel, pivot, bunk: local(rel, yaw, BUNK) };
     let pose = pose(&at, share(p, f, time));
-    let (rows, half) = SIZES[usize::from(p.tier).min(SIZES.len() - 1)];
-    super::crane::draw(out, pivot, &pose, f64::from(rows).hypot(f64::from(half)));
+    super::crane::draw(out, pivot, &pose, p.tier, super::super::hybrid::tint(p, true));
     super::scene::draw(out, p, f, rel, &pose, at.bunk);
 }
 
@@ -242,16 +228,16 @@ fn pose(at: &Place, s: f64) -> Pose {
             pose.saw = ((s - 0.8) / 0.2).clamp(0.0, 1.0);
         }
         Job::Gather => {
-            (pose.head, pose.tilt, pose.arms) = (swing(laid, at.pile(f.tree), s), 1.0, s);
+            (pose.head, pose.tilt, pose.arms) = (swing(laid, at.pile(f.tree), s), 1.0, s * HUG);
             pose.load = if s > 0.7 { Load::Bundle(f.cut) } else { Load::Empty };
         }
         Job::Haul => {
-            (pose.head, pose.tilt, pose.arms) = (swing(at.pile(f.tree), at.hover(HOME), s), 1.0, 1.0);
+            (pose.head, pose.tilt, pose.arms) = (swing(at.pile(f.tree), at.hover(HOME), s), 1.0, HUG);
             pose.load = Load::Bundle(f.cut);
         }
         Job::Unload => {
             (pose.head, pose.tilt) = (at.hover(HOME) - up(0.3 * s), 1.0);
-            (pose.arms, pose.load) = if s < 0.6 { (1.0, Load::Bundle(f.cut)) } else { (0.0, Load::Empty) };
+            (pose.arms, pose.load) = if s < 0.6 { (HUG, Load::Bundle(f.cut)) } else { (0.0, Load::Empty) };
         }
         Job::Fetch if s < 0.5 => pose.head = swing(at.hover(f.from), at.hover(HOME), 2.0 * s),
         Job::Fetch => {

@@ -139,9 +139,11 @@ fn machines_drawn_after_real_things_have_outlines_of_their_own() {
     let mut closest = (0.0, "", "");
     for (i, &(ba, a, ref ma)) in masks.iter().enumerate() {
         for &(bb, b, ref mb) in &masks[i + 1..] {
-            // Authored Sculta meshes rasterize real triangles in the host (`icon-mesh.ts`); Rust only sees their AABB.
-            if let (Some(sa), Some(sb)) = (sculta::body(ba, 0), sculta::body(bb, 0)) {
-                assert_ne!(sa.id, sb.id, "{a} and {b} share the same Sculta mesh");
+            // Authored Sculta meshes rasterize real triangles in the host (`icon-mesh.ts`); Rust only sees their AABB, so
+            // an authored icon has no outline here to compare with a hand-built one.
+            let (sa, sb) = (sculta::body(ba, 0), sculta::body(bb, 0));
+            if sa.is_some() || sb.is_some() {
+                assert_ne!(sa.map(|m| m.id), sb.map(|m| m.id), "{a} and {b} share the same Sculta mesh");
                 continue;
             }
             let both = ma.iter().zip(mb).filter(|(x, y)| **x && **y).count();

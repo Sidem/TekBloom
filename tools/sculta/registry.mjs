@@ -22,10 +22,11 @@ const idsFile = new URL('./ids.json', import.meta.url);
 //   kind     'spin' turns it about the vertical axis through its pivot, `rate` radians a second;
 //            'slide' moves it along `axis` by `amp` * sin(phase); 'hinge' tilts it about the X axis through its pivot
 //            to `base` + `amp` * sin(phase) radians. phase = clock * `rate` + copy * `stagger`.
+//            'level' stands `amp` * how full the machine's output is along `axis`, working or not (a gauge).
 //   pivot    where the part's own origin sits on the machine; author the part around its origin.
 //   rest     slide offset or hinge angle while the machine doesn't work (a spinning part stops at 0).
 //   copies   1, 2 or 4: the part repeated by quarter turns about the machine's vertical centre axis.
-const MOTION = { kind: ['spin', 'slide', 'hinge'], defaults: { amp: 0, base: 0, rest: 0, axis: [1, 0, 0], copies: 1, stagger: 0 } };
+const MOTION = { kind: ['spin', 'slide', 'hinge', 'level'], defaults: { amp: 0, base: 0, rest: 0, axis: [1, 0, 0], copies: 1, stagger: 0 } };
 // ANCHOR: a named point. kind 'smoke' is a chimney mouth that smokes while the machine works; `size` scales the puffs.
 // 'display' is where the product display's plate rests (its floor); without one it floats just above the body's top.
 const ANCHOR = ['smoke', 'display'];

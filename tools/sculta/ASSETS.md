@@ -68,10 +68,10 @@ the filter was revised to be immediately distinguishable from the splitter and a
 - [~] Pipe · `factory/pipe_model.rs` · straight run, half `arm` and corner `hub`, each blue for water, orange for steam (`steam`) or both with a red lit collar when the network is mixed (`mixed`); runs are at most 72 triangles each (belt budget), so drawn in full at any distance; the item is the straight water run; visual/GPU gate pending
 - [~] Outlet · `factory/pipe_model.rs` · petrol valve barrel with ivory cap and lamp, blue elbow and copper spout turned to the pouring side (988 triangles); live water jet retained; placed/item mesh shared; visual/GPU gate pending
 - [~] Water Wheel · `process/hydro/view.rs` · 3×1×3 ivory trestles (456 triangles) and a spoked `wheel` attachment with poppy-lipped paddles, turned by the simulated angle (1,416 triangles); live water pockets, splashes and lamp retained; placed/item mesh shared; visual/GPU gate pending
-- [ ] Hoist Winch
+- [~] Hoist Winch · `factory/process/hoist.rs` · a winding engine: rope drum between ivory standards, motor and gear, gallows with a sheave and hook (1,464 triangles, drum 1,256); the drum and the hand of its depth dial turn only with whoever rides the shaft; user review and visual/GPU gate pending
 - [~] Quarry Mk1–Mk3 · `factory/quarry/model.rs`, `quarry-components.mjs` · Mk1 timber cable rig with a winding engine and a dropped chisel, Mk2 riveted steel gantry with a hydraulic power pack and an auger, Mk3 ivory portal with a glass cab and a twin-wheel trench cutter (stations with drum 1,500–2,340 triangles/Mk; a guide mast turns the line over the rim; gantry modules at most 72 each, stretched to fill their run); trolley, tool and drum follow the digging itself; the item is the station; user review and visual/GPU gate pending
-- [ ] Forester Mk1–Mk3
-- [ ] Silo
+- [~] Forester Mk1–Mk3 · `factory/process/forester/crane.rs`, `forester-components.mjs` · Mk1 timber log sled with a derrick worked by ropes, a motor under a shingle roof and a frame saw, Mk2 steel crawler with a glass cab, hydraulic knuckle boom and chain saw, Mk3 ivory four-legged walker with a slim telescoping arm and a disc saw (carriers 836–1,388 triangles, whole machine 3,300–4,300/Mk); boom, stick, rams, claws and saw follow the job itself; the item is the carrier with its crane drawn small; user review and visual/GPU gate pending
+- [~] Silo · `families/silo.mjs` · staved ivory drum with copper hoops on a port house, cone roof with a railing, bucket elevator and caged ladder (2,304 triangles); a pointer on its level board shows how full it is; user review and visual/GPU gate pending
 - [ ] Solar Panel
 - [ ] Accumulator
 - [ ] Power Breaker

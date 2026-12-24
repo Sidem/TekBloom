@@ -1,10 +1,8 @@
 //! Icons of machines whose placed model does not say what they are at hotbar size (`placed.rs` draws the rest), each
 //! built after the real thing's silhouette: a cooling tower's waisted shell, a turbine's bladed rotor, a headframe's
-//! wheel on its tower, a winch's drum and hook, a coil of cable.
+//! wheel on its tower, a coil of cable.
 //! The plant machines (pumpjack, centrifuge, washer, constructor) are in `machines_plant.rs`.
 //! Judged blind at 40 px (DEV_PLAN change log 2026-10-30). Parts back to front, floor at -0.5; add a const and a row.
-
-use std::f32::consts::FRAC_PI_2;
 
 use super::shapes::{bar_x, cylinder, Build};
 use super::{part, turned, Axis, Form, Part};
@@ -22,7 +20,6 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         block::COOLING_TOWER => &COOLING_TOWER,
         block::TURBINE => &TURBINE,
         block::HOIST => &HEADFRAME,
-        block::WINCH => &WINCH,
         block::CABLE => &CABLE,
         block::LOGIC_BENCH => &LOGIC_BENCH,
         _ => {
@@ -123,27 +120,6 @@ const HEADFRAME: [Part; 13] = {
         lean([0.21, -0.07, 0.21], L, 3.0 * Q, P, tex::FRAME),
     ]
 };
-
-/// A cable drum between bright flanges, its motor at one end; the cable runs up over a pulley on a post and hangs
-/// down to a hook.
-const WINCH: [Part; 16] = [
-    bar_z([-0.16, -0.3, -0.42], 0.16, 0.26, tex::MOTOR),
-    part([-0.16, -0.38, -0.31], [0.16, 0.24, 0.06], tex::FRAME),
-    bar_z([-0.16, -0.2, -0.27], 0.04, 0.6, tex::STEEL),
-    bar_z([-0.16, -0.2, 0.0], 0.5, 0.44, tex::MAT_GUNMETAL),
-    bar_z([-0.16, -0.2, -0.12], 0.025, 0.45, tex::MAT_METAL),
-    bar_z([-0.16, -0.2, 0.0], 0.025, 0.45, tex::MAT_METAL),
-    bar_z([-0.16, -0.2, 0.12], 0.025, 0.45, tex::MAT_METAL),
-    bar_z([-0.16, -0.2, 0.27], 0.04, 0.6, tex::STEEL),
-    part([-0.16, -0.38, 0.31], [0.16, 0.24, 0.06], tex::FRAME),
-    part([0.28, -0.07, -0.08], [0.07, 0.86, 0.07], tex::STEEL),
-    lean([0.06, 0.2, 0.0], [0.05, 0.54, 0.05], -FRAC_PI_2, 0.733, tex::MAT_METAL),
-    bar_z([0.28, 0.36, 0.0], 0.06, 0.2, tex::MAT_BRASS),
-    part([0.38, 0.16, 0.0], [0.05, 0.4, 0.05], tex::MAT_METAL),
-    part([0.38, -0.1, 0.0], [0.18, 0.18, 0.18], tex::MAT_BRASS),
-    part([0.38, -0.26, 0.06], [0.06, 0.16, 0.06], tex::MAT_BRASS),
-    part([0.38, -0.32, -0.01], [0.06, 0.05, 0.16], tex::MAT_BRASS),
-];
 
 /// A round body of diameter `d` and length `len` lying along z.
 const fn bar_z(c: [f32; 3], len: f32, d: f32, layer: u16) -> Part {

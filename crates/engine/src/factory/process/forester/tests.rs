@@ -417,7 +417,7 @@ fn holding_log(logs: f64, fed: f64, log: BlockId) -> Vec<Vec<f32>> {
         log,
     };
     let mut out = Vec::new();
-    super::crane::draw(&mut out, Vec3::ZERO, &pose, 8.0);
+    super::crane::draw(&mut out, Vec3::ZERO, &pose, 0, 0);
     out.chunks_exact(crate::factory::INSTANCE_FLOATS).map(<[f32]>::to_vec).collect()
 }
 
@@ -468,7 +468,7 @@ fn felled_birch_keeps_birch_bark_and_leaves_in_crane_stump_and_bunk() {
         log: BIRCH_LOG,
     };
     let mut bundle_out = Vec::new();
-    super::crane::draw(&mut bundle_out, Vec3::ZERO, &bundle_pose, 8.0);
+    super::crane::draw(&mut bundle_out, Vec3::ZERO, &bundle_pose, 0, 0);
     let bundle: Vec<_> = bundle_out.chunks_exact(crate::factory::INSTANCE_FLOATS).collect();
     assert_eq!(bundle.iter().filter(|r| r[9] as u16 == tex::BIRCH_SIDE).count(), 3, "three birch logs in bundle");
 

@@ -1,21 +1,49 @@
 // The far version of an authored mesh, made at runtime from the full one: vertices that fall in the same cell of a small
 // grid over the mesh's bounds become one, and the triangles that collapse are dropped. So a distant machine keeps its
-// outline and its materials (tier, lamps and heat too) for a fraction of the triangles. No authoring step and no bytes
-// in the pack. Pure data in and out; hybrid-meshes.ts decides when to use it.
+// outline and its materials (tier, lamps and heat too) for a fraction of the triangles. A mesh of thin parts (a claw, a
+// frame) that would fold flat gets a finer grid, or stays as it is. No authoring step and no bytes in the pack. Pure data in and out; hybrid-meshes.ts decides when to use it.
 import { GPU_VERTEX } from './mesh-pack.ts';
 
-/** Grid cells along each side of the bounds: one is about a pixel on a one-block machine where the far view begins. */
-const CELLS = 10;
+/** Grid cells along each side of the bounds: one is about a pixel on a one-block machine where the far view begins. The
+ * first that keeps `KEEPS` of the mesh's volume is used. */
+const GRIDS = [10, 16, 24];
+const KEEPS = 0.3;
+
+interface Shape {
+  vertices: ArrayBuffer;
+  indices: Uint16Array;
+}
 
 /** The simplified copy of a mesh in the pack's vertex format (`mesh-pack.ts`). */
-export function farShape(vertices: ArrayBuffer, indices: Uint16Array): { vertices: ArrayBuffer; indices: Uint16Array } {
+export function farShape(vertices: ArrayBuffer, indices: Uint16Array): Shape {
+  const full = { vertices, indices }, least = volume(full) * KEEPS;
+  for (const cells of GRIDS) {
+    const low = merged(full, cells);
+    if (volume(low) >= least) return low;
+  }
+  return full;
+}
+
+/** Six times what the faces enclose, in the pack's units: near zero once thin parts have folded flat. */
+function volume({ vertices, indices }: Shape): number {
+  const src = new DataView(vertices), at = (i: number, axis: number) => src.getInt16(indices[i] * GPU_VERTEX + axis * 2, true);
+  let sum = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const [ax, ay, az] = [at(i, 0), at(i, 1), at(i, 2)], [bx, by, bz] = [at(i + 1, 0), at(i + 1, 1), at(i + 1, 2)];
+    const [cx, cy, cz] = [at(i + 2, 0), at(i + 2, 1), at(i + 2, 2)];
+    sum += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+  }
+  return sum;
+}
+
+function merged({ vertices, indices }: Shape, cells: number): Shape {
   const src = new DataView(vertices), count = vertices.byteLength / GPU_VERTEX;
   const cellOf = new Uint32Array(count), sums = new Map<number, [number, number, number, number]>();
   const at = (v: number, axis: number) => src.getInt16(v * GPU_VERTEX + axis * 2, true);
   // Positions fill -16384..16384 (half a block unit as a normalized short).
-  const cell = (p: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(((p + 16384) / 32768) * CELLS)));
+  const cell = (p: number) => Math.min(cells - 1, Math.max(0, Math.floor(((p + 16384) / 32768) * cells)));
   for (let v = 0; v < count; v++) {
-    const x = at(v, 0), y = at(v, 1), z = at(v, 2), key = (cell(x) * CELLS + cell(y)) * CELLS + cell(z);
+    const x = at(v, 0), y = at(v, 1), z = at(v, 2), key = (cell(x) * cells + cell(y)) * cells + cell(z);
     cellOf[v] = key;
     const s = sums.get(key);
     if (s) (s[0] += x), (s[1] += y), (s[2] += z), s[3]++;

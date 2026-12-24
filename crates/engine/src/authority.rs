@@ -101,6 +101,7 @@ impl Game {
         let mut local_fell = false;
         for (slot, body) in self.bodies.iter_mut().enumerate() {
             let Some(body) = body else { continue };
+            factory.show_rider(body.pos, &mut block);
             if self.role.drives(PlayerId(slot as u8), self.local) {
                 continue;
             }

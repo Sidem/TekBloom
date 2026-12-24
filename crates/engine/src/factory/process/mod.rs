@@ -201,7 +201,8 @@ pub struct Processor {
     /// What the batch in progress took from the input buffer: its wood decides the wood of its output (derived, not
     /// saved: a batch loaded in progress makes the oak's item and gives back the recipe's own inputs).
     pub taken: Vec<Stack>,
-    /// The time its product display was last drawn and its turn then (presentation only, `display.rs`).
+    /// The time its product display was last drawn and its turn then (presentation only, `display.rs`). A hoist winch
+    /// has no display and keeps how high its rider is instead (`hoist.rs`).
     pub display_turn: Cell<(f64, f32)>,
 }
 

@@ -109,6 +109,21 @@ The earthworks gallery: 17 quarries, 5 digging and 12 paused, all in view. v0.23
 
 No headless frame went over 16.6 ms in either. The rig is drawn anew every frame, so its cost grows with the number of quarries, not with how many work.
 
+## Hoist Winch, Forester and Silo (2026-12-24)
+
+The earthworks gallery seen from above its east half: 6 foresters at work, 5 winches, 4 silos and the 17 quarries. The build with Sculta quarries against the one with these three added, two runs each in turn, RTX 3060, uncapped.
+
+| | Quarries only | With these three |
+|---|---|---|
+| Chrome frame p50 | 1.7 / 1.7 ms | 2.0 / 2.2 ms |
+| Draw calls | 146 | 243-245 |
+| GPU boxes and meshes | 0.16 ms | 0.18-0.20 ms |
+| GPU frame | 4.7 ms | 4.8 / 5.2 ms |
+| Engine share, median (headless, still) | 0.19 / 0.22 ms | 0.19 / 0.24 ms |
+| Moving instances | 1,639 | 1,651 |
+
+No headless frame went over 16.6 ms in either. A crane is 13-15 separate meshes and each mesh is a draw call per pass, so the calls grow with the number of different Mks in view, not with the number of foresters.
+
 ## Remaining gate
 
 The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.
