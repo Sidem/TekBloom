@@ -6,7 +6,7 @@
 //! Tools stand upright in the x-y plane, head up; their heads use their tier's material.
 //! Invariant: every item that is not a block has a model, its bottom at `-size[1] / 2` of its `ItemDef` (where it
 //! rests on the ground and on belts), built from materials (`tex::MAT_*`, metals, rubble), never from a picture of the
-//! item. Later items live in submodules by kind (`stock`, `components`, `wear`, `craft`, `space`, `power`) with the shape
+//! item. Later items live in submodules by kind (`stock`, `components`, `wear`, `craft`, `space`) with the shape
 //! helpers in `shapes`; a new item gets a const there and a row in its module's `parts`.
 
 use std::f32::consts::{FRAC_PI_6, PI};
@@ -38,7 +38,6 @@ mod machines_plant;
 mod placed;
 
 mod plants;
-mod power;
 mod shapes;
 mod space;
 mod stock;
@@ -394,7 +393,6 @@ fn parts_uncached(item: ItemId) -> &'static [Part] {
                 fixtures::parts,
                 craft::parts,
                 space::parts,
-                power::parts,
                 street::parts,
                 thumper::parts,
                 grader::parts,

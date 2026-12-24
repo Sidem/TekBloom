@@ -55,7 +55,7 @@ pub(super) fn analyze(parts: &[ModelPart], k: f64, side: f64) -> Grasp {
 
     // 1. Check for a slender, unobstructed graspable shaft (e.g. power pole mast, pipe, bottle, rod, antenna).
     let horiz = ext.x.max(ext.z);
-    let tall_mesh_shaft = (parts.iter().any(|p| p.mesh.is_some()) && ext.y >= 2.0 * horiz && ext.x.min(ext.z) <= 0.095)
+    let tall_mesh_shaft = (parts.iter().any(|p| p.mesh.is_some()) && ext.y >= 1.9 * horiz && ext.x.min(ext.z) <= 0.16)
         .then(|| {
             // Tall slender authored mast (e.g. power pole, lamp post, torch): grip the lower-middle vertical stem.
             let pt = Vec3::new(mid.x, lo.y + (hi.y - lo.y) * 0.38, mid.z);

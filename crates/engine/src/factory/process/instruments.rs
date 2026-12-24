@@ -12,7 +12,6 @@ pub enum Drive {
     Cups,
     Fan(f32),
     Jaw,
-    Charge,
     Core,
     Flare,
     Agitator,
@@ -76,13 +75,6 @@ impl Drive {
                     let hub = local(at, yaw, [x, -0.08, -0.24]);
                     push_shape(out, Form::Lean(anim_angle(t * 12.0)), hub, yaw, [0.022, 0.40, 0.045], brass, false);
                     push_round(out, hub, yaw, Axis::X, [0.05, 0.105, 0.105], 1.0, steel, false);
-                }
-            }
-            Self::Charge => {
-                let percent = p.accumulator_pct();
-                for i in 0..5 {
-                    let layer = if percent > i * 20 { tex::LAMP_BLUE } else { tex::MAT_GUNMETAL };
-                    push_box(out, up(f64::from(i) * 0.18), yaw, [0.45, 0.115, 0.035], 0.0, [layer; 3], false);
                 }
             }
             Self::Core => {

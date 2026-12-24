@@ -96,10 +96,8 @@ fn static_plus_dynamic_matches_write_instances_in_count_and_round_split() {
 
     assert_eq!(stat_cubes + dyn_cubes, ref_cubes, "cube count must match full write_instances");
     assert_eq!(stat_round + dyn_round, ref_round, "round count must match full write_instances");
-    assert!(
-        stat_cubes > dyn_cubes * 2,
-        "majority of machine boxes are cached statically ({stat_cubes} vs {dyn_cubes})"
-    );
+    // A whole Sculta body is one record, so the many small moving parts weigh more here than on screen.
+    assert!(stat_cubes > dyn_cubes, "most machine records are cached statically ({stat_cubes} vs {dyn_cubes})");
 }
 
 #[test]

@@ -37,7 +37,6 @@ const PLACED: &[Placed] = &[
     Placed { block: block::DATACENTER, facing: 0, joined: 0 },
     Placed { block: block::AI_LAB, facing: 0, joined: 0 },
     Placed { block: block::WEATHER_STATION, facing: 0, joined: 0 },
-    Placed { block: block::ACCUMULATOR, facing: 0, joined: 0 },
     Placed { block: block::CRACKER, facing: 0, joined: 0 },
     Placed { block: block::RESEARCH_CENTER, facing: 0, joined: 0 },
     Placed { block: block::ASSEMBLER, facing: 0, joined: 0 },
@@ -55,7 +54,6 @@ const PLACED: &[Placed] = &[
     Placed { block: block::DAIRY, facing: 0, joined: 0 },
     Placed { block: block::ABATTOIR, facing: 0, joined: 0 },
     Placed { block: block::FISH_HOUSE, facing: 0, joined: 0 },
-    Placed { block: block::POWER_BREAKER, facing: 0, joined: 0 },
     Placed { block: block::FISHING_PLATFORM, facing: 0, joined: 0 },
     Placed { block: block::STOVE, facing: 0, joined: 0 },
 ];
@@ -120,6 +118,7 @@ fn model(world: &mut World, p: &Placed, tier: u8) -> Vec<Part> {
         f.place(world, p.block, q, p.facing, below(q), tier);
     }
     f.relink();
+    f.charge_for_show();
     let mut out = Vec::new();
     f.write_instances(&mut out, pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.0, 64.0);
     // With neighbours, only what stands in the piece's own cell (a joint's flange on its faces included); of a quarry

@@ -1,7 +1,7 @@
 //! Where a pole's wires hang (presentation only: nothing here is stored, hashed or read by the core). A wire leaves the
 //! top of an insulator, not the pole's middle: an ordinary pole has one at each end of its crossarm (`INSULATOR_X`,
 //! `INSULATOR_Y`, the model's own constants in `pole.rs`), a long-distance tower two levels of arm tips on each side
-//! (`pole_tower::HANGS`), a cable its middle. The arm cannot turn (a pole stores no facing), so it runs along x.
+//! (`pole_tower::HANGS`), a Power Breaker its terminal studs (`pole_breaker::HANGS`), a cable its middle. The arm cannot turn (a pole stores no facing), so it runs along x.
 //!
 //! A wire picks its end on a pole by two rules. Side: the insulator on the side the other end lies towards
 //! (`Pole::side_towards`; straight along z counts as east, so a north-south line is parallel at both ends). Level: wires
@@ -12,7 +12,7 @@
 
 use super::links::Slot;
 use super::pole::{Pole, INSULATOR_X, INSULATOR_Y, LONG_FOOTPRINT, POLE_RISE};
-use super::{pole_tower, Factory};
+use super::{pole_breaker, pole_tower, Factory};
 use crate::math::{IVec3, Vec3};
 
 /// A wire rests on top of an insulator's cap, not inside it.
@@ -46,6 +46,8 @@ impl Pole {
     fn levels(&self) -> &'static [(f64, f64)] {
         if self.is_long() {
             &pole_tower::HANGS
+        } else if self.is_breaker() {
+            &pole_breaker::HANGS
         } else {
             &POLE_LEVELS
         }

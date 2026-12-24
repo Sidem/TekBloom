@@ -42,7 +42,7 @@ export function verifyCamp(w) {
       for (let event; (event = g.next_static_box_event()); ) {
         if (event === 1) collect(g.static_box_ptr(), g.static_box_count(), false);
       }
-      collect(g.instance_ptr(), g.instance_count(), true);
+      collect(g.mesh_instance_ptr(), g.mesh_instance_count(), true);
     }
   };
 

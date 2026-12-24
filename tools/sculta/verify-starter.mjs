@@ -40,7 +40,7 @@ export function verifyStarter(w) {
       for (let event; (event = g.next_static_box_event()); ) {
         if (event === 1) collect(g.static_box_ptr(), g.static_box_count(), staticTurns, false);
       }
-      collect(g.instance_ptr(), g.instance_count(), staticTurns, true);
+      collect(g.mesh_instance_ptr(), g.mesh_instance_count(), staticTurns, true);
     }
   };
   g.teleport(...starterCentre);
@@ -67,8 +67,10 @@ export function verifyStarter(w) {
       assert.deepEqual([...staticTurns.get(r.id)].sort((a, b) => a - b), [0, 16384, 32768, 49152], 'Missing yaw ' + r.name);
     } else if (r.family === 'storage') {
       assert(staticTurns.has(r.id), 'Missing static ' + r.name);
+    } else if (r.part === 'body') {
+      assert(staticTurns.has(r.id), 'Missing static ' + r.name);
     } else {
-      // Miners draw via dynamic instances (drilling animation, rising ore chunks, spinning rotor).
+      // A miner's hull is cached per chunk; its working parts are drawn every frame.
       assert(dynamicIds.has(r.id), 'Missing dynamic ' + r.name);
       if (r.part === 'rotor') {
         assert(dynamicYaws.get(r.id).size > 1, 'Cooling rotor did not spin: ' + r.name);

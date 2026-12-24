@@ -11,6 +11,7 @@ const fn mesh(id: u32, centre: [f64; 3], size: [f32; 3]) -> Mesh {
 #[rustfmt::skip]
 pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
     match id {
+        block::ACCUMULATOR => const { &[mesh(281, [0.0, -0.0525, 0.0], [1.93, 1.885, 1.93])] },
         block::ASSEMBLER => const { &[mesh(2, [0.0, 0.14, 0.0], [1.94, 1.88, 1.94]), mesh(9, [0.0, 0.14, 0.0], [1.94, 1.88, 1.94]), mesh(10, [0.0, 0.19125, 0.0], [1.94, 1.9825, 1.94]), mesh(11, [0.0, 0.19125, 0.0], [1.94, 1.9825, 1.94]), mesh(12, [0.0, 0.2375, 0.0], [1.94, 2.075, 1.94])] },
         block::BED => const { &[mesh(138, [0.0, 0.50125, -0.000951], [0.912, 1.0025, 1.884616])] },
         block::BELT => const { &[mesh(31, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0]), mesh(32, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0]), mesh(33, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0]), mesh(34, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0])] },
@@ -26,12 +27,14 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
         block::FORESTER => const { &[mesh(237, [0.01125, -0.0365, 0.0], [0.9775, 0.938, 0.974]), mesh(238, [0.0, -0.11475, 0.0], [0.985, 0.7895, 0.96]), mesh(239, [0.0, -0.1535, 0.0], [0.96, 0.693, 0.95168])] },
         block::WINCH => const { &[mesh(276, [0.0, 0.1875, -0.002395], [0.97, 1.375, 0.974791])] },
         block::LIFT => const { &[mesh(43, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(44, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(45, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(46, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0])] },
+        block::LONG_POLE => const { &[mesh(284, [0.0, -0.025, 0.0], [1.98, 3.95, 1.98])] },
         block::MERGER => const { &[mesh(73, [0.0, -0.03375, 0.0], [0.94, 0.9325, 0.94])] },
         block::MINER => const { &[mesh(78, [0.0, -0.0015, 0.0], [0.98, 0.997, 0.98]), mesh(79, [0.0, 0.0025, 0.0], [0.98, 1.005, 0.98]), mesh(80, [0.0, 0.0025, 0.0], [0.98, 1.005, 0.98]), mesh(81, [0.0, 0.0335, 0.0], [0.98, 1.067, 0.98]), mesh(82, [0.0, 0.06, 0.0], [0.98, 1.12, 0.98])] },
         block::WASHER => const { &[mesh(164, [-0.016, 0.04375, 0.0], [0.832, 0.8475, 0.8]), mesh(165, [-0.016, 0.04375, 0.0], [0.832, 0.8475, 0.8]), mesh(166, [-0.016, 0.04375, 0.0], [0.832, 0.8475, 0.8])] },
         block::OUTLET => const { &[mesh(172, [0.0, 0.001846, 0.14691], [0.43, 0.596308, 0.723821])] },
         block::PIPE => const { &[mesh(173, [0.0, 0.0, 0.0], [0.32, 1.0, 0.32])] },
         block::POWER_BELT => const { &[mesh(93, [0.0, 0.42, 0.0], [1.0, 0.84, 1.0]), mesh(94, [0.0, 0.42, 0.0], [1.0, 0.84, 1.0]), mesh(95, [0.0, 0.42, 0.0], [1.0, 0.84, 1.0]), mesh(96, [0.0, 0.42, 0.0], [1.0, 0.84, 1.0])] },
+        block::POWER_BREAKER => const { &[mesh(285, [0.0, -0.11, 0.0], [0.96, 0.78, 0.78])] },
         block::CABLE => const { &[mesh(116, [0.0, 0.0, 0.0], [0.185, 0.185, 0.185])] },
         block::POLE => const { &[mesh(118, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.38]), mesh(119, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.38]), mesh(120, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.38]), mesh(121, [0.0, 0.5375, 0.0], [0.72, 2.075, 0.46])] },
         block::PUMP => const { &[mesh(180, [0.0, -0.0275, 0.0], [0.86, 0.925, 0.86]), mesh(181, [0.0, -0.0275, 0.0], [0.86, 0.925, 0.86]), mesh(182, [0.0, -0.0275, 0.0], [0.86, 0.925, 0.86])] },
@@ -41,6 +44,7 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
         block::SIGN => const { &[mesh(141, [0.0, -0.01, -0.0535], [1.96, 0.98, 0.173])] },
         block::SILO => const { &[mesh(279, [0.0, 0.125, 0.0], [1.95, 2.89, 1.95])] },
         block::SMELTER => const { &[mesh(1, [-0.002, 0.2525, 0.015], [0.956, 1.185, 0.93]), mesh(5, [0.0, 0.2875, 0.015], [0.9, 1.255, 0.93]), mesh(6, [-0.02, 0.171, 0.015], [0.94, 1.022, 0.93]), mesh(7, [0.0, 0.259, 0.01], [0.92, 1.198, 0.94]), mesh(8, [0.0, 0.249, 0.01], [0.92, 1.178, 0.94])] },
+        block::SOLAR_PANEL => const { &[mesh(288, [0.0, -0.275, 0.0], [1.82, 0.45, 1.82])] },
         block::SPLITTER => const { &[mesh(74, [0.0, -0.03375, 0.0], [0.94, 0.9325, 0.94])] },
         block::TURBINE => const { &[mesh(170, [-0.05, 0.1225, 0.0], [2.8, 1.845, 1.44])] },
         block::STORAGE => const { &[mesh(97, [0.0, 0.0, 0.0], [0.978, 1.0, 0.946]), mesh(98, [0.0, 0.0, 0.0], [0.96, 1.0, 0.999]), mesh(99, [0.0, 0.0, 0.0], [0.94, 1.0, 0.94]), mesh(100, [0.0, 0.0, 0.0], [0.964, 1.0, 0.968]), mesh(101, [0.0, 0.0, 0.0], [0.972, 1.0, 0.996])] },
@@ -55,6 +59,10 @@ pub(super) fn bodies(id: BlockId) -> &'static [Mesh] {
 #[rustfmt::skip]
 pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])] {
     match id {
+        block::ACCUMULATOR => const { &[
+            ("charge", &[mesh(282, [0.0, 0.58, 0.0], [1.52, 1.16, 1.52])]),
+            ("pulse", &[mesh(283, [0.0, 0.0, 0.0], [1.59, 0.06, 1.59])]),
+        ] },
         block::BELT => const { &[
             ("corner", &[mesh(35, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0]), mesh(36, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0]), mesh(37, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0]), mesh(38, [0.0, 0.13, 0.0], [1.0, 0.26, 1.0])]),
             ("ramp", &[mesh(39, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(40, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(41, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0]), mesh(42, [0.0, 0.63, 0.0], [1.0, 1.26, 1.0])]),
@@ -91,6 +99,10 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
             ("arm_mixed", &[mesh(178, [0.0, 0.25, 0.0], [0.29, 0.5, 0.29])]),
             ("hub", &[mesh(179, [0.0, 0.0, 0.0], [0.361401, 0.38, 0.361401])]),
         ] },
+        block::POWER_BREAKER => const { &[
+            ("arm", &[mesh(286, [0.145, 0.033724, 0.0], [0.39, 0.162553, 0.1])]),
+            ("lens", &[mesh(287, [0.0, -0.112, 0.0], [0.518, 0.268, 0.73])]),
+        ] },
         block::CABLE => const { &[
             ("arm", &[mesh(117, [0.0, 0.28, 0.0], [0.096, 0.42, 0.096])]),
         ] },
@@ -114,6 +126,9 @@ pub(super) fn variants(id: BlockId) -> &'static [(&'static str, &'static [Mesh])
         ] },
         block::SIGN => const { &[
             ("wall", &[mesh(142, [0.0, 0.0, -0.001], [1.96, 0.96, 0.068])]),
+        ] },
+        block::SOLAR_PANEL => const { &[
+            ("table", &[mesh(289, [0.0, 0.00375, 0.0], [1.925, 0.2275, 1.925])]),
         ] },
         block::TORCH => const { &[
             ("floor_socket", &[mesh(144, [0.0, 0.023, 0.0], [0.156, 0.046, 0.148365])]),
@@ -309,4 +324,4 @@ pub(super) fn anchors(id: BlockId) -> &'static [&'static [Anchor]] {
 /// Every block with Sculta meshes, for tests.
 #[cfg(test)]
 #[rustfmt::skip]
-pub(super) const ALL: &[BlockId] = &[block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::FILTER, block::FORESTER, block::WINCH, block::LIFT, block::MERGER, block::MINER, block::WASHER, block::OUTLET, block::PIPE, block::POWER_BELT, block::CABLE, block::POLE, block::PUMP, block::QUARRY, block::RESEARCH_CENTER, block::LAB, block::SIGN, block::SILO, block::SMELTER, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN, block::WATER_WHEEL];
+pub(super) const ALL: &[BlockId] = &[block::ACCUMULATOR, block::ASSEMBLER, block::BED, block::BELT, block::BELT_EJECTOR, block::BLAST_FURNACE, block::BOILER, block::STOVE, block::GENERATOR, block::COAL_MINER, block::CONSTRUCTOR, block::CRUSHER, block::FILTER, block::FORESTER, block::WINCH, block::LIFT, block::LONG_POLE, block::MERGER, block::MINER, block::WASHER, block::OUTLET, block::PIPE, block::POWER_BELT, block::POWER_BREAKER, block::CABLE, block::POLE, block::PUMP, block::QUARRY, block::RESEARCH_CENTER, block::LAB, block::SIGN, block::SILO, block::SMELTER, block::SOLAR_PANEL, block::SPLITTER, block::TURBINE, block::STORAGE, block::TORCH, block::UNDERPASS_IN, block::WATER_WHEEL];

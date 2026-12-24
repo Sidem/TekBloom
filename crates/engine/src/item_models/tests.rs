@@ -148,7 +148,8 @@ fn every_power_pole_is_a_post_with_a_crossarm_inside_its_cell_and_a_tier_wears_i
         }
     }
     let long = parts(ItemId::block(LONG_POLE));
-    assert!(long.len() >= 8, "LONG_POLE is still a striped cube");
+    let tower = sculta::body(LONG_POLE, 0).expect("an authored tower");
+    assert!(long.iter().any(|p| matches!(p.form, Form::Mesh(id, _) if id == tower.id)), "LONG_POLE has no tower");
     for p in long {
         assert!(p.size.iter().all(|&s| s > 0.0) && p.tex.iter().all(|&t| (t as usize) < tex::COUNT));
         let reach = icon_frame::outline_points(p).iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));

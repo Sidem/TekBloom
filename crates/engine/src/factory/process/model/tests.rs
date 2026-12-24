@@ -254,6 +254,8 @@ fn boxed(p: &Part) -> bool {
             | Look::Work
             | Look::Crane
             | Look::Winch
+            | Look::SunTable
+            | Look::Cells
             | Look::Jack
             | Look::Thumper
             | Look::WaterWheel
@@ -332,7 +334,6 @@ fn every_car_fits_through_both_docks() {
 
 #[test]
 fn powered_fittings_move_only_while_working() {
-    use super::super::instruments::Drive;
     use crate::math::IVec3;
     for spec in SPECS {
         for part in spec.parts {
@@ -346,14 +347,8 @@ fn powered_fittings_move_only_while_working() {
             };
             p.status = Status::NoInput;
             assert_eq!(draw(&p, 0.0), draw(&p, 0.32), "idle {}", spec.block);
-            if matches!(drive, Drive::Charge) {
-                let empty = draw(&p, 0.0);
-                p.store.charge = super::super::solar::CHARGE_CAP;
-                assert_ne!(empty, draw(&p, 0.0));
-            } else {
-                p.status = Status::Working;
-                assert_ne!(draw(&p, 0.0), draw(&p, 0.32), "working {}", spec.block);
-            }
+            p.status = Status::Working;
+            assert_ne!(draw(&p, 0.0), draw(&p, 0.32), "working {}", spec.block);
         }
     }
 }

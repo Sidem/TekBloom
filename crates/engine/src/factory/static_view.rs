@@ -56,6 +56,7 @@ pub(crate) struct ChunkMembers {
     pub(crate) stud_belts: Vec<u32>,
     pub(crate) poles: Vec<u32>,
     pub(crate) collar_poles: Vec<u32>,
+    pub(crate) breakers: Vec<u32>,
     pub(crate) processors: Vec<u32>,
     pub(crate) smoke_processors: Vec<u32>,
     pub(crate) miners: Vec<u32>,
@@ -98,6 +99,7 @@ impl ChunkMembers {
         self.stud_belts.clear();
         self.poles.clear();
         self.collar_poles.clear();
+        self.breakers.clear();
         self.processors.clear();
         self.smoke_processors.clear();
         self.miners.clear();
@@ -156,7 +158,9 @@ impl ChunkIndex {
         for (i, p) in f.poles.iter().enumerate() {
             let m = self.chunks.entry(chunk_of(p.pos)).or_default();
             m.poles.push(i as u32);
-            if !p.is_cable() && !p.is_long() {
+            if p.is_breaker() {
+                m.breakers.push(i as u32);
+            } else if !p.is_cable() && !p.is_long() {
                 m.collar_poles.push(i as u32);
             }
             mix_ivec3(&mut m.factory_fp, p.pos);
@@ -435,6 +439,13 @@ impl Factory {
                     if cone.sees(rel, 2.0) {
                         router_model::draw_dynamic(r, out, rel, time);
                     }
+                }
+            }
+            for &i in &m.breakers {
+                let p = &self.poles[i as usize];
+                let rel = p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, 2.0) {
+                    p.write_dynamic(out, rel);
                 }
             }
             for &i in &m.processors {

@@ -12,7 +12,6 @@
 //!
 //! To add another source or store: an `Energy` variant, a spec here and its arm in `run`.
 
-use crate::block::tex;
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::daytime::sunlight;
 use crate::weather::SunGrid;
@@ -21,8 +20,8 @@ use crate::TICK_RATE;
 use super::super::footprint::{Footprint, Port};
 use super::super::power::Power;
 use super::super::power_mix::Source;
-use super::instruments::Drive;
-use super::model::{leaned, part, round, round_x, Look, Part};
+use super::super::Factory;
+use super::model::{part, round, Look, Part};
 use super::{Energy, Kinds, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// What a panel gives in full sun, in kW.
@@ -88,50 +87,10 @@ pub const ACCUMULATOR_SPEC: ProcessSpec = ProcessSpec {
     parts: &ACCUMULATOR_PARTS,
 };
 
-const CELLS: [u16; 3] = [tex::SOLAR_TOP, tex::SOLAR_SIDE, tex::FRAME];
-const CASING: [u16; 3] = [tex::ACCUMULATOR_TOP, tex::ACCUMULATOR_SIDE, tex::FRAME];
-const FRAME: Look = Look::Tex([tex::FRAME; 3]);
-const STEEL: Look = Look::Tex([tex::STEEL; 3]);
-
-/// A tilted dual-module ground-mount photovoltaic solar array: bolted steel foundation skids on a low banded plinth,
-/// rear DC inverter junction box, A-frame support stanchions and transverse torque tube holding a sleek anodized
-/// backing frame with two tilted monocrystalline glass solar modules, plus a corner status lamp.
-const SOLAR_PARTS: [Part; 13] = [
-    part([0.0, -0.46, 0.0], [1.92, 0.08, 1.92], Look::Band(tex::FRAME)),
-    part([-0.68, -0.39, 0.0], [0.20, 0.06, 1.80], FRAME),
-    part([0.68, -0.39, 0.0], [0.20, 0.06, 1.80], FRAME),
-    part([0.0, -0.30, -0.56], [0.62, 0.24, 0.34], Look::Tex([tex::SOLAR_SIDE, tex::SOLAR_SIDE, tex::FRAME])),
-    part([-0.68, -0.10, -0.56], [0.09, 0.52, 0.09], STEEL),
-    part([0.68, -0.10, -0.56], [0.09, 0.52, 0.09], STEEL),
-    part([-0.68, -0.26, 0.56], [0.09, 0.20, 0.09], STEEL),
-    part([0.68, -0.26, 0.56], [0.09, 0.20, 0.09], STEEL),
-    round_x([0.0, -0.06, 0.0], [1.62, 0.11, 0.11], STEEL),
-    leaned(
-        [0.0, 0.02, 0.0],
-        [1.92, 0.06, 1.80],
-        Look::Tex([tex::SOLAR_SIDE, tex::MAT_METAL, tex::SOLAR_SIDE]),
-        0.0,
-        0.28,
-    ),
-    leaned([-0.46, 0.068, 0.014], [0.88, 0.03, 1.72], Look::Tex(CELLS), 0.0, 0.28),
-    leaned([0.46, 0.068, 0.014], [0.88, 0.03, 1.72], Look::Tex(CELLS), 0.0, 0.28),
-    part([0.78, -0.32, 0.78], [0.12, 0.08, 0.12], Look::Lamp),
-];
-
-/// A casing with a five-step charge gauge, a roof plate, two
-/// copper terminals and a status lamp.
-const ACCUMULATOR_PARTS: [Part; 10] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.05, 0.0], [1.8, 1.5, 1.8], Look::Tex(CASING)),
-    part([0.0, 0.74, 0.0], [1.9, 0.1, 1.9], FRAME),
-    round([-0.45, 0.93, 0.0], [0.24, 0.26, 0.24], Look::Tex([tex::COPPER_INGOT; 3])),
-    round([0.45, 0.93, 0.0], [0.24, 0.26, 0.24], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([0.78, 0.86, 0.78], [0.14, 0.12, 0.14], Look::Lamp),
-    round([-0.45, 0.815, 0.0], [0.44, 0.082, 0.44], Look::Tex([tex::MAT_EMBER; 3])),
-    round([0.45, 0.815, 0.0], [0.44, 0.082, 0.44], Look::Tex([tex::MAT_AETHER; 3])),
-    part([0.0, -0.03, 0.91], [0.66, 1.08, 0.06], FRAME),
-    part([0.0, -0.39, 0.95], [0.0; 3], Look::Instrument(Drive::Charge)),
-];
+/// The table on its pedestal, and what an accumulator's cells hold with the status lamp on its post (`solar_view.rs`).
+const SOLAR_PARTS: [Part; 1] = [part([0.0; 3], [0.0; 3], Look::SunTable)];
+const ACCUMULATOR_PARTS: [Part; 2] =
+    [part([0.0; 3], [0.0; 3], Look::Cells), round([0.0, 0.925, 0.0], [0.13, 0.09, 0.13], Look::Lamp)];
 
 impl Processor {
     /// Charge percentage (`0..=100`) for an accumulator (`factory/sensor/logic.rs`).
@@ -172,6 +131,15 @@ impl Processor {
                 Some(format!("Charge {} of {} kJ · {flow}", kj(s.charge), kj(CHARGE_CAP)))
             }
             _ => None,
+        }
+    }
+}
+
+impl Factory {
+    /// Charges every accumulator most of the way: the item model's scratch factory, where empty cells would be dark.
+    pub(crate) fn charge_for_show(&mut self) {
+        for p in self.processors.iter_mut().filter(|p| p.energy() == Energy::Accumulator) {
+            p.store.charge = CHARGE_CAP / 10 * 8;
         }
     }
 }

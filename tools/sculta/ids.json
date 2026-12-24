@@ -278,5 +278,14 @@
   "hoist_winch-drum-mk1": 277,
   "hoist_winch-needle-mk1": 278,
   "silo-mk1": 279,
-  "silo-pointer-mk1": 280
+  "silo-pointer-mk1": 280,
+  "accumulator-mk1": 281,
+  "accumulator-charge-mk1": 282,
+  "accumulator-pulse-mk1": 283,
+  "long_pole-mk1": 284,
+  "power_breaker-mk1": 285,
+  "power_breaker-arm-mk1": 286,
+  "power_breaker-lens-mk1": 287,
+  "solar_panel-mk1": 288,
+  "solar_panel-table-mk1": 289
 }

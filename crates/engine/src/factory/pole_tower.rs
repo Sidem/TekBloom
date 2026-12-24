@@ -1,21 +1,23 @@
-//! The long-distance pole's model (`pole.rs` stands it on `LONG_FOOTPRINT`): a lattice transmission tower 2×2×4. Four
-//! legs on concrete footings lean in to a waist and run up a narrower body, X-braced on all four faces; two levels of
-//! crossarms (the lower one wider) carry a string of insulator discs at each tip, and an earth-wire peak crowns it,
-//! the lightning wire (`TOP`: nothing hangs from it; the wires hang from the arm tips, `HANGS`). Members are boxes run between two points (`strut`). The grid-coloured sleeves are drawn
-//! apart (`long_accent`) because the grid's colour is the factory's, not the pole's. All points are relative to the
-//! footprint's centre, y from -2 (the ground) to 2.
+//! How poles are drawn (`pole.rs`): the ordinary pole and the long-distance tower as their Sculta bodies, the Power
+//! Breaker in `pole_breaker.rs`. The tower (`tools/sculta/families/long_pole.mjs`, 2×2×4 on `LONG_FOOTPRINT`) carries its
+//! wires at its arm tips (`HANGS`) and none at its peak (`TOP`). Its grid-coloured sleeves are drawn apart
+//! (`long_accent`) because the grid's colour is the factory's, not the pole's. The tower's points are relative to its
+//! footprint's centre, y from -2 (the ground) to 2, and match the recipe's.
 
-use crate::block::{tex, POLE};
+use crate::block::{tex, LONG_POLE, POLE};
 use crate::math::Vec3;
 
 use super::pole::{Pole, INSULATOR_X, INSULATOR_Y, LONG_FOOTPRINT, POLE_RISE};
 use super::pole_mount::mount_model;
 use super::render::{push_box, push_mesh, push_round, Axis};
-use super::{sculta, tier_mark};
+use super::{pole_breaker, sculta, tier_mark};
 
 impl Pole {
     /// Slender legacy hit hull for crosshair picking (`hitbox.rs`): never turns a slender pole into a solid AABB.
     pub(super) fn hit_model(&self, out: &mut Vec<f32>, rel: Vec3) {
+        if self.is_breaker() {
+            return pole_breaker::hit_model(out, rel);
+        }
         self.write_static_geometry(out, rel, false);
         self.write_dynamic(out, rel);
     }
@@ -33,7 +35,7 @@ impl Pole {
             return long_model(out, rel + LONG_FOOTPRINT.centre(0));
         }
         if self.is_breaker() {
-            return breaker_static(out, rel);
+            return pole_breaker::draw_static(out, rel);
         }
         if authored {
             let mesh =
@@ -84,44 +86,14 @@ impl Pole {
         }
     }
 
-    /// Near-camera Mk collars on an ordinary pole, or live knife-switch lever & status lamp on a Power Breaker.
+    /// Near-camera Mk collars on an ordinary pole, or the arms, lights and channel of a Power Breaker.
     pub(super) fn write_dynamic(&self, out: &mut Vec<f32>, rel: Vec3) {
         if self.is_breaker() {
-            breaker_dynamic(out, rel, self.breaker_closed, self.breaker_ch);
-            return;
+            return pole_breaker::draw_dynamic(out, rel, self.breaker_closed, self.breaker_ch);
         }
         if !self.is_cable() && !self.is_long() {
             tier_mark::collars(out, rel + Vec3::new(0.0, -0.08, 0.0), 0.13, self.tier);
         }
-    }
-}
-
-/// Static heavy-duty switchgear cabinet for `POWER_BREAKER`: steel base, side housing, copper busbars, twin ceramic insulators.
-fn breaker_static(out: &mut Vec<f32>, rel: Vec3) {
-    let dark = [tex::MAT_GUNMETAL; 3];
-    let steel = [tex::MAT_METAL; 3];
-    let brass = [tex::MAT_BRASS; 3];
-    let ceramic = [tex::PIGMENT_WHITE; 3];
-    push_box(out, rel + Vec3::new(0.0, -0.42, 0.0), 0.0, [0.80, 0.16, 0.72], 0.0, dark, false);
-    push_box(out, rel + Vec3::new(0.0, -0.06, -0.10), 0.0, [0.72, 0.56, 0.44], 0.0, steel, false);
-    // Copper terminal busbars inside the front switch bay.
-    for x in [-0.18, 0.18] {
-        push_box(out, rel + Vec3::new(x, -0.04, 0.16), 0.0, [0.09, 0.42, 0.10], 0.0, brass, false);
-        push_round(out, rel + Vec3::new(x, 0.30, -0.06), 0.0, Axis::Up, [0.16, 0.22, 0.16], 0.85, ceramic, false);
-        push_box(out, rel + Vec3::new(x, 0.43, -0.06), 0.0, [0.09, 0.06, 0.09], 0.0, [tex::COPPER_WIRE; 3], false);
-    }
-}
-
-/// Dynamic pivoting red-handled knife-switch lever, glowing CLOSED/OPEN status lamp, and optional channel badge.
-fn breaker_dynamic(out: &mut Vec<f32>, rel: Vec3, closed: bool, channel: u8) {
-    let lamp = if closed { tex::LAMP_GREEN } else { tex::LAMP_RED };
-    push_box(out, rel + Vec3::new(0.0, 0.18, 0.16), 0.0, [0.14, 0.10, 0.10], 0.0, [lamp; 3], true);
-    // Knife-switch crossbar + red insulated handle: upright & locked when CLOSED, thrown forward/down when OPEN.
-    let (ly, lz) = if closed { (0.04, 0.24) } else { (-0.22, 0.34) };
-    push_box(out, rel + Vec3::new(0.0, ly, lz), 0.0, [0.46, 0.08, 0.08], 0.0, [tex::MAT_EMBER; 3], false);
-    if channel > 0 {
-        let ch_tex = super::sensor::channel_layer(channel);
-        push_box(out, rel + Vec3::new(0.0, 0.25, -0.28), 0.0, [0.28, 0.10, 0.10], 0.0, [ch_tex; 3], false);
     }
 }
 
@@ -138,118 +110,36 @@ const CLAMP_DROP: f64 = 0.31;
 /// high, relative to the footprint's centre. Each is one arm's tip, mirrored to the other side.
 pub const HANGS: [(f64, f64); 2] = [(ARMS[0].1, ARMS[0].0 - CLAMP_DROP), (ARMS[1].1, ARMS[1].0 - CLAMP_DROP)];
 
-/// A leg's half-width at its foot, its waist (where the lower arms are) and the top of the body, and their heights.
-const FOOT: (f64, f64) = (0.82, -1.88);
-const WAIST: (f64, f64) = (0.3, 0.85);
-const HEAD: (f64, f64) = (0.2, 1.72);
 /// The crossarms: their height and how far out their tips reach (the lower ones further).
-const ARMS: [(f64, f64); 2] = [(WAIST.1, 0.92), (1.45, 0.7)];
-/// Where the X-bracing panels of the lower legs meet, between the foot and the waist.
-const PANEL: f64 = -0.7;
+const ARMS: [(f64, f64); 2] = [(0.85, 0.92), (1.45, 0.7)];
+/// The lowest stretch of a leg, foot to knee: its distance from the middle (along x and z) and its height.
+const FOOT: (f64, f64) = (0.80, -1.84);
+const KNEE: (f64, f64) = (0.50, -1.05);
+/// The grid's sleeve on that stretch, bottom and top.
+const SLEEVE: (f64, f64) = (-1.42, -1.34);
 
-const LEG: f32 = 0.09;
-const BRACE: f32 = 0.045;
-
-/// Draws the tower; `c` is its footprint's centre relative to the camera.
-pub fn long_model(out: &mut Vec<f32>, c: Vec3) {
-    let frame = [tex::FRAME; 3];
-    for (sx, sz) in CORNERS {
-        let foot = Vec3::new(sx * FOOT.0, -1.92, sz * FOOT.0);
-        push_box(out, c + foot, 0.0, [0.34, 0.16, 0.34], 0.0, [tex::CONCRETE; 3], false);
+/// The tower; `c` is its footprint's centre relative to the camera.
+fn long_model(out: &mut Vec<f32>, c: Vec3) {
+    if let Some(m) = sculta::body(LONG_POLE, 0) {
+        let [x, y, z] = m.centre;
+        push_mesh(out, c + Vec3::new(x, y, z), 0.0, 0.0, m.size, m.id, tex::MAT_METAL, 0);
     }
-    for (sx, sz) in CORNERS {
-        let at = |y: f64| {
-            let w = half_width(y);
-            c + Vec3::new(sx * w, y, sz * w)
-        };
-        strut(out, at(FOOT.1), at(WAIST.1), LEG, frame);
-        strut(out, at(WAIST.1), at(HEAD.1), LEG * 0.8, frame);
-        // The earth-wire peak.
-        strut(out, at(HEAD.1), c + Vec3::new(0.0, TOP + 0.02, 0.0), BRACE, frame);
-    }
-    for panel in [(FOOT.1, PANEL), (PANEL, WAIST.1), (WAIST.1, HEAD.1)] {
-        braces(out, c, panel, frame);
-    }
-    for y in [PANEL, WAIST.1, HEAD.1] {
-        let w = half_width(y);
-        for s in [-w, w] {
-            push_box(out, c + Vec3::new(0.0, y, s), 0.0, [2.0 * w as f32, 0.05, 0.05], 0.0, frame, false);
-            push_box(out, c + Vec3::new(s, y, 0.0), 0.0, [0.045, 0.045, 2.0 * w as f32], 0.0, frame, false);
-        }
-    }
-    for (y, reach) in ARMS {
-        let w = half_width(y);
-        let rise = half_width(y + 0.3);
-        for s in [-1.0, 1.0] {
-            let tip = c + Vec3::new(s * reach, y, 0.0);
-            // Two lower chords from the body's corners and one upper chord meet at the tip: a triangular truss.
-            strut(out, c + Vec3::new(s * w, y, -w), tip, 0.06, frame);
-            strut(out, c + Vec3::new(s * w, y, w), tip, 0.06, frame);
-            strut(out, c + Vec3::new(s * rise, y + 0.3, 0.0), tip + Vec3::new(0.0, 0.02, 0.0), 0.05, frame);
-            insulators(out, tip);
-        }
-    }
-    push_box(out, c + Vec3::new(0.0, TOP, 0.0), 0.0, [0.07, 0.06, 0.07], 0.0, [tex::COPPER_WIRE; 3], false);
 }
 
-/// The tower's grid colour as accents: a slim band round each leg low down and a thin collar near the tip of each
-/// crossarm; `c` is its footprint's centre relative to the camera.
+/// The tower's grid colour as accents: a sleeve round each leg low down and a collar on the tip of each crossarm; `c` is
+/// its footprint's centre relative to the camera.
 pub fn long_accent(out: &mut Vec<f32>, c: Vec3, layer: u16) {
     let tex = [layer; 3];
-    for (sx, sz) in CORNERS {
-        let at = |y: f64| {
-            let w = half_width(y);
-            c + Vec3::new(sx * w, y, sz * w)
-        };
-        strut(out, at(-1.46), at(-1.39), 0.12, tex);
+    let leg = |y: f64| FOOT.0 + (KNEE.0 - FOOT.0) * (y - FOOT.1) / (KNEE.1 - FOOT.1);
+    for (sx, sz) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+        let at = |y: f64| c + Vec3::new(sx * leg(y), y, sz * leg(y));
+        strut(out, at(SLEEVE.0), at(SLEEVE.1), 0.125, tex);
     }
     for (y, reach) in ARMS {
         for s in [-1.0, 1.0] {
-            push_box(out, c + Vec3::new(s * (reach - 0.12), y, 0.0), 0.0, [0.03, 0.08, 0.08], 0.0, tex, false);
+            push_box(out, c + Vec3::new(s * (reach - 0.015), y, 0.0), 0.0, [0.03, 0.09, 0.09], 0.0, tex, false);
         }
     }
-}
-
-const CORNERS: [(f64, f64); 4] = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)];
-
-/// A leg's distance from the middle (along x and z) at height `y`: straight from the foot to the waist, then to the top.
-fn half_width(y: f64) -> f64 {
-    let lerp = |(w0, y0): (f64, f64), (w1, y1): (f64, f64)| w0 + (w1 - w0) * (y - y0) / (y1 - y0);
-    if y <= WAIST.1 {
-        lerp(FOOT, WAIST)
-    } else {
-        lerp(WAIST, HEAD)
-    }
-}
-
-/// The X-braces between heights `y0` and `y1` on all four faces; one brace of each X sits a little inside the other
-/// so their faces never share a plane.
-fn braces(out: &mut Vec<f32>, c: Vec3, (y0, y1): (f64, f64), tex: [u16; 3]) {
-    let (w0, w1) = (half_width(y0), half_width(y1));
-    for face in 0..4 {
-        // A point on the face: `u` across it (-1 to 1 of its width), at height `y` and width `w`, `inset` inwards.
-        let on = |u: f64, y: f64, w: f64, inset: f64| {
-            let (a, n) = (u * w, w - inset);
-            c + match face {
-                0 => Vec3::new(a, y, n),
-                1 => Vec3::new(a, y, -n),
-                2 => Vec3::new(n, y, a),
-                _ => Vec3::new(-n, y, a),
-            }
-        };
-        strut(out, on(-1.0, y0, w0, 0.0), on(1.0, y1, w1, 0.0), BRACE, tex);
-        strut(out, on(1.0, y0, w0, 0.015), on(-1.0, y1, w1, 0.015), BRACE, tex);
-    }
-}
-
-/// A string of three insulator discs on a rod hanging from crossarm tip `tip`, a copper clamp at its foot.
-fn insulators(out: &mut Vec<f32>, tip: Vec3) {
-    let down = |d: f64| tip - Vec3::new(0.0, d, 0.0);
-    push_round(out, down(0.15), 0.0, Axis::Up, [0.025, 0.3, 0.025], 1.0, [tex::FRAME; 3], false);
-    for d in [0.08, 0.15, 0.22] {
-        push_round(out, down(d), 0.0, Axis::Up, [0.12, 0.035, 0.12], 1.0, [tex::FLASK_GLASS; 3], false);
-    }
-    push_box(out, down(CLAMP_DROP), 0.0, [0.07, 0.05, 0.05], 0.0, [tex::COPPER_WIRE; 3], false);
 }
 
 /// A square bar `t` thick from `a` to `b` (camera-relative), a little longer so joints close: a box turned by its yaw

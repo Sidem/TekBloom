@@ -49,6 +49,10 @@ pub enum Look {
     Work,
     /// A hoist winch's drum and depth dial, turned by whoever rides its shaft (`hoist.rs`).
     Winch,
+    /// A solar panel's table, leaning after the sun (`solar_view.rs`).
+    SunTable,
+    /// The charge in an accumulator's cells and the rings that show its flow (`solar_view.rs`).
+    Cells,
     /// A forester's crane (`forester/view.rs`): no box, but the crane from the part's centre (its pivot), its head, and the fence round its patch.
     Crane,
     /// A pumpjack (`pump/view.rs`): no box, but the whole machine, its beam rocking with its turning crank.
@@ -309,6 +313,14 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::Winch => {
                 super::hoist::draw_winch(p, out, centre, yaw);
+                continue;
+            }
+            Look::SunTable => {
+                super::solar_view::draw_table(p, out, centre, time);
+                continue;
+            }
+            Look::Cells => {
+                super::solar_view::draw_cells(p, out, centre, time);
                 continue;
             }
             Look::Jack => {

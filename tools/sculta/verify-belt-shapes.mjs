@@ -28,7 +28,7 @@ export function verifyBeltShapes(w){
       g.update(1/60);g.begin_work();while(g.work_step()){}while(g.next_event()){}
       for(let event;(event=g.next_static_box_event());)if(event===1)
         collect(g.static_box_ptr(),g.static_box_count(),turns);
-      collect(g.instance_ptr(),g.instance_count(),moving);
+      collect(g.mesh_instance_ptr(),g.mesh_instance_count(),moving);
     }
   }
   g.teleport(...shapeCentre);step(100);

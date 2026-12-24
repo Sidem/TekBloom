@@ -72,10 +72,10 @@ the filter was revised to be immediately distinguishable from the splitter and a
 - [~] Quarry Mk1–Mk3 · `factory/quarry/model.rs`, `quarry-components.mjs` · Mk1 timber cable rig with a winding engine and a dropped chisel, Mk2 riveted steel gantry with a hydraulic power pack and an auger, Mk3 ivory portal with a glass cab and a twin-wheel trench cutter (stations with drum 1,500–2,340 triangles/Mk; a guide mast turns the line over the rim; gantry modules at most 72 each, stretched to fill their run); trolley, tool and drum follow the digging itself; the item is the station; user review and visual/GPU gate pending
 - [~] Forester Mk1–Mk3 · `factory/process/forester/crane.rs`, `forester-components.mjs` · Mk1 timber log sled with a derrick worked by ropes, a motor under a shingle roof and a frame saw, Mk2 steel crawler with a glass cab, hydraulic knuckle boom and chain saw, Mk3 ivory four-legged walker with a slim telescoping arm and a disc saw (carriers 836–1,388 triangles, whole machine 3,300–4,300/Mk); boom, stick, rams, claws and saw follow the job itself; the item is the carrier with its crane drawn small; user review and visual/GPU gate pending
 - [~] Silo · `families/silo.mjs` · staved ivory drum with copper hoops on a port house, cone roof with a railing, bucket elevator and caged ladder (2,304 triangles); a pointer on its level board shows how full it is; user review and visual/GPU gate pending
-- [ ] Solar Panel
-- [ ] Accumulator
-- [ ] Power Breaker
-- [ ] Long-Distance Pole · `factory/pole_tower.rs`
+- [~] Solar Panel · `factory/process/solar_view.rs` · four petals of blue cells round a copper hub on a low ivory pedestal (424 triangles, `table` 652); the table leans after the sun, every panel the same way whatever its heading; user review and visual/GPU gate pending
+- [~] Accumulator · `factory/process/solar_view.rs` · four caged glass cells under copper bus bars (2,296 triangles); the `charge` column (176) stands as high as the charge, a `pulse` ring (384) runs up it while charging and down while giving; the item shows it mostly full; user review and visual/GPU gate pending
+- [~] Power Breaker · `factory/pole_breaker.rs` · switch cabinet with two copper blade `arm`s (96 each) on ribbed insulators, closed flat or thrown open to a V, and a green or red `lens` (148) on top (cabinet 976); wires hang from its own studs; user review and visual/GPU gate pending
+- [~] Long-Distance Pole · `factory/pole_tower.rs` · petrol and ivory lattice pylon with cross-arms, insulator strings, ladder and red lights (2,364 triangles, one cached mesh at any distance); wires keep their old attachment points; user review and visual/GPU gate pending
 - [ ] Sensor · `factory/sensor/view.rs`
 - [ ] Logic Bench
 - [ ] Drone Port Mk1–Mk5

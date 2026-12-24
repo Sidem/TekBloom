@@ -34,7 +34,7 @@ export function verifyWater(w) {
       for (let event; (event = g.next_static_box_event()); ) {
         if (event === 1) collect(g.static_box_ptr(), g.static_box_count());
       }
-      collect(g.instance_ptr(), g.instance_count());
+      collect(g.mesh_instance_ptr(), g.mesh_instance_count());
     }
   };
   for (const [x, z] of [[waterCentre[0], waterCentre[2]], [-8, 4], [18, 10], [2, 14]]) {

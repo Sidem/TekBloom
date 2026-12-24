@@ -47,7 +47,7 @@ export function verifyStarterPower(w) {
       for (let event; (event = g.next_static_box_event()); ) {
         if (event === 1) collect(g.static_box_ptr(), g.static_box_count(), false);
       }
-      collect(g.instance_ptr(), g.instance_count(), true);
+      collect(g.mesh_instance_ptr(), g.mesh_instance_count(), true);
     }
   };
 
@@ -70,7 +70,9 @@ export function verifyStarterPower(w) {
         assert.deepEqual([...staticTurns.get(r.id)].sort((a, b) => a - b), [0, 16384, 32768, 49152], 'Missing yaw ' + r.name);
       }
     } else if (r.family === 'coal_generator') {
-      assert(dynamicIds.has(r.id), 'Missing dynamic ' + r.name);
+      // The casing is cached per chunk, the flywheel drawn every frame.
+      if (r.part === 'body') assert(staticTurns.has(r.id), 'Missing static ' + r.name);
+      else assert(dynamicIds.has(r.id), 'Missing dynamic ' + r.name);
       if (r.part === 'flywheel') {
         assert(dynamicPitches.get(r.id).size > 1, 'Coal generator flywheel did not spin: ' + r.name);
       }

@@ -55,6 +55,9 @@ and idle Pumps, Outlets and Water Wheels, the last two in all four headings.
 `npm run art:gallery -- --earthworks` writes `TekBloom-Earthworks.ocworld`: Quarry Mk1–Mk3 digging real pits, a
 hillside and a terraced cut, and every Mk paused in all four headings; Forester Mk1–Mk3 felling woods of their own,
 Hoist Winches round 40-block shafts, and Silos from empty to full.
+`npm run art:gallery -- --power` writes `TekBloom-Power.ocworld`: six solar fields with an Accumulator each, from empty
+to full and one feeding a winch, Power Breakers closed, open and on a signal channel, and two wired Long-Distance Poles.
+Moving meshes have a stream of their own (`mesh_instance_ptr`, not `instance_ptr`); cached hulls come from `static_box_ptr`.
 For a belt-focused spawn view, use `node tools/sculta/gallery.mjs --belts` and
 import `TekBloom-Belt-Gallery.ocworld` from `artifacts/sculta/`.
 `npm run art:gallery -- --families belt,smelter` writes

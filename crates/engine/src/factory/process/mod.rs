@@ -72,6 +72,7 @@ mod refinery;
 mod rocket;
 mod shape;
 mod solar;
+mod solar_view;
 mod specs;
 mod sprinkler;
 mod state;

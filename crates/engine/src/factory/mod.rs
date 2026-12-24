@@ -47,6 +47,7 @@ mod pipes;
 mod placed;
 mod plume;
 mod pole;
+mod pole_breaker;
 mod pole_hang;
 pub mod pole_mount;
 mod pole_tower;

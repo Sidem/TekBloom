@@ -156,6 +156,12 @@ fn authored_meshes_stay_inside_their_footprint_and_belt_rails_inside_the_hit_hul
             }
             continue;
         }
+        if block == crate::block::LONG_POLE {
+            for p in bodies.iter().flat_map(|mesh| aabb_corners(mesh.centre, mesh.size)) {
+                assert!(p[0].abs() <= 1.0 && p[1].abs() <= 2.0 + EDGE && p[2].abs() <= 1.0, "tower corner {p:?}");
+            }
+            continue;
+        }
         if block == crate::block::SIGN {
             let variants = meshes::variants(block).iter().flat_map(|(_, tiers)| tiers.iter());
             for mesh in bodies.iter().chain(variants) {

@@ -29,7 +29,7 @@ export function verifyEarthworks(w) {
       while (g.work_step()) {}
       while (g.next_event()) {}
       for (let event; (event = g.next_static_box_event()); ) if (event === 1) collect(g.static_box_ptr(), g.static_box_count());
-      collect(g.instance_ptr(), g.instance_count());
+      collect(g.mesh_instance_ptr(), g.mesh_instance_count());
     }
   };
   for (const [x, z] of [[0, 14], [24, 6], [0, -20]]) {

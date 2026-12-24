@@ -124,6 +124,22 @@ The earthworks gallery seen from above its east half: 6 foresters at work, 5 win
 
 No headless frame went over 16.6 ms in either. A crane is 13-15 separate meshes and each mesh is a draw call per pass, so the calls grow with the number of different Mks in view, not with the number of foresters.
 
+### Solar panels, accumulators, breakers and long poles (2026-12-24)
+
+The power gallery with 200 more panels beside it (248 panels, 6 accumulators, 5 breakers, 2 long poles), v0.23.5 against the build with these four, two runs each in turn, RTX 3060, uncapped.
+
+| | v0.23.5 | With these four |
+|---|---|---|
+| Chrome frame p50 | 1.9 / 1.9 ms | 2.5 / 2.7 ms |
+| Chrome frame p95 | 13.9 / 12.8 ms | 11.0 / 11.8 ms |
+| Draw calls | 105 | 121 |
+| GPU boxes and meshes | 0.13 ms | 0.20-0.22 ms |
+| GPU frame | 4.2 ms | 4.3 / 4.6 ms |
+| Engine share, average (headless, still) | 0.22 / 0.24 ms | 0.27 / 0.23 ms |
+| Cached records | 3,581 | 603 |
+
+No headless frame went over 16.6 ms in either. Both builds remesh the same 11 chunks in 10 s of standing still.
+
 ## Remaining gate
 
 The factory bench save fits the draw budget. The play-test world is over it with either belt rail, and the old boxes are the slightly slower of the two. SCULTA-DRAW stays open for the gallery look (close, blue and red previews, static shadows). The 245 terrain remeshes are only on the factory bench save.

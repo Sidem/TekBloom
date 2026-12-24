@@ -16,6 +16,7 @@ impl Factory {
         self.remove(pos);
         let tier = match block {
             LONG_POLE => pole::LONG_TIER,
+            POWER_BREAKER => pole::BREAKER_TIER,
             COAL_MINER => miner_burner::COAL_TIER,
             _ => tier,
         };
@@ -38,6 +39,7 @@ impl Factory {
                 let tier = match block {
                     CABLE => pole::CABLE_TIER,
                     LONG_POLE => pole::LONG_TIER,
+                    POWER_BREAKER => pole::BREAKER_TIER,
                     _ => 0,
                 };
                 add_to(&mut self.poles, Pole::new(pos, tier, 0), at, Slot::Pole)

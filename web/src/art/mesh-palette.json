@@ -21,7 +21,11 @@
     "timber": { "colour": "#A8703C" },
     "timber_light": { "colour": "#C08A50" },
     "timber_dark": { "colour": "#6B4526" },
-    "rope": { "colour": "#D3BC8C" }
+    "rope": { "colour": "#D3BC8C" },
+    "solar": { "colour": "#23579F" },
+    "charge": { "colour": "#27C9DE", "glow": 0.5 },
+    "charge_flow": { "colour": "#C9FBFF", "glow": 1 },
+    "beacon": { "colour": "#FF3B2E", "glow": 0.9 }
   },
   "status": { "off": "#2E3838", "working": "#5CE65C", "full": "#FFD23F", "problem": "#FF4D3D" }
 }
