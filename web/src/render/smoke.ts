@@ -192,7 +192,7 @@ export class SmokePipeline {
     gl.uniform2f(this.u.u_fog, fog.range[0], fog.range[1]);
 
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); // smoke gives no light, so it never blooms
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, PUFFS * 6, count);

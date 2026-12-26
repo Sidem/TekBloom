@@ -1,0 +1,141 @@
+/* The satellites beside the world map (ui/map-orbit.ts): a bar per kind, and under it a row per satellite. */
+
+.mo {
+  margin-bottom: 14px;
+}
+
+.mo > h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.mo-kind {
+  --tint: var(--accent);
+  margin-bottom: 6px;
+}
+
+.mo-head,
+.mo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 12px var(--font);
+}
+
+.mo-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 13px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mo-fold::before {
+  content: '▸';
+  width: 8px;
+  color: var(--muted);
+}
+
+.mo-fold[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.mo-name {
+  width: 58px;
+}
+
+.mo-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.mo-fill {
+  height: 100%;
+  background: var(--tint);
+}
+
+.mo-count {
+  width: 42px;
+  color: var(--muted);
+  font: 12px var(--mono);
+  text-align: right;
+}
+
+.mo-list {
+  display: grid;
+  gap: 1px;
+  max-height: 260px;
+  padding-bottom: 2px;
+  overflow-y: auto;
+}
+
+.mo-row {
+  padding: 1px 0 1px 16px;
+  border-radius: 4px;
+}
+
+.mo-row:hover,
+.mo-row:focus-within {
+  background: var(--accent-soft);
+}
+
+.mo-spot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 12px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mo-spot.over {
+  color: var(--text);
+}
+
+.mo-way {
+  width: 16px;
+  height: 16px;
+  color: var(--tint);
+  opacity: 0.45;
+}
+
+.over > .mo-way {
+  opacity: 1;
+}
+
+.mo-down {
+  min-width: 78px;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: 12px var(--font);
+  cursor: pointer;
+}
+
+.mo-down:hover {
+  color: var(--text);
+}
+
+.mo-down.sure {
+  border-color: #ef4444;
+  background: #ef4444;
+  color: #fff;
+}

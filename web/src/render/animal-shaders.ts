@@ -372,6 +372,6 @@ void main() {
   vec3 lit = c * light;
   // An open eye shines with a small wet highlight of the sky; a closed one doesn't.
   if (zone == 5) lit += light * (0.5 * smoothstep(0.95, 0.985, dot(n, normalize(normalize(-v_rel) + vec3(0.0, 0.5, 0.0)))) * (1.0 - v_lid));
-  o_color = vec4(applyFog(lit, v_rel), 1.0);
+  o_color = vec4(applyFog(lit, v_rel), 0.0); // lit, gives no light: alpha 0 never blooms (post-glsl.ts)
 }
 `;

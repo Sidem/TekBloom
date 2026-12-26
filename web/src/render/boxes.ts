@@ -343,7 +343,7 @@ export class BoxPipeline {
     if (count === 0 && roundCount === 0) return 0;
     const gl = this.gl;
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); // alpha says what blooms: keep it
     gl.depthMask(false);
     const calls = this.draw(viewProj, sky, fog, boxes, count, round, roundCount, blocked ? GHOST_BLOCKED : GHOST, beltScroll);
     gl.depthMask(true);
@@ -359,7 +359,7 @@ export class BoxPipeline {
     if (count === 0 && roundCount === 0) return 0;
     const gl = this.gl;
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); // alpha says what blooms: keep it
     gl.depthMask(false);
     gl.depthFunc(gl.GREATER);
     gl.useProgram(this.prog);

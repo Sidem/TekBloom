@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   shouldShowUpgradeNotice,
-  UPGRADE_BODY,
   UPGRADE_NEW_WORLD,
+  upgradeBody,
   upgradeNoticeKey,
 } from '../src/ui/world-upgrade-text.ts';
 
@@ -19,8 +19,10 @@ test('one-time notice shows only when upgradeable and not dismissed', () => {
   assert.equal(shouldShowUpgradeNotice(false, true), false);
 });
 
-test('upgrade copy states untouched ground and new-world note', () => {
-  assert.match(UPGRADE_BODY, /not touched/i);
-  assert.match(UPGRADE_BODY, /base is unchanged/i);
+test('upgrade copy names the ores, untouched ground and a new world', () => {
+  const body = upgradeBody('Clay and Kaolin');
+  assert.match(body, /Clay and Kaolin/);
+  assert.match(body, /not touched/i);
+  assert.match(body, /base is unchanged/i);
   assert.match(UPGRADE_NEW_WORLD, /new world/i);
 });

@@ -29,3 +29,21 @@ fn a_launch_queues_its_toast_and_a_sound_and_a_landing_only_a_sound() {
     assert_eq!(g.next_launch(), 0, "one toast");
     assert_eq!(g.orbit_fx.bursts.len(), 2, "a burst each");
 }
+
+#[test]
+fn a_satellite_brought_down_falls_as_a_streak_and_is_told_once() {
+    let mut g = Game::new(7, 2);
+    let eye = g.body().eye();
+    g.launch_satellite_at(eye.x as i32, eye.z as i32);
+    let sat = g.sim.factory.orbit.list()[0];
+    g.deorbit(sat.launched as f64, sat.from[0], sat.from[1]);
+    g.run_ticks(1);
+    assert!(g.sim.factory.orbit.list().is_empty());
+    assert_eq!((g.next_deorbit(), g.next_deorbit()), (SURVEY_SATELLITE.0, 0), "one toast");
+    let at = |s: f64| g.orbit_fx.streaks(eye, g.orbit_fx.falls[0].start + s);
+    let (early, late) = (at(1.0), at(FALL_LIFE - 1.0));
+    assert_eq!(early.len(), 4 * TAIL);
+    assert!(early[1] > late[1], "it sinks towards the horizon");
+    assert!(early[3] > HEAT && early[3] > early[7], "the head is the hottest");
+    assert!(at(FALL_LIFE + 1.0).is_empty(), "then it is gone");
+}

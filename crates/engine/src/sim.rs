@@ -32,7 +32,7 @@ use crate::opening::Opening;
 use crate::settlements::Settlements;
 use crate::signs::Signs;
 use crate::world::World;
-use crate::worldgen::{WorldGen, DEPOSITS_LATEST, DEPOSITS_SAFE_FROM, WORLDGEN_VERSION};
+use crate::worldgen::{Layers, WorldGen, DEPOSITS_LATEST, DEPOSITS_SAFE_FROM, WORLDGEN_VERSION};
 
 mod event;
 mod felling;
@@ -370,32 +370,26 @@ impl Sim {
         fnv1a(&w.bytes)
     }
 
-    /// Whether this world's `deposits` layer can safely upgrade to `WORLDGEN_VERSION`:
-    /// it has biomes (`ground >= 2`), lags behind `DEPOSITS_LATEST`, and every already-tracked
-    /// deposit resolves identically under the upgraded generator (always true from `DEPOSITS_SAFE_FROM`).
-    pub fn can_upgrade_deposits(&self) -> bool {
-        let layers = self.world.generator().layers();
-        if layers.ground < 2 || layers.deposits >= DEPOSITS_LATEST {
-            return false;
+    /// The layers this world gets when its player upgrades the deposits, `None` when it has the newest ones already or
+    /// no biomes to put them in (`ground < 2`). All ores move to the newest rules where every deposit already tracked
+    /// resolves identically under them (always from `DEPOSITS_SAFE_FROM` on); an older world that has been mined keeps
+    /// its ores where they are and only gains the ones added since (the `extras` layer).
+    pub fn upgraded_layers(&self) -> Option<Layers> {
+        let gen = self.world.generator();
+        let layers = gen.layers();
+        if layers.ground < 2 || layers.extras >= DEPOSITS_LATEST {
+            return None;
         }
-        if layers.deposits >= DEPOSITS_SAFE_FROM {
-            return true;
-        }
-        let upgraded = WorldGen::with_layers(self.world.generator().seed(), layers.with_deposits(WORLDGEN_VERSION));
-        self.factory.deposits.all_keys_match(&upgraded)
+        let all = layers.with_deposits(WORLDGEN_VERSION);
+        let safe = layers.deposits >= DEPOSITS_SAFE_FROM
+            || self.factory.deposits.all_keys_match(&WorldGen::with_layers(gen.seed(), all));
+        Some(if safe { all } else { layers.with_extras(WORLDGEN_VERSION) })
     }
 
-    /// Applies `Action::UpgradeDeposits`: upgrades the `deposits` layer to `WORLDGEN_VERSION` if safe.
+    /// Applies `Action::UpgradeDeposits` (see [`Sim::upgraded_layers`]).
     pub(crate) fn upgrade_deposits(&mut self) -> bool {
-        if !self.can_upgrade_deposits() {
-            return false;
-        }
-        let layers = self.world.generator().layers();
-        let upgraded = WorldGen::with_layers(self.world.generator().seed(), layers.with_deposits(WORLDGEN_VERSION));
-        if !self.factory.deposits.all_keys_match(&upgraded) {
-            return false;
-        }
-        self.world.upgrade_deposits(WORLDGEN_VERSION);
+        let Some(to) = self.upgraded_layers() else { return false };
+        self.world.upgrade_deposits(to);
         self.events.push(SimEvent::DepositsUpgraded);
         true
     }

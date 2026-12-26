@@ -699,6 +699,7 @@ fn samples() -> Vec<Action> {
             facing: 0,
             exit_facing: 0,
         }),
+        Action::Deorbit(crate::satellites::Deorbit::One { launched: 1 << 40, from: [-70, 1 << 20] }),
     ]
 }
 

@@ -310,8 +310,7 @@ const FOUND: &[(ItemId, &str)] = &[
 fn found(gen: &WorldGen, item: ItemId) -> Option<String> {
     let as_block = item.as_block();
     if let Some(b) = as_block.filter(|&b| block::is_ore(b)) {
-        let lacks = "This world was made before it was in the game: only a new world has it.";
-        return Some(crate::ore_guide::ore_way(gen, b).unwrap_or_else(|| lacks.to_string()));
+        return Some(crate::ore_guide::ore_way(gen, b).unwrap_or_else(|| crate::ore_guide::lacks(gen, b)));
     }
     if let Some(text) = other_wood(item) {
         return Some(text);

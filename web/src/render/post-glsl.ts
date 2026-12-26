@@ -31,8 +31,10 @@ ${CLEAN_RGB}
 vec3 tap(vec2 o) { return cleanRgb(texture(u_src, v_uv + o * u_texel).rgb); }
 `;
 
-/** Halves the picture with 13 bilinear taps; the first pass keeps only light above `u_threshold`, with a soft knee. */
-export const DOWN_FRAG = /* glsl */ `${HEAD}
+/** Halves the picture with 13 bilinear taps; the first pass keeps only light above `u_threshold`, with a soft knee. The
+ *  scene's alpha says how much a pixel gives light itself (lamps, sky, fire: 1; anything merely lit: 0), so a white wall
+ *  in the sun never blooms; the levels below carry 1. */
+export const DOWN_FRAG = /* glsl */ `${HEAD.replace('return cleanRgb(texture(u_src, v_uv + o * u_texel).rgb);', 'vec4 s = texture(u_src, v_uv + o * u_texel); return cleanRgb(s.rgb) * clamp(s.a, 0.0, 1.0);')}
 uniform float u_threshold; // 0: keep everything (every pass after the first)
 const float KNEE = 0.3;
 void main() {

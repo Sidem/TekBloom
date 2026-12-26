@@ -16,7 +16,7 @@ const P: PlayerId = PlayerId(0);
 
 /// A creative world with a town of `kind` grown to `stage`, every house standing on real ground, its chunks loaded
 /// and the camera over its depot.
-pub(super) fn grown(kind: u8, stage: u8) -> (Game, IVec3) {
+pub(crate) fn grown(kind: u8, stage: u8) -> (Game, IVec3) {
     grown_in(SEED, kind, stage)
 }
 

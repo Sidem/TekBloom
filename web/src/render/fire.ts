@@ -239,7 +239,7 @@ export class FirePipeline {
     gl.uniform1f(this.u.u_time, time);
     gl.uniform2f(this.u.u_fog, fog[0], fog[1]);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // flames bloom
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);

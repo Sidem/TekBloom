@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hasWord, nameScore } from '../src/ui/craft-terms.ts';
+import { hasWord, nameScore, relatedWords } from '../src/ui/craft-terms.ts';
 
 const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
 
@@ -26,4 +26,16 @@ test('scores: the name, its start, its words, anything else', () => {
 test('short words must be whole words', () => {
   assert.ok(hasWord('ai lab', 'ai'));
   assert.ok(!hasWord('air filter', 'ai'));
+});
+
+test('looking for dyed concrete finds the sprayer that colours it', () => {
+  // Dyed concrete is no longer made: a play-tester searched for its recipe and found nothing.
+  for (const typed of ['dyed concrete', 'dyed', 'red concrete', 'coloured', 'pigment', 'paint']) {
+    for (const name of ['Paint Sprayer', 'Concrete']) {
+      const text = `${name.toLowerCase()} ${relatedWords(name)}`;
+      assert.ok(words(typed).every((w) => hasWord(text, w)), `${typed} matches ${name}`);
+    }
+    assert.ok(nameScore('Paint Sprayer', words(typed)) < 3, `${typed} shows the sprayer even while it is locked`);
+  }
+  assert.equal(nameScore('Paint Sprayer', words('concrete')), 3, 'plain concrete is about concrete');
 });

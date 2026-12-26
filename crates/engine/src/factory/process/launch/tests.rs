@@ -72,7 +72,7 @@ fn a_full_load_builds_a_rocket_in_a_minute_and_launches_it() {
     assert!(p.status_text().starts_with("Building a rocket: 98%"), "{}", p.status_text());
     run(&mut p, 2);
     assert_eq!((p.launch_state().0, p.out.count(EMPTY_BARREL), p.input.total()), (1, 8, 0));
-    assert_eq!(p.readout().lines().filter(|l| *l == "1 in orbit").count(), 1);
+    assert_eq!(p.readout().lines().filter(|l| *l == "1 launched").count(), 1);
 }
 
 #[test]

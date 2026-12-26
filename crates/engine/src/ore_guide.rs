@@ -13,7 +13,7 @@ use crate::deposits::Tier;
 use crate::math::IVec3;
 use crate::minimap::ore_color;
 use crate::prospect::SCANNERS;
-use crate::worldgen::{ore_shares, WorldGen, LODE_HEIGHTS};
+use crate::worldgen::{ore_shares, WorldGen, LODE_HEIGHTS, WORLDGEN_VERSION};
 
 /// Per ore: its block, the stain it leaves on grass (on sand it is the same colour; none for bauxite, oil sand and
 /// uranium), how it looks. The extra ores are listed only for worlds whose generator makes them (`WorldGen::has_ore`).
@@ -94,6 +94,27 @@ pub fn ore_way(gen: &WorldGen, ore: BlockId) -> Option<String> {
     Some(text)
 }
 
+/// The names of the ores `to` makes and `from` doesn't, as a list in words: "Gas Shale, Clay and Kaolin".
+pub fn added(from: &WorldGen, to: &WorldGen) -> String {
+    let new = GUIDE.iter().filter(|g| to.has_ore(g.0) && !from.has_ore(g.0));
+    let names: Vec<&str> = new.map(|g| block::ore_label(g.0)).collect();
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.concat(),
+    }
+}
+
+/// What the guide says of an ore this world's generator doesn't make: that an upgrade adds it, or only a new world.
+pub fn lacks(gen: &WorldGen, ore: BlockId) -> String {
+    let layers = gen.layers();
+    if layers.ground >= 2 && WorldGen::with_layers(gen.seed(), layers.with_extras(WORLDGEN_VERSION)).has_ore(ore) {
+        return "This world was made before it was in the game. Add it to the ground you have not touched yet: open the \
+                menu, then Worlds, and press Upgrade deposits."
+            .to_string();
+    }
+    "This world was made before it was in the game: only a new world has it.".to_string()
+}
+
 /// General advice, one line each, true for this world's generator version.
 pub fn guide_notes(gen: &WorldGen) -> String {
     let mut lines = Vec::new();
@@ -124,6 +145,12 @@ pub fn guide_notes(gen: &WorldGen) -> String {
         lines.push(format!(
             "Natural gas shale lies deep under plains, lowlands and deserts, {} or more blocks out, and leaves no surface stain: scan for it, then set a gas well on the ground above.",
             gen.ore_from(GAS_SHALE)
+        ));
+    }
+    if gen.layers().ground >= 2 && !gen.has_ore(KAOLIN) {
+        lines.push(format!(
+            "This world is missing newer ores ({}). Open the menu, then Worlds, and press Upgrade deposits to add them to the ground you have not touched yet.",
+            added(gen, &WorldGen::with_layers(gen.seed(), gen.layers().with_extras(WORLDGEN_VERSION)))
         ));
     }
     if deposits >= 2 {

@@ -2,8 +2,8 @@
 // `switchTo` changes worlds. Autosaves run every minute and when the menu opens (gzipped), and when the
 // tab is hidden or closed (raw, since there may be no time to compress). A co-op client never saves: the
 // world is the host's. Each save also stores the player's notes: the prospected deposits and map pins
-// in the world's record, and the explored map (gzipped, only when it changed, not while the page
-// closes) in its own slot; a session restores them. Switching worlds saves, marks the other world as the latest and reloads the page
+// in the world's record, and the explored map (only when it changed) in its own slot; a session restores them, and an
+// exported file carries them (export.ts). Switching worlds saves, marks the other world as the latest and reloads the page
 // (without co-op parameters: `soloUrl`), which is simpler and leaner than swapping engines in place
 // (wasm memory never shrinks).
 
@@ -118,6 +118,10 @@ export class Session {
     if (this.skip(time)) return;
     this.seq++;
     this.write(this.game.save(), time).catch(() => {});
+    // The map after the save, which matters more.
+    const version = this.game.world_map_version();
+    if (this.mapVersion === null || version === this.mapVersion) return;
+    this.store.writeMap(this.meta.id, this.game.explored_map()).then(() => (this.mapVersion = version)).catch(() => {});
   }
 
   /** Saves one last time and stops, before the page switches to another world. */

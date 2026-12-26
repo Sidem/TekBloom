@@ -1,11 +1,9 @@
-//! Actions: the only way anything changes the core (`Sim`). Players' input, the authority (pickups) and debug helpers
-//! all queue actions with `Sim::queue`; `Sim::step` applies them at a tick boundary.
+//! Actions: the only way anything changes the core. All are queued (`Sim::queue`); `Sim::step` applies them at a tick.
 //!
 //! Actions carry resolved data (positions, slots, facing), never "what the player is looking at", so any peer can apply
 //! them without that player's camera. `apply` validates against the current state and quietly does nothing when an
 //! action no longer fits (the block changed, the slot is empty). Results leave as `SimEvent`s. To add an action: a
-//! variant here, its arm in `action/apply.rs` (`apply_to_player`, or `apply` if it doesn't need the player to be here
-//! yet) and its bytes in `action/codec.rs` (co-op sends actions to every peer).
+//! variant here, its arm in `action/apply.rs` (`apply_to_player`, or `apply` without one) and bytes in `action/codec.rs`.
 
 use crate::block::BlockId;
 use crate::factory::{FloorStack, Job, Setup};
@@ -585,6 +583,8 @@ pub enum Action {
     Pickup(crate::pickup::PickupChange),
     /// An underpass pair, both ends at once, from one item (`action/passes.rs`).
     PlacePass(crate::factory::PassPlan),
+    /// Brings satellites down out of orbit (`satellites.rs`).
+    Deorbit(crate::satellites::Deorbit),
 }
 
 mod apply;

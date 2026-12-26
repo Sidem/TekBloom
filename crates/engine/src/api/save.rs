@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::action::Action;
 use crate::net::Role;
-use crate::worldgen::{DEPOSITS_LATEST, WORLDGEN_VERSION};
+use crate::worldgen::{WorldGen, DEPOSITS_LATEST, WORLDGEN_VERSION};
 use crate::{Game, TICK};
 
 #[wasm_bindgen]
@@ -23,6 +23,17 @@ impl Game {
         Ok(game)
     }
 
+    /// A world's save bytes as a file for the player to keep: with their prospected deposits (`known_deposits`), their
+    /// explored map (`explored_map`) and their pins (any bytes). `load` reads it like a save.
+    pub fn world_file(save: &[u8], known: &[i32], map: &[u8], pins: &[u8]) -> Vec<u8> {
+        crate::save::notes::attach(save, known, map, pins)
+    }
+
+    /// The pins in the file this world was loaded from, as `world_file` got them; empty without any.
+    pub fn file_pins(&self) -> Vec<u8> {
+        self.file_pins.clone()
+    }
+
     pub fn seed(&self) -> u32 {
         self.sim.world.generator().seed()
     }
@@ -32,7 +43,7 @@ impl Game {
         self.sim.world.generator().version()
     }
 
-    /// The four generator layer versions `[ground, water, cover, deposits]`.
+    /// The generator layer versions `[ground, water, cover, deposits, extras]`.
     pub fn worldgen_layers(&self) -> Vec<u32> {
         self.sim.world.generator().layers().all().to_vec()
     }
@@ -42,7 +53,7 @@ impl Game {
         self.sim.world.generator().layers().deposits
     }
 
-    /// The newest generator version that changed the `deposits` layer.
+    /// The newest generator version that added ores.
     pub fn latest_deposits_version(&self) -> u32 {
         DEPOSITS_LATEST
     }
@@ -52,9 +63,16 @@ impl Game {
         WORLDGEN_VERSION
     }
 
-    /// Whether this world can safely upgrade its `deposits` layer (host/solo only).
+    /// Whether this world can take newer ores (host/solo only).
     pub fn can_upgrade_deposits(&self) -> bool {
-        !matches!(self.role, Role::Client(_)) && self.sim.can_upgrade_deposits()
+        !matches!(self.role, Role::Client(_)) && self.sim.upgraded_layers().is_some()
+    }
+
+    /// The names of the ores an upgrade would bring to this world: "Natural Gas, Clay and Kaolin"; empty when none.
+    pub fn new_deposits(&self) -> String {
+        let gen = self.sim.world.generator();
+        let Some(to) = self.sim.upgraded_layers() else { return String::new() };
+        crate::ore_guide::added(gen, &WorldGen::with_layers(gen.seed(), to))
     }
 
     /// Queues upgrading this world's `deposits` layer to the newest version (host/solo only).

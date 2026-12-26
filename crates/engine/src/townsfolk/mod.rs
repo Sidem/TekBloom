@@ -29,7 +29,7 @@ mod ground;
 mod looks;
 mod person;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// Floats per person in [`Townsfolk::pack`].
 pub const FOLK_FLOATS: usize = 16;

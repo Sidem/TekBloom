@@ -333,7 +333,7 @@ impl Factory {
             .iter()
             .map(|r| r.out_dirs().map(|s| lead_away(r.pos, s).or_else(|| drop_top(r.pos, s))))
             .collect();
-        let router_ins = super::router::merger_ins(&self.routers, belts, &outs);
+        let router_joined = super::router::joined(&self.routers, belts, &outs);
         // Which port faces of each machine have a belt joined: one ending in an inlet, one leading away from an outlet.
         let process_linked: Vec<u64> = (processors.iter().enumerate())
             .map(|(i, p)| {
@@ -384,8 +384,8 @@ impl Factory {
             p.side_outs = side;
             p.next_side %= p.side_outs.len().max(1);
         }
-        for ((r, o), i) in self.routers.iter_mut().zip(router_outs).zip(router_ins) {
-            r.set_links(o, i);
+        for ((r, o), j) in self.routers.iter_mut().zip(router_outs).zip(router_joined) {
+            r.set_links(o, j, &self.belts);
         }
 
         #[cfg(test)]

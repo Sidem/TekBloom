@@ -472,7 +472,7 @@ export class Renderer {
     }
     if (vis.some((m) => m.translucent > 0 || (m.shaped?.translucent ?? 0) > 0)) {
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); // alpha says what blooms: keep it
       gl.depthMask(false);
       for (const [p, draws, pages] of [[this.translucent, TRANSLUCENT, cubePages], [this.shapedTranslucent, SHAPED_TRANSLUCENT, shapedPages]] as const) {
         bindTerrain(gl, p, terrain);

@@ -96,7 +96,7 @@ export class WaterPass {
       gl.uniform4f(u.u_waterFx, 0, 0, 0, 0);
     }
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // the sun's glint blooms
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     this.batch.begin();

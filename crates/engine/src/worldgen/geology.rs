@@ -176,7 +176,7 @@ impl WorldGen {
     /// Whether deposits of `ore` can lie in `biome` around `at` (version 2 on: before it ore had no biome).
     pub(super) fn holds_ore(&self, ore: BlockId, biome: Biome, at: IVec3) -> bool {
         if ore == GAS_SHALE {
-            return self.layers.deposits >= super::gas::GAS_SINCE && super::gas::holds_gas(biome, at);
+            return self.layers.extras >= super::gas::GAS_SINCE && super::gas::holds_gas(biome, at);
         }
         if let Some(holds) = super::clay::holds(self, ore, biome, at) {
             return holds;
@@ -190,10 +190,10 @@ impl WorldGen {
     /// Whether this world's generator makes `ore` at all (the extra ores came with later versions).
     pub fn has_ore(&self, ore: BlockId) -> bool {
         if ore == GAS_SHALE {
-            return self.layers.deposits >= super::gas::GAS_SINCE;
+            return self.layers.extras >= super::gas::GAS_SINCE;
         }
         if matches!(ore, CLAY | KAOLIN) {
-            return self.layers.deposits >= super::clay::CLAY_SINCE;
+            return self.layers.extras >= super::clay::CLAY_SINCE;
         }
         EXTRAS.iter().find(|e| e.ore == ore).is_none_or(|e| self.layers.deposits >= e.since)
     }

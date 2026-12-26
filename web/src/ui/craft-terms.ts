@@ -63,10 +63,11 @@ const ROWS: [string, string][] = [
   ['logic|switch|sensor|automation|control|threshold', 'sensor|filter'],
   // Dyed concrete is sprayed on in place, so a search for it finds the sprayer and plain concrete.
   [
-    'paint|colour|color|coloured|colored|dye|red|green|black|white|yellow|blue|orange|purple|cyan|lime|pink|sky|grey|brown|maroon|navy|concrete',
+    'paint|painted|colour|colours|color|colors|coloured|colored|dye|dyed|tint|tinted|pigment|red|green|black|white|yellow|blue|orange|purple|cyan|lime|pink|sky|grey|brown|maroon|navy|concrete',
     'paint sprayer|concrete',
   ],
 ];
+const PAINT_WORDS = ROWS[ROWS.length - 1][0].replaceAll('|', ' ');
 
 const TABLE = ROWS.map(([words, items]) => ({ words: words.split('|'), items: items.split('|') }));
 
@@ -86,7 +87,14 @@ export function nameScore(name: string, words: string[]): number {
   if (words.length === 0) return 3;
   if (lower === query) return 0;
   if (lower.startsWith(query)) return 1;
-  return words.every((w) => hasWord(lower, w)) ? 2 : 3;
+  return words.every((w) => hasWord(lower, w)) || paints(lower, words) ? 2 : 3;
+}
+
+/** Whether the search is for a colour ("dyed concrete", "red") and `name` is what gives it: the sprayer counts as named,
+ * so it comes up while it is still to be researched. */
+function paints(name: string, words: string[]): boolean {
+  const colours = words.filter((w) => !hasWord('concrete', w));
+  return name.startsWith('paint sprayer') && colours.length > 0 && colours.every((w) => hasWord(PAINT_WORDS, w));
 }
 
 /** Whether `text` has a word that starts with `w` (a plural also finds the singular: "belts" finds "belt"); a

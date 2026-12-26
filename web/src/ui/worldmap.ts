@@ -7,7 +7,7 @@
 // 10 times a second. Pins live in pins.ts, their list in map-pin-list.ts. `showMachines` (analytics' "Show on map")
 // rings every machine of a kind and fits the view to them (map-focus-layer.ts); the pin editor is map-pin-editor.ts and the
 // weather measured by Weather Stations, with its layer buttons, map-weather.ts; fishing grounds, map-fish.ts; power
-// lines in their grids' colours, map-power.ts.
+// lines in their grids' colours, map-power.ts; the satellites and bringing them down, map-orbit.ts.
 // The dialog frame reuses the machine panel's styles (machine.css).
 
 import './machine.css';
@@ -19,6 +19,7 @@ import { MapKey } from './map-key';
 import { drawPowerLines } from './map-power';
 import { fitView } from './map-focus';
 import { MapFish } from './map-fish';
+import { MapOrbit } from './map-orbit';
 import { MapFocus } from './map-focus-layer';
 import { MapWeather } from './map-weather';
 import { infoAt, type MapInfo } from './map-info';
@@ -59,6 +60,7 @@ export class WorldMap {
   private readonly focus: MapFocus;
   private readonly weather: MapWeather;
   private readonly fish: MapFish;
+  private readonly orbit: MapOrbit;
   private readonly editor: PinEditor;
   private centre = { x: 0, z: 0 };
   private zoom = START_ZOOM;
@@ -77,6 +79,7 @@ export class WorldMap {
     this.focus = new MapFocus(game);
     this.weather = new MapWeather(game);
     this.fish = new MapFish(game);
+    this.orbit = new MapOrbit(game, (x, z) => (this.centre = { x, z }));
     this.editor = new PinEditor(pins);
     this.focus.onClear = () => {
       this.focus.clear();
@@ -110,7 +113,7 @@ export class WorldMap {
     }
     this.view.append(this.image, this.overlay, this.legend, this.weather.el, this.focus.chip, this.editor.el);
     const side = h('aside', 'wm-side');
-    side.append(new FilterPanel(game, filter, pins.kinds).el, new MapKey(game).el, h('h3', '', 'Pins'), this.pinList, new OreGuide(game).el);
+    side.append(this.orbit.el, new FilterPanel(game, filter, pins.kinds).el, new MapKey(game).el, h('h3', '', 'Pins'), this.pinList, new OreGuide(game).el);
     const main = h('div', 'wm-main');
     main.append(tools, this.view);
     const body = h('div', 'wm-body');
@@ -233,6 +236,8 @@ export class WorldMap {
       const [x, y] = at(marks[i] + 0.5, marks[i + 1] + 0.5);
       drawMark(c, x, y, marks[i + 2], marks[i + 3], dpr * 1.3, dpr / v.bpp);
     }
+    this.orbit.refresh();
+    this.orbit.draw(c, at, dpr, dpr / v.bpp, this.filter.shows('cover'));
     this.focus.refresh();
     this.focus.draw(c, at, dpr);
     for (const pin of this.pins.list.filter((p) => this.filter.showsPin(p.kind))) {

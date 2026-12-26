@@ -118,7 +118,7 @@ fn an_item_picked_for_both_sides_alternates_however_the_rest_is_mixed_in() {
     use super::super::filter_rules::{LEFT, RIGHT};
     let mut r = Router::new(MERGER_AT, EAST, RouterKind::Filter);
     let mut belts: Vec<Belt> = (0..3).map(|k| Belt::new(IVec3::new(k, 0, 5), EAST, Shape::Flat, 0)).collect();
-    r.set_links([Some(0), Some(1), Some(2)], [None; 3]);
+    r.set_links([Some(0), Some(1), Some(2)], Joined::default(), &belts);
     assert!(r.rules.pick(IRON_ORE.into(), LEFT) && r.rules.pick(IRON_ORE.into(), RIGHT));
     let mut went = [[0u32; 3]; 2];
     // Iron and coal in turn: coal (one way out) must not keep sending iron the same way.

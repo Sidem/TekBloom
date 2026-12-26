@@ -94,7 +94,7 @@ const B: PlayerId = PlayerId(1);
 // Save 126: early-game quests bitmask (`Sim::quests`, 8 bytes; updated for playtest quest progression: opening Q0–Q1 + small-grid Q2–Q3).
 // Save 127: power dispatch order and priorities, per-player pickup skip lists, appended (dropping both writes gives
 // the previous 10_173_364_153_492_105_621).
-const GOLDEN_HASH: u64 = 13_554_184_534_424_124_543;
+const GOLDEN_HASH: u64 = 12_796_249_568_042_697_294;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {
@@ -233,6 +233,7 @@ fn same_actions_give_the_same_state_every_tick() {
         assert_eq!(a.state_hash(), b.state_hash(), "tick {t}");
     }
     assert_ne!(a.state_hash(), start);
+    // Save version 130 ends the layers with `extras`: leaving those 4 bytes out gives 13_554_184_534_424_124_543 again.
     // Generator version 17 (branching trees) moved it from 939_980_191_726_407_519: only the version in the save bytes
     // (growing version 16's trees under version 17 gives the same new value).
     // Save version 104 ends the core with the ghosts' setups (leaving those bytes out gives 13_068_970_641_466_994_402 again).

@@ -80,6 +80,10 @@ pub enum SimEvent {
         pos: IVec3,
         item: ItemId,
     },
+    /// The player brought this satellite down; it burns up.
+    Deorbited {
+        sat: crate::satellites::Satellite,
+    },
     /// The pod launcher at `pos` sent a drop pod up.
     PodSent {
         pos: IVec3,

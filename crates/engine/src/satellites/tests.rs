@@ -98,3 +98,38 @@ fn the_sky_shows_what_is_above_the_horizon() {
     assert!(near[0] < 0.0 && near[1] > 0.0, "a satellite west of the viewer shows to the west and above");
     assert!(s.sky_directions(2048.0, 2048.0, 0).is_empty(), "the far corner of the wrapped world is too far to see");
 }
+
+#[test]
+fn the_player_brings_down_one_satellite_or_a_whole_kind() {
+    use crate::action::Action;
+    use crate::item::COMMS_SATELLITE;
+    use crate::sim::{PlayerId, Sim, SimEvent};
+    let mut sim = Sim::new(7, 2);
+    let pads = [PAD, IVec3::new(40, 70, 0)];
+    // Two pads launching in the same tick are still told apart.
+    for (item, pad, tick) in [
+        (SURVEY_SATELLITE, pads[0], 5),
+        (SURVEY_SATELLITE, pads[1], 5),
+        (COMMS_SATELLITE, pads[0], 9),
+        (SURVEY_SATELLITE, pads[0], 12),
+    ] {
+        sim.factory.orbit.launch(item, pad, tick);
+    }
+    let left = |sim: &Sim| sim.factory.orbit.list().iter().map(|s| (s.kind, s.launched, s.from[0])).collect::<Vec<_>>();
+    let one = Action::Deorbit(Deorbit::One { launched: 5, from: [40, 0] });
+    sim.apply(PlayerId(0), one);
+    assert_eq!(left(&sim), [(SURVEY, 5, 0), (COMMS, 9, 0), (SURVEY, 12, 0)]);
+    let downs = |sim: &Sim| sim.events.iter().filter(|e| matches!(e, SimEvent::Deorbited { .. })).count();
+    assert_eq!(downs(&sim), 1);
+    // Asked for twice (two players at one list), it is simply down already.
+    sim.apply(PlayerId(0), one);
+    assert_eq!((left(&sim).len(), downs(&sim)), (3, 1));
+    let kind = Action::Deorbit(Deorbit::Kind(SURVEY));
+    let mut w = ByteWriter::default();
+    kind.write(&mut w);
+    assert_eq!(Action::read(&mut ByteReader::new(&w.bytes)), Some(kind), "co-op peers get it whole");
+    sim.apply(PlayerId(0), kind);
+    assert_eq!(left(&sim), [(COMMS, 9, 0)]);
+    assert_eq!(sim.factory.orbit.covering(SURVEY, 0, 0, 12), 0, "what it covered is no longer covered");
+    assert_eq!(sim.factory.orbit.launched(), 4, "launches still count");
+}

@@ -200,3 +200,16 @@ fn woods_after_the_oak_say_what_they_are() {
         "Pine Planks: the same as oak planks in every recipe, in pine's own colour."
     );
 }
+
+#[test]
+fn kaolin_in_an_older_world_points_at_the_upgrade_that_adds_it() {
+    let text = |version: u32| match &ways(&WorldGen::with_version(7, version), b(block::KAOLIN))[0] {
+        Way::Found(t) => t.clone(),
+        w => panic!("{w:?}"),
+    };
+    for version in [2, 5, 7, 13] {
+        assert!(text(version).contains("press Upgrade deposits"), "version {version}: {}", text(version));
+    }
+    assert!(text(1).contains("only a new world"), "no highlands to put it in");
+    assert!(text(14).contains("granite hillsides"));
+}

@@ -1,7 +1,7 @@
 {
   "about": "Sculta mesh materials (D-080 brand palette). Recipes name a material; the game colours it from here at runtime, so a change needs no art:build. colour is sRGB hex; glow 0..1 lights it by itself; tier takes the machine's tier colour from the tier-colour setting; status takes the status lamp colour below (dynamic parts only, a static body is always off); heat glows its own colour while the machine works, dimly while its output is full, and is cold crust otherwise (dynamic parts only, like status); dye takes the item's own colour from the dyes list (at most 32, in order, append only). See tools/sculta/README.md.",
   "materials": {
-    "ivory": { "colour": "#FBF2DC" },
+    "ivory": { "colour": "#DDD0B3" },
     "petrol": { "colour": "#153239" },
     "poppy": { "colour": "#FF7462" },
     "copper": { "colour": "#B57842" },

@@ -3,10 +3,9 @@
 // panel draws the list and calls them. main.ts builds it into `#worlds`.
 
 import './worlds.css';
-import { Game } from '../wasm/engine.js';
-import { exportWorld } from '../save/export';
+import { exportWorld, importWorld } from '../save/export';
 import { message, type Session, switchTo } from '../save/session';
-import { newWorld, pack, unpack, type WorldMeta, type WorldStore } from '../save/store';
+import { newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
 import { button, h } from './dom';
 
 export class WorldsPanel {
@@ -105,22 +104,18 @@ export class WorldsPanel {
     return switchTo(this.store, this.session, meta);
   }
 
-  /** Adds a world from a file. The engine reads it once, which checks it and gives its seed and time. */
+  /** Adds a world from a file, with the map it carries. */
   private async import(file: File): Promise<void> {
     const fail = (why: string) => new Error(`Couldn't import ${file.name}: ${why}`);
     const bytes = await unpack(new Uint8Array(await file.arrayBuffer())).catch(() => {
       throw fail('This is not an TekBloom world file.');
     });
-    let game: Game;
+    const name = file.name.replace(/\.ocworld$/i, '') || 'Imported world';
     try {
-      game = Game.load(bytes, 2);
+      await importWorld(this.store, bytes, name);
     } catch (err) {
       throw fail(message(err));
     }
-    const name = file.name.replace(/\.ocworld$/i, '') || 'Imported world';
-    const meta = { ...newWorld(name, game.seed(), game.is_creative()), playTime: game.play_seconds(), slot: 0 };
-    game.free();
-    await this.store.write(meta, await pack(bytes));
     await this.refresh();
     this.say(`Imported "${name}".`);
   }

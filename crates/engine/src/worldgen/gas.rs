@@ -1,7 +1,7 @@
 //! Natural gas fields (generator version 13, CHEM-GAS): deep `GAS_SHALE` veins and lodes placed on their own
 //! independent hash/RNG streams, completely separate from `ore_at` and `EXTRAS` (`geology.rs`).
 //!
-//! Invariant: upgrading a world's `deposits` layer from v6–v12 to v13 adds gas fields in unedited chunks without
+//! Invariant: upgrading a world's `extras` layer to v13 adds gas fields in unedited chunks without
 //! moving, re-rolling or removing a single existing ore deposit (`worldgen/layers/tests.rs` verifies this).
 //! Gas fields occur under Plains, Lowlands and Desert at least `GAS_FROM` blocks from spawn, buried 35–75 blocks
 //! down (or near bedrock for lodes), and leave no surface stain — players scan for them with a Scanner.
@@ -14,7 +14,7 @@ use crate::math::{hash2, IVec3, Rng};
 use super::ore::lode_shape;
 use super::{Biome, WorldGen};
 
-/// The generator `deposits` version that introduced natural gas fields.
+/// The generator `extras` version that introduced natural gas fields.
 pub const GAS_SINCE: u32 = 13;
 /// How far from spawn (blocks) gas fields first appear.
 pub const GAS_FROM: i32 = 220;
@@ -36,7 +36,7 @@ pub(super) fn holds_gas(biome: Biome, at: IVec3) -> bool {
 impl WorldGen {
     /// Seeds version 13's independent gas fields for chunk column `(cx, cz)`.
     pub(super) fn seed_gas_fields(&self, cx: i32, cz: i32, out: &mut Vec<Deposit>) {
-        if self.layers.deposits < GAS_SINCE {
+        if self.layers.extras < GAS_SINCE {
             return;
         }
         let (x0, z0) = (cx * CHUNK_SIZE, cz * CHUNK_SIZE);

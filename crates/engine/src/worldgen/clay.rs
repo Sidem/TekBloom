@@ -1,5 +1,5 @@
 //! Clay beds and kaolin pockets (generator version 14, MAT-CLAY): shallow deposits on their own hash streams, apart
-//! from `ore_at`, `EXTRAS` and the gas fields, so upgrading a world's `deposits` layer to 14 adds them in unedited
+//! from `ore_at`, `EXTRAS` and the gas fields, so upgrading a world's `extras` layer to 14 adds them in unedited
 //! chunks without moving any existing deposit (`worldgen/layers/tests.rs`).
 //!
 //! Real geology: clay settles where slow water drops its finest silt, so beds lie flat in river banks, under lakes and
@@ -15,7 +15,7 @@ use crate::math::{hash2, IVec3, Rng};
 use super::ore::ORE_SPAWN_CLEARING;
 use super::{Biome, WorldGen, SEA_LEVEL};
 
-/// The generator `deposits` version that introduced clay beds and kaolin pockets.
+/// The generator `extras` version that introduced clay beds and kaolin pockets.
 pub const CLAY_SINCE: u32 = 14;
 /// The depth (blocks below the ground) clay and kaolin lie in: right under it, often breaking through.
 pub const CLAY_BAND: (i32, i32) = (0, 4);
@@ -33,7 +33,7 @@ const KAOLIN_INDEX: u16 = 202;
 
 /// Whether `ore` can lie in `biome` at `at` in this world, for the guides (a query; `None` for other ores).
 pub(super) fn holds(gen: &WorldGen, ore: u16, biome: Biome, at: IVec3) -> Option<bool> {
-    let new = gen.layers.deposits >= CLAY_SINCE;
+    let new = gen.layers.extras >= CLAY_SINCE;
     match ore {
         CLAY => Some(new && gen.by_water(at.x, at.z)),
         KAOLIN => Some(new && biome.base() == Biome::Highlands && far(at, KAOLIN_FROM)),
@@ -48,7 +48,7 @@ fn far(at: IVec3, from: i32) -> bool {
 impl WorldGen {
     /// Seeds version 14's clay bed and kaolin pocket for chunk column `(cx, cz)`, if it has them.
     pub(super) fn seed_clay(&self, cx: i32, cz: i32, out: &mut Vec<Deposit>) {
-        if self.layers.deposits < CLAY_SINCE {
+        if self.layers.extras < CLAY_SINCE {
             return;
         }
         let (x0, z0) = (cx * CHUNK_SIZE, cz * CHUNK_SIZE);

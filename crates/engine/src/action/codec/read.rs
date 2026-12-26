@@ -197,6 +197,11 @@ impl Action {
                 facing: r.u8()?,
                 exit_facing: r.u8()?,
             }),
+            132 => Action::Deorbit(match r.u8()? {
+                0 => crate::satellites::Deorbit::One { launched: r.u64()?, from: [r.i32()?, r.i32()?] },
+                1 => crate::satellites::Deorbit::Kind(r.u8()?),
+                _ => return None,
+            }),
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

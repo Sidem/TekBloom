@@ -5,12 +5,14 @@
 //! and flies home. They fly like the player's drones (`drones::approach`), but never touch ghosts or boxes.
 //!
 //! A cell still to build ([`pending`]) holds air, water, leaves, logs or plants and not its block yet; a `Fill` cell
-//! over water stays open (stilts), a `Clear` cell only loses leaves, logs and plants. The player's blocks are never
-//! replaced. `Town::cursor` skips the plots already finished.
+//! over water stays open (stilts), a `Clear` cell only loses leaves, logs and plants, and a `Floor` cell also takes the
+//! place of natural ground (a floor lies level with the highest ground of its plot). What the player built is never
+//! replaced. `Town::cursor` skips the plots already finished; [`standing`] says of one building whether it is, for the
+//! picture.
 //!
 //! Invariants: core state, saved with the town (since save version 50); runs inside `Sim::step` (`step_towns`).
 
-use crate::block::{self, BlockId, AIR, LIQUID};
+use crate::block::{self, mine_kind, BlockId, MineKind, AIR, BEDROCK, LIQUID, SPRING};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::drones::{approach, target_centre, Phase, SPEED};
 use crate::math::{IVec3, Vec3};
@@ -20,7 +22,8 @@ use crate::world::World;
 use crate::{TICK, TICK_RATE};
 
 use super::plans::{PlanCell, Role};
-use super::plots::takeable;
+use super::plots::{takeable, Plot};
+use super::Town;
 
 /// Drones a town keeps, by stages built: [`FLEET_BASE`] plus [`FLEET_PER_STAGE`] a stage.
 pub const FLEET_BASE: usize = 2;
@@ -105,17 +108,45 @@ impl TownDrone {
 pub fn pending(world: &mut World, cell: IVec3, block: BlockId, s: u8, role: Role) -> bool {
     let now = world.block_anywhere_or_generate(cell);
     let now_s = world.shape_anywhere(cell);
+    lacks(now, now_s, block, s, role) && (role != Role::Fill || !over_water(world, cell))
+}
+
+/// Whether building `p` of `town` stands complete, as far as its chunks are loaded (presentation only: it never
+/// generates one); `None` where one is missing.
+pub fn standing(world: &World, town: &Town, p: &Plot) -> Option<bool> {
+    for c in p.cells(town.pos, town.kind) {
+        let now = world.get_block(c.pos)?;
+        // What lies under the floor is out of sight, and a gap left open over water looks like one still to fill. Bare
+        // ground for a floor (towns from before save 130) is laid once the town has its upkeep; the house stands.
+        let open = match c.role {
+            Role::Fill => false,
+            Role::Floor => takeable(now),
+            role => lacks(now, world.shape_anywhere(c.pos), c.block, c.shape, role),
+        };
+        if open {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+
+/// Whether a cell holding `now` in shape `now_s` is still to become `block` in shape `s`, as far as it can (all of
+/// [`pending`] but the water under a `Fill`).
+fn lacks(now: BlockId, now_s: u8, block: BlockId, s: u8, role: Role) -> bool {
     if (now == block && now_s == s) || (role == Role::Door && block::toggled(block) == Some(now) && now_s == s) {
         return false;
     }
-    if !takeable(now) {
-        return false;
-    }
     match role {
-        Role::Clear => now != AIR && !LIQUID[now as usize],
-        Role::Fill => !LIQUID[now as usize] && !over_water(world, cell),
-        _ => true,
+        Role::Clear => takeable(now) && now != AIR && !LIQUID[now as usize],
+        Role::Fill => takeable(now) && !LIQUID[now as usize],
+        Role::Floor => takeable(now) || diggable(now),
+        _ => takeable(now),
     }
+}
+
+/// Ground a floor is let into: soil, sand, rock and ore, but no spring or bedrock.
+fn diggable(b: BlockId) -> bool {
+    matches!(mine_kind(b), MineKind::Natural | MineKind::Ore) && b != SPRING && b != BEDROCK
 }
 
 /// Whether the first block under `cell` that isn't air is water.

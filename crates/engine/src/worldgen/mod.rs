@@ -65,7 +65,7 @@ pub use geology::ore_shares;
 #[cfg(test)]
 pub use grow::{grow, height_of, KINDS, YOUNG_MAX};
 pub use grow::{grow_young, kind_of_sapling, REACH};
-pub use layers::{Layers, DEPOSITS_LATEST, DEPOSITS_SAFE_FROM, LAYERS_SAVED};
+pub use layers::{Layers, DEPOSITS_LATEST, DEPOSITS_SAFE_FROM, EXTRAS_SAVED, LAYERS_SAVED};
 pub(crate) use logbook::compass;
 pub use ore::LODE_HEIGHTS;
 use trees::{stamp_tree, Tree};
@@ -139,7 +139,7 @@ impl WorldGen {
         Self::with_layers(seed, Layers::LATEST)
     }
 
-    /// The generator with all four layers at `version` (`1..=WORLDGEN_VERSION`).
+    /// The generator with every layer at `version` (`1..=WORLDGEN_VERSION`).
     pub fn with_version(seed: u32, version: u32) -> Self {
         Self::with_layers(seed, Layers::uniform(version))
     }
@@ -176,20 +176,21 @@ impl WorldGen {
         self.seed
     }
 
-    /// Primary terrain (ground) version; for uniform worlds all four layers share this number.
+    /// Primary terrain (ground) version; for uniform worlds every layer shares this number.
     pub fn version(&self) -> u32 {
         self.layers.ground
     }
 
-    /// All four generator layer versions.
+    /// The generator's layer versions.
     pub fn layers(&self) -> Layers {
         self.layers
     }
 
-    /// Upgrades the `deposits` layer in place and drops cached columns so they rebuild with the new rules.
-    pub(crate) fn set_deposits_version(&mut self, version: u32) {
-        debug_assert!((1..=WORLDGEN_VERSION).contains(&version));
-        self.layers.deposits = version;
+    /// Takes the ores of `layers` (`deposits` and `extras`) in place and drops cached columns so they rebuild with the
+    /// new rules.
+    pub(crate) fn set_ores(&mut self, layers: Layers) {
+        debug_assert!(!layers.any_zero() && !layers.any_newer());
+        (self.layers.deposits, self.layers.extras) = (layers.deposits, layers.extras);
         self.columns.clear();
     }
 

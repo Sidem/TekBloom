@@ -371,6 +371,31 @@ fn every_town_kind_and_stage_uses_its_palette_shapes_doors_and_ladders() {
 }
 
 #[test]
+fn a_town_from_an_older_save_lays_the_floors_left_as_bare_ground() {
+    let (mut sim, at, _) = found_camp();
+    assert!(keep_town(&mut sim, at, MINUTES_20, finished));
+    let t = sim.settlements.towns[0].clone();
+    let floors: Vec<_> = t.plots[0].cells(t.pos, t.kind).into_iter().filter(|c| c.role == Role::Floor).collect();
+    let bare = [(floors[0], block::DIRT), (floors[1], block::GRASS), (floors[2], STONE)];
+    for (c, ground) in bare {
+        sim.world.set_block_anywhere(c.pos, ground);
+    }
+    let mut w = ByteWriter::default();
+    sim.settlements.write_state(&mut w);
+    let read = |version: u32| {
+        let mut r = ByteReader::new(&w.bytes);
+        r.version = version;
+        Settlements::read_state(&mut r).expect("reads")
+    };
+    assert_eq!(read(crate::save::SAVE_VERSION).towns, sim.settlements.towns, "nothing to look for since");
+    sim.settlements = read(129);
+    assert!(keep_town(&mut sim, at, MINUTES_20, finished));
+    for (c, _) in bare {
+        assert_eq!(sim.world.block_anywhere_or_generate(c.pos), c.block, "{c:?}");
+    }
+}
+
+#[test]
 fn a_town_from_save_48_has_just_its_depot_and_a_bad_stage_is_refused() {
     let mut w = ByteWriter::default();
     w.count(1);

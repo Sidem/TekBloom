@@ -44,12 +44,14 @@ mod walks;
 
 #[cfg(test)]
 pub(crate) use build::raise;
-pub use build::{fleet, TownDrone};
+pub use build::{fleet, standing, TownDrone};
 pub use orders::{food_need, upkeep, Line, ORDERS, STAGES, STAGE_NAMES};
 #[cfg(test)]
 pub(crate) use palettes::PALETTES;
 pub use perks::harbour::{self, Made};
 pub use perks::{discounted, gear_cost};
+#[cfg(test)]
+pub(crate) use plans::Role;
 #[cfg(test)]
 pub(crate) use plans::{cells, BUILDINGS};
 pub use plans::{chimney_mouth, height};
@@ -304,10 +306,10 @@ impl Settlements {
     }
 
     /// Founds a town of `kind` with its depot at `pos`, or wakes the dormant town whose depot stood there (its upkeep
-    /// next due a minute after `tick`).
+    /// next due a minute after `tick`, and its drones look over every building once more).
     pub fn found(&mut self, pos: IVec3, kind: u8, tick: u64) {
         match self.towns.iter_mut().find(|t| t.dormant && t.pos == pos) {
-            Some(t) => (t.dormant, t.due) = (false, tick + run::MINUTE),
+            Some(t) => (t.dormant, t.due, t.cursor) = (false, tick + run::MINUTE, 0),
             None => self.towns.push(Town::new(pos, kind)),
         }
     }

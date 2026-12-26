@@ -23,6 +23,7 @@ const ICON_PX = 64;
 const TOAST_MS = 2600;
 /** A toast count that means "went into orbit" (keys below it are launch toasts, one per satellite kind). */
 const LAUNCHED = -100000;
+const DEORBITED = -500000;
 /** How often the target's detail text (deposit size, machine status) is refreshed. */
 const DETAIL_MS = 150;
 /** Extra status line and control chips for a belt item (`target_item_state`: 1 pointed, 2 selected, 3 out of reach, 4 in splitter, 5 loose on the ground). */
@@ -240,6 +241,7 @@ export class Hud {
 
     while (g.next_pickup()) this.pushToast(g.pickup_item(), g.pickup_count(), now);
     for (let sat = g.next_launch(); sat !== 0; sat = g.next_launch()) this.pushToast(sat, LAUNCHED, now);
+    for (let sat = g.next_deorbit(); sat !== 0; sat = g.next_deorbit()) this.pushToast(sat, DEORBITED, now);
     if (now - this.lastTowns > TOWN_MS) {
       this.townNews(now);
       this.elevatorNews(now);
@@ -293,15 +295,14 @@ export class Hud {
     renderHudControls(this.targetControls, controls);
   }
 
-  /** A toast per item, adding up; a tool shows no amount, and `LAUNCHED` that a
-   * satellite went into orbit (`next_launch`). */
+  /** A toast per item, adding up; a tool shows no amount, `LAUNCHED` and `DEORBITED` say what a satellite did. */
   private pushToast(item: number, count: number, now: number): void {
     const tool = this.game.tool_uses(item) > 0;
-    if (count === LAUNCHED) {
-      const key = LAUNCHED - item;
+    if (count === LAUNCHED || count === DEORBITED) {
+      const key = count - item;
       const existing = this.toasts.get(key);
       if (existing) existing.until = now + TOAST_MS;
-      else this.addToast(key, item, 'in orbit', 0, now);
+      else this.addToast(key, item, count === LAUNCHED ? 'in orbit' : 'deorbited', 0, now);
       return;
     }
     const key = item;

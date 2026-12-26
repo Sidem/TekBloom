@@ -92,6 +92,7 @@ impl Game {
                 SimEvent::Launched { .. } | SimEvent::PodSent { .. } | SimEvent::PodLanded { .. } => {
                     self.orbit_event(event)
                 }
+                SimEvent::Deorbited { sat } => self.satellite_down(sat),
                 SimEvent::DepositsUpgraded => self.surveyed = None,
                 SimEvent::FireIgnited { pos } => {
                     let at = pos.as_vec3() + Vec3::new(0.5, 1.5, 0.5);

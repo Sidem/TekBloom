@@ -1,4 +1,4 @@
-//! Upgrading a world's `deposits` generator layer in place (`World::upgrade_deposits`): updates the
+//! Upgrading a world's ores (the generator's `deposits` and `extras` layers) in place (`World::upgrade_deposits`): updates the
 //! generator, clears unedited caches, and regenerates any loaded unedited chunks whose blocks differ
 //! under the new deposit rules while leaving every edited chunk untouched.
 //!
@@ -6,16 +6,17 @@
 //! (loaded or unloaded) both regenerate from the same upgraded `WorldGen`.
 
 use crate::math::IVec3;
+use crate::worldgen::Layers;
 
 use super::World;
 
 impl World {
-    /// Upgrades the generator's `deposits` layer to `to` and refreshes unedited loaded chunks.
-    pub fn upgrade_deposits(&mut self, to: u32) {
-        if self.generator.layers().deposits == to {
+    /// Upgrades the generator's ores to those of `to` and refreshes unedited loaded chunks.
+    pub fn upgrade_deposits(&mut self, to: Layers) {
+        if self.generator.layers() == to {
             return;
         }
-        self.generator.set_deposits_version(to);
+        self.generator.set_ores(to);
         self.generated.clear();
         let mut changed = Vec::new();
         let positions: Vec<IVec3> = self.chunks.iter().filter(|(_, e)| !e.chunk.modified).map(|(&p, _)| p).collect();

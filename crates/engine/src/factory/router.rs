@@ -8,7 +8,8 @@
 //!   (behind, left, right: `ins`, rebuilt by `relink`) in turn, skipping any with nothing waiting, so one busy belt
 //!   cannot starve the others, and puts everything out in front.
 //!
-//! None needs power: like belts they work without a connection to the grid. Drawn by `router_model.rs`.
+//! None needs power: like belts they work without a connection to the grid. Drawn by `router_model.rs`; items are seen
+//! riding across by `router_ride.rs`, though here they are handed on at once.
 //!
 //! Invariants: at most one item held; it only leaves into a belt that accepts it, so nothing is lost. `turn` is below 3.
 //! Saved layout: the kind is the byte older saves wrote as the filter flag (0 splitter, 1 filter, 2 merger), and `turn`
@@ -20,11 +21,12 @@ use crate::inventory::Stack;
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 
-use super::belt::Belt;
+use super::belt::{Belt, BELT_TIERS};
 use super::filter_rules::FilterRules;
 use super::links::{Link, Slot};
 use super::panel::{Panel, ROLE_INPUT};
 use super::provenance::Tag;
+use super::router_ride::{Ride, FROM_NOWHERE, HASTE, MIDDLE};
 use super::{opposite, Factory, Machine};
 
 /// The save version that stores a filter's rules (`filter_rules.rs`) instead of one item.
@@ -77,6 +79,21 @@ pub struct Router {
     /// Which output (splitter, filter) or input (merger) the last item went by: presentation only, never saved or
     /// read by the core (the model lights its chevron there); 3 until an item has passed.
     pub last: u8,
+    /// The sides (bits by `DIRS`) a belt is joined to, coming in or leading away, and the best tier of those belts
+    /// (derived, from `relink`: the look only).
+    pub open: u8,
+    pub tier: u8,
+    /// The heading the held item came in by and how far in it is, in blocks (the look only, like `last`).
+    pub from: u8,
+    pub into: f32,
+}
+
+/// What `relink` finds joined to a router: `Router::ins`, `open` and `tier`.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Joined {
+    pub ins: [Option<u32>; 3],
+    open: u8,
+    tier: u8,
 }
 
 impl Router {
@@ -94,6 +111,10 @@ impl Router {
             ins: [None; 3],
             turn: 0,
             last: 3,
+            open: 0,
+            tier: 0,
+            from: FROM_NOWHERE,
+            into: MIDDLE,
         }
     }
 
@@ -120,11 +141,22 @@ impl Router {
     }
 
     /// Sets the derived links: a merger keeps only its front output.
-    pub fn set_links(&mut self, mut outs: [Option<u32>; 3], ins: [Option<u32>; 3]) {
+    pub(super) fn set_links(&mut self, mut outs: [Option<u32>; 3], joined: Joined, belts: &[Belt]) {
         if self.kind == RouterKind::Merger {
             (outs[1], outs[2]) = (None, None);
         }
-        (self.outs, self.ins) = (outs, ins);
+        (self.outs, self.ins, self.open, self.tier) = (outs, joined.ins, joined.open, joined.tier);
+        for (side, b) in self.out_dirs().into_iter().zip(outs) {
+            if let Some(b) = b {
+                self.open |= 1 << side;
+                self.tier = self.tier.max(belts[b as usize].tier);
+            }
+        }
+    }
+
+    /// The item just accepted came off a belt heading `dir`.
+    pub fn came_in(&mut self, dir: u8) {
+        (self.from, self.into) = (dir, 0.0);
     }
 
     /// Whether belts and machines may push an item in now (never into a merger: it pulls).
@@ -136,6 +168,7 @@ impl Router {
         let free = self.can_accept();
         if free {
             (self.held, self.held_n, self.held_tag) = (item, n, tag);
+            (self.from, self.into) = (FROM_NOWHERE, MIDDLE);
         }
         free
     }
@@ -157,7 +190,10 @@ impl Router {
         for k in 0..3 {
             let slot = if self.kind == RouterKind::Merger { 0 } else { (self.turn as usize + k) % 3 };
             let Some(b) = self.outs[slot].filter(|_| ways & 1 << slot != 0) else { continue };
-            if belts[b as usize].accept(self.held, self.held_n, self.held_tag, false, 0.0) {
+            let belt = &mut belts[b as usize];
+            if belt.accept(self.held, self.held_n, self.held_tag, false, 0.0) {
+                let ride = Ride::new(self.from, self.out_dirs()[slot], self.into, self.pos.y > belt.pos.y);
+                belt.items.last_mut().expect("just accepted").ride = Some(ride);
                 (self.held, self.held_n) = (ItemId::NONE, 0);
                 if self.kind != RouterKind::Merger {
                     if ways.count_ones() > 1 {
@@ -170,6 +206,9 @@ impl Router {
         }
         // Waiting counts as riding, so the tick it was put on a belt (`ItemKey`) stays the same.
         self.held_tag.age();
+        // Seen, it moves on to the middle and waits there.
+        let pace = BELT_TIERS[self.tier as usize].speed * HASTE * crate::TICK as f32;
+        self.into = (self.into + pace).min(MIDDLE);
     }
 
     /// A merger takes the item waiting at the end of its next input belt in turn that has one.
@@ -183,6 +222,8 @@ impl Router {
             belt.pulse = true;
             belt.passed = belt.passed.saturating_add(1);
             (self.held, self.held_n, self.held_tag) = (front.item, front.n, front.tag);
+            let dir = belt.dir;
+            self.came_in(dir);
             self.turn = ((slot + 1) % 3) as u8;
             self.last = slot as u8;
             return;
@@ -273,18 +314,21 @@ impl Machine for Router {
     }
 }
 
-/// Each router's inputs from the belts' links `outs` (`relink`): the belts that end in a merger, by the side they come
-/// from (the first belt of each side); none for a splitter or filter, which belts push into.
-pub(super) fn merger_ins(routers: &[Router], belts: &[Belt], outs: &[Link]) -> Vec<[Option<u32>; 3]> {
-    let mut ins = vec![[None; 3]; routers.len()];
+/// What comes into each router by the belts' links `outs` (`relink`): the belts that end in it, by the side they come from
+/// (the first belt of each side; only a merger pulls from them).
+pub(super) fn joined(routers: &[Router], belts: &[Belt], outs: &[Link]) -> Vec<Joined> {
+    let mut all = vec![Joined::default(); routers.len()];
     for (j, link) in outs.iter().enumerate() {
         if let Link::Machine(Slot::Router(i)) = *link {
+            let to = &mut all[i as usize];
+            to.open |= 1 << opposite(belts[j].dir);
+            to.tier = to.tier.max(belts[j].tier);
             if let Some(slot) = routers[i as usize].in_slot(belts[j].dir) {
-                ins[i as usize][slot].get_or_insert(j as u32);
+                to.ins[slot].get_or_insert(j as u32);
             }
         }
     }
-    ins
+    all
 }
 
 #[cfg(test)]

@@ -93,7 +93,7 @@ export class HaloPipeline {
     gl.uniform1f(this.u.u_level, DAY_LEVEL + (NIGHT_LEVEL - DAY_LEVEL) * (1 - sky.day));
     gl.uniform2f(this.u.u_fog, fog[0], fog[1]);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); // alpha says what blooms (post-glsl.ts): keep it
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);

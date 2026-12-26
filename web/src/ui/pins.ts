@@ -32,6 +32,8 @@ export const MARK_SITE = 3;
 export const MARK_GUESS = 4;
 /** A satellite's footprint is `MARK_COVER` plus its kind; the colour field holds its reach in blocks. */
 export const MARK_COVER = 8;
+/** The footprints' colours by kind of satellite: survey, comms, power, science. */
+export const COVER_TINTS = ['#f2c230', '#5ad1e0', '#f472b6', '#9be7ff'];
 /** A long-distance pole's reach, shown while one is held; the colour field holds the reach in blocks. */
 export const MARK_RANGE = 12;
 /** A landing pad is `MARK_CHANNEL` and a pod launcher the next shape, both in their channel's colour; a launch site is
@@ -155,9 +157,8 @@ export function drawMark(
     return;
   }
   if (shape >= MARK_COVER) {
-    // A satellite's footprint (the colour field is its reach in blocks): a faint disc and ring, gold for survey,
-    // cyan for comms and pink for power.
-    const tint = ['#f2c230', '#5ad1e0', '#f472b6', '#9be7ff'][shape - MARK_COVER] ?? '#ffffff';
+    // A satellite's footprint (the colour field is its reach in blocks): a faint disc and ring.
+    const tint = COVER_TINTS[shape - MARK_COVER] ?? '#ffffff';
     c.arc(x, y, color * perBlock, 0, 2 * Math.PI);
     c.globalAlpha = 0.07;
     c.fillStyle = tint;

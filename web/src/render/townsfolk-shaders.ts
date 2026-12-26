@@ -278,6 +278,6 @@ void main() {
   vec3 light = v_amb * tint + v_sun * sunShadow(v_rel);
   vec3 lit = c * light;
   if (zone == ${ZONE.eye}) lit += light * (0.45 * smoothstep(0.955, 0.985, dot(n, normalize(normalize(-v_rel) + vec3(0.0, 0.45, 0.0)))) * (1.0 - v_lid));
-  o_color = vec4(applyFog(lit, v_rel), 1.0);
+  o_color = vec4(applyFog(lit, v_rel), 0.0); // lit, gives no light: alpha 0 never blooms (post-glsl.ts)
 }
 `;

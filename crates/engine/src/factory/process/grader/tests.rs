@@ -250,6 +250,7 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     v2.extend_from_slice(&w_v2.bytes);
     // Save 123 appended `play_ticks` (8 bytes) after loose items; save 92 ended right after loose items.
     v2.extend_from_slice(&v3[magic_at + w_v3.bytes.len()..v3.len() - 8]);
+    v2.drain(28..32); // save 130 added the `extras` generator layer to the header
 
     let loaded = Game::from_save(&v2, 3).expect("legacy v2 grader save loads cleanly");
     let loaded_info = loaded.sim.factory.grader_info(gpos).expect("grader restored");

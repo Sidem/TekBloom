@@ -20,6 +20,7 @@ use super::belt_curve::{bend_of, bend_words, BENDS, BEND_STRAIGHT};
 use super::belt_shape::Shape;
 use super::links::{deliver, Link, Sinks, Slot};
 use super::provenance::Tag;
+use super::router_ride::Ride;
 use super::{Factory, Machine, DIRS};
 
 /// A belt tier's numbers: speed in blocks per second and the texture of its moving top.
@@ -77,6 +78,8 @@ pub struct BeltItem {
     pub p: f32,
     /// Where it was put on a belt and how long it has ridden (`provenance.rs`).
     pub tag: Tag,
+    /// The router it came onto this belt through: presentation only, never saved or read by the core.
+    pub ride: Option<Ride>,
 }
 
 pub struct Belt {
@@ -219,7 +222,7 @@ impl Belt {
                 return false;
             }
             let i = self.items.iter().position(|it| it.p < 0.5).unwrap_or(self.items.len());
-            self.items.insert(i, BeltItem { item, n, p: 0.5, tag });
+            self.items.insert(i, BeltItem { item, n, p: 0.5, tag, ride: None });
             return true;
         }
         let p = match self.items.last() {
@@ -227,7 +230,7 @@ impl Belt {
             Some(rear) => overflow.min(rear.p - ITEM_SPACING),
             None => overflow.min(END_STOP),
         };
-        self.items.push(BeltItem { item, n, p: p.max(0.0), tag });
+        self.items.push(BeltItem { item, n, p: p.max(0.0), tag, ride: None });
         true
     }
 }
@@ -298,6 +301,9 @@ pub fn belt_step(belts: &mut [Belt], sinks: &mut Sinks, order: &[u32], dt: f64, 
                 break;
             }
             if deliver(belts, sinks, out, (front.item, front.n, front.tag), front.p - 1.0) {
+                if let Link::Machine(Slot::Router(r)) = out {
+                    sinks.routers[r as usize].came_in(belts[bi].dir);
+                }
                 belts[bi].items.remove(0);
                 belts[bi].pulse = true;
                 belts[bi].passed = belts[bi].passed.saturating_add(1);
@@ -348,7 +354,7 @@ impl Machine for Belt {
             // Before version 39 a tool on a belt was one use per item.
             let n = if r.version >= 39 { r.u32()? } else { 1 };
             let p = r.f32()?;
-            belt.items.push(BeltItem { item, n, p, tag: Tag::read_state(r)? });
+            belt.items.push(BeltItem { item, n, p, tag: Tag::read_state(r)?, ride: None });
         }
         if r.version >= 116 {
             belt.pulse = r.bool()?;

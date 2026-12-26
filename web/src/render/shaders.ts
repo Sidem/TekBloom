@@ -294,6 +294,7 @@ in vec3 v_meshColor;
 in float v_meshGlow;
 in float v_haze; // 0 for a beacon, which the fog doesn't hide
 in vec4 v_beacon; // a tinted beacon's colour and 1 (a flat light, whatever the texture), else 0
+in float v_self; // 1 for a box that lights itself (a status light, lamp or flame), else 0
 uniform vec4 u_ghost; // a see-through pass (render/boxes.ts drawGhost): tint and opacity; opacity 0 draws solid
 uniform vec2 u_xray; // the X-ray pass (drawXray): its radius in blocks (0: not that pass) and where the fade starts, as a share
 #endif
@@ -333,6 +334,14 @@ float cardMask() {
 #ifdef WATER
 ${WATER_FRAG_DECL}
 #endif
+
+// Light that falls on a surface never makes it brighter than white: lamps and a low sun add up well past 1, which washed
+// pale models out. What gives light itself is not held back, and only that blooms (the alpha written, post-glsl.ts).
+vec3 litWhite(vec3 c) {
+  const float KNEE = 0.72;
+  float m = max(c.r, max(c.g, c.b));
+  return m > KNEE ? c * ((KNEE + (1.0 - KNEE) * (1.0 - exp((KNEE - m) / (1.0 - KNEE)))) / m) : c;
+}
 
 void main() {
 #if !defined(CUTOUT) && !(defined(TERRAIN) && !defined(SHAPED))
@@ -464,17 +473,20 @@ ${WATER_FRAG}
   // A self-lit texel is brighter than any lit one, hottest where its colour is strongest, so a lamp reads as giving
   // light even at noon (its halo, render/halos.ts, does the rest).
 #ifdef LINEAR
-  vec3 shown = mix(c.rgb * (litAmbient * tint + sun * sunShadow(v_rel)), c.rgb * 1.25 + c.rgb * c.rgb * 0.65, glow);
+  vec3 shown = mix(litWhite(c.rgb * (litAmbient * tint + sun * sunShadow(v_rel))), c.rgb * 1.25 + c.rgb * c.rgb * 0.65, glow);
 #else
-  vec3 shown = mix(c.rgb * (litAmbient * tint + sun * sunShadow(v_rel)), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);
+  vec3 shown = mix(litWhite(c.rgb * (litAmbient * tint + sun * sunShadow(v_rel))), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);
 #endif
+  float gives = glow;
 #ifdef BOXES
+  if (v_self > 0.5) shown = c.rgb;
   shown = mix(shown, v_beacon.rgb, v_beacon.a);
+  gives = max(gives, v_self);
 #endif
 #ifdef TRANSLUCENT
   o_color = vec4(applyFog(shown, hazed), c.a);
 #else
-  o_color = vec4(applyFog(shown, hazed), 1.0);
+  o_color = vec4(applyFog(shown, hazed), gives);
 #endif
 #ifdef BOXES
   if (u_xray.x > 0.0) {

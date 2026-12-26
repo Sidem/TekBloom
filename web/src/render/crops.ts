@@ -222,7 +222,7 @@ void main() {
   vec3 tint = max(v_tint, heldGlow(v_rel));
   float shade = sunShadowN(v_rel, normalize(v_norm));
   vec3 lit = c * (v_light * tint + v_sun * shade);
-  o_color = vec4(applyFog(lit, v_rel), 1.0);
+  o_color = vec4(applyFog(lit, v_rel), 0.0); // lit, gives no light: alpha 0 never blooms (post-glsl.ts)
 }
 `;
 

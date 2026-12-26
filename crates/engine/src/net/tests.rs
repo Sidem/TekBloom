@@ -613,7 +613,10 @@ fn coop_host_upgrades_deposits_and_client_follows_and_resyncs() {
     let frames = frames_of(&mut host, 10);
     assert!(client.push_frames(&frames));
     client.run_ticks(10);
-    assert_eq!(host.worldgen_layers(), vec![7, 7, 7, crate::worldgen::WORLDGEN_VERSION]);
+    assert_eq!(
+        host.worldgen_layers(),
+        vec![7, 7, 7, crate::worldgen::WORLDGEN_VERSION, crate::worldgen::WORLDGEN_VERSION]
+    );
     assert_eq!(client.worldgen_layers(), host.worldgen_layers());
     assert_eq!(client.sim.state_hash(), host.sim.state_hash());
 

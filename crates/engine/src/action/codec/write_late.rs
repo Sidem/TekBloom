@@ -316,6 +316,21 @@ impl Action {
                 w.u8(p.facing);
                 w.u8(p.exit_facing);
             }
+            Action::Deorbit(which) => {
+                use crate::satellites::Deorbit;
+                w.u8(132);
+                match which {
+                    Deorbit::One { launched, from } => {
+                        w.u8(0);
+                        w.u64(launched);
+                        from.iter().for_each(|&v| w.i32(v));
+                    }
+                    Deorbit::Kind(kind) => {
+                        w.u8(1);
+                        w.u8(kind);
+                    }
+                }
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

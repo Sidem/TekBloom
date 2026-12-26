@@ -64,7 +64,7 @@ impl Processor {
     /// A readout line with the rockets this pad has sent up, once there are any.
     pub(super) fn launch_line(&self) -> Option<String> {
         match self.extra {
-            Extra::Launch { launches, .. } if launches > 0 => Some(format!("{launches} in orbit")),
+            Extra::Launch { launches, .. } if launches > 0 => Some(format!("{launches} launched")),
             _ => None,
         }
     }

@@ -129,6 +129,6 @@ void main() {
   float dist = length(v_rel);
   float haze = smoothstep(260.0, 1120.0, dist);
   vec3 c = mix(v_col, u_fogColor, haze * 0.88);
-  o_color = vec4(applyFog(c, v_rel), 1.0);
+  o_color = vec4(applyFog(c, v_rel), 0.0); // lit, gives no light: alpha 0 never blooms (post-glsl.ts)
 }
 `;

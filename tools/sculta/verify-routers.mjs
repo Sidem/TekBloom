@@ -67,21 +67,25 @@ export function verifyRouters(w){
   const g=Game.load(zlib.gunzipSync(fs.readFileSync(routerGallery)),4);
   const wanted=recipes.filter(r=>routerFamilies.includes(r.family));
   const ids=new Map(wanted.map(r=>[r.id,r])), turns=new Map();
+  const collect=(ptr,count)=>{
+    const v=new Uint32Array(w.memory.buffer,ptr,count*8);
+    for(let j=6;j<v.length;j+=8)if(v[j]&0x40000000){
+      const id=(v[j]>>>20)&1023;
+      if(!ids.has(id))continue;
+      let set=turns.get(id);if(!set)turns.set(id,set=new Set());
+      set.add(v[j-2]>>>16);
+    }
+  };
   const step=n=>{for(let i=0;i<n;i++){
     g.update(1/60);g.begin_work();while(g.work_step()){}while(g.next_event()){}
-    for(let event;(event=g.next_static_box_event());)if(event===1){
-      const v=new Uint32Array(w.memory.buffer,g.static_box_ptr(),g.static_box_count()*8);
-      for(let j=6;j<v.length;j+=8)if(v[j]&0x40000000){
-        const id=(v[j]>>>20)&1023;
-        if(!ids.has(id))continue;
-        let set=turns.get(id);if(!set)turns.set(id,set=new Set());
-        set.add(v[j-2]>>>16);
-      }
-    }
+    for(let event;(event=g.next_static_box_event());)if(event===1)collect(g.static_box_ptr(),g.static_box_count());
+    collect(g.mesh_instance_ptr(),g.mesh_instance_count());
   }};
   g.teleport(...routerCentre);step(100);
   g.teleport(18.5,Y+6,-78);step(100);
   g.teleport(18.5,Y+6,10);step(100);
+  // A filter's signs are drawn only from close by.
+  for(const {x,z} of routerSpots.filter(s=>s.kind==='Filter')){g.teleport(x+.5,Y+3,z+3);g.set_look(0,-.9);step(3);}
   for(const r of wanted){
     assert(turns.has(r.id),'Missing '+r.name);
     assert.deepEqual([...turns.get(r.id)].sort((a,b)=>a-b),[0,16384,32768,49152],'Missing yaw '+r.name);
@@ -91,12 +95,14 @@ export function verifyRouters(w){
   }
   const catalog=[...g.creative_items()];
   verifySilhouettes(g,catalog);
-  for(const r of wanted){
+  for(const r of wanted.filter(r=>r.part==='body')){
     const label=routerSpots.find(s=>s.kind.toLowerCase().replaceAll(' ','_')===r.family).kind;
     const item=catalog.find(i=>g.item_name(i)===label);assert(item!==undefined,label);
     const model=g.item_model(item), stride=g.item_model_floats(), meshIds=[];
     for(let i=10;i<model.length;i+=stride)if(model[i]>5)meshIds.push(model[i]-5);
-    assert.deepEqual(meshIds,[r.id],label+' icon uses the placed body');
+    // A new filter's sign, the star, is part of its icon.
+    const star=wanted.find(o=>o.family===r.family&&o.part==='star');
+    assert.deepEqual(meshIds.toSorted(),[r.id,...(star?[star.id]:[])].toSorted(),label+' icon uses the placed body');
   }
   console.log(wanted.length+' authored routing meshes, all four headings and the actual item models verified');
   g.free();

@@ -5,14 +5,15 @@
 //! A chunk meshing marks its column dirty (`touch`); dirty tiles are rebuilt from the loaded chunks a
 //! few per frame (`refresh_some`) or all at once inside the minimap (`refresh_in`). Unloading keeps the
 //! last picture. The host keeps `export`'s bytes with the world's record in the browser, like the
-//! prospected deposits. At most `MAX_TILES` are kept; the farthest from the newest go first.
+//! prospected deposits, and exported files carry them (`save/notes.rs`). At most `MAX_TILES` are kept; the farthest
+//! from the newest go first.
 //!
 //! Each tile also lists where ore shows at its surface (`spots`, one per `SPOT_CELL`² blocks), which
 //! both maps mark. To keep more per column: widen `Tile::columns` and bump `FORMAT`.
 
 use rustc_hash::FxHashMap;
 
-use crate::block::{is_ore, BlockId, AIR};
+use crate::block::{is_ore, BlockId, AIR, BLOCK_COUNT};
 use crate::chunk::{CHUNK_SHIFT, CHUNK_SIZE};
 use crate::math::IVec3;
 use crate::world::World;
@@ -152,7 +153,7 @@ impl Atlas {
     }
 
     /// Adds the tiles in `export`'s bytes (a broken or unknown format adds nothing). Tiles already
-    /// here stay: they are newer.
+    /// here stay: they are newer. Blocks this build doesn't have count as not seen: a file may come from anywhere.
     pub fn import(&mut self, bytes: &[u8]) {
         let Some((&format, rest)) = bytes.split_first() else { return };
         let width = match format {
@@ -175,6 +176,7 @@ impl Atlas {
                         column_value(i32::from(old >> 8), BlockId::from(old & 0xff))
                     }
                 })
+                .map(|v| if usize::from(column_block(v)) < BLOCK_COUNT { v } else { 0 })
                 .collect();
             self.tiles.insert((cx, cz), Tile { spots: spots(&columns), columns });
         }

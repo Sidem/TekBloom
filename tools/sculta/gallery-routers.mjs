@@ -63,7 +63,8 @@ export function writeRouterGallery(){
       output(p,dir,[steel],working);output(p,left,[iron],working);output(p,right,[copper],working);
     }else if(kind==='Splitter'){
       input(p,back,iron,working);
-      for(const side of [dir,left,right])output(p,side,[iron],working);
+      // The idle ones lead straight on only, so their unused sides show the rail.
+      for(const side of working?[dir,left,right]:[dir])output(p,side,[iron],working);
     }else{
       input(p,back,iron,working);
       if(working)ejectors.push(walk(p,back,2));

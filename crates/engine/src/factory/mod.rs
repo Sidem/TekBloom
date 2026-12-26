@@ -70,6 +70,7 @@ mod render;
 mod rotate;
 mod router;
 mod router_model;
+mod router_ride;
 pub(crate) mod sculta;
 mod sensor;
 mod setup;

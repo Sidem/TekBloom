@@ -27,10 +27,21 @@ impl Belt {
         matches!(self.out, Link::Machine(Slot::Process(_) | Slot::Router(_)))
     }
 
-    /// Where a riding item's box centre is and how big it is, `base` being the cell's bottom centre.
+    /// Where an item rides, from the cell's bottom centre: along the belt, or still in the router it came through
+    /// (`router_ride.rs`). `None` while out of sight.
+    pub(super) fn item_place(&self, it: &BeltItem) -> Option<(f32, f32, f32)> {
+        match it.ride.map(|r| (r, r.shown(it.p))) {
+            Some((ride, s)) if s < 0.0 => Some(ride.at(s, self.item_at(0.0).1)),
+            Some((_, s)) => self.shows(s).then(|| self.item_at(s)),
+            None => self.shows(it.p).then(|| self.item_at(it.p)),
+        }
+    }
+
+    /// Where a riding item's box centre is and how big it is, `base` being the cell's bottom centre; `None` while it is
+    /// out of sight.
     pub(super) fn item_pose(&self, it: &BeltItem, base: Vec3) -> Option<(Vec3, [f32; 3])> {
         let def = item::def(it.item)?;
-        let (x, y, z) = self.item_at(it.p);
+        let (x, y, z) = self.item_place(it)?;
         let size = def.size.map(|s| s * ride_unit(it.item));
         Some((base + Vec3::new(x as f64, (y + BELT_HEIGHT + size[1] * 0.5) as f64, z as f64), size))
     }
@@ -38,7 +49,7 @@ impl Belt {
     /// A plain box for item `it`, for the crosshair (`belt_items.rs`), unless it is out of sight; the cell's centre
     /// is `rel`. Returns whether a box was pushed.
     pub(super) fn item_box(&self, it: &BeltItem, out: &mut Vec<f32>, rel: Vec3) -> bool {
-        let pose = self.item_pose(it, rel - Vec3::new(0.0, 0.5, 0.0)).filter(|_| self.shows(it.p));
+        let pose = self.item_pose(it, rel - Vec3::new(0.0, 0.5, 0.0));
         if let Some((pos, size)) = pose {
             push_box(out, pos, self.dir as f32 * FRAC_PI_2, size, 0.0, [0; 3], false);
         }
@@ -178,21 +189,19 @@ impl Belt {
         let straight_flat = self.shape == Shape::Flat && self.curve_from.is_none();
         let dir = super::DIRS[self.dir as usize];
         for it in &self.items {
-            if !straight_flat && !self.shows(it.p) {
-                continue;
-            }
             let Some(def) = item::def(it.item) else { continue };
-            let (x, y, z) = if straight_flat {
+            let (x, y, z) = if straight_flat && it.ride.is_none() {
                 let t = it.p - 0.5;
                 (dir.x as f32 * t, 0.0, dir.z as f32 * t)
             } else {
-                self.item_at(it.p)
+                let Some(place) = self.item_place(it) else { continue };
+                place
             };
             let unit = ride_unit(it.item);
             let size = def.size.map(|s| s * unit);
             let pos = base + Vec3::new(x as f64, (y + BELT_HEIGHT + size[1] * 0.5) as f64, z as f64);
             if carriers {
-                if let Some((h, swing)) = self.climb(it.p) {
+                if let Some((h, swing)) = self.climb(it.ride.map_or(it.p, |r| r.shown(it.p))) {
                     self.push_carrier(out, &local(self.dir, base), yaw, h + BELT_HEIGHT, swing);
                 }
             }

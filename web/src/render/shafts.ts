@@ -103,7 +103,7 @@ export class ShaftsPass {
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
     gl.viewport(0, 0, w, h);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); // alpha says what blooms (post-glsl.ts): keep it
     gl.useProgram(this.applyProg.prog);
     gl.bindTexture(gl.TEXTURE_2D, this.a!.tex);
     gl.uniform1i(this.applyProg.u.u_src, SHAFT_UNIT);

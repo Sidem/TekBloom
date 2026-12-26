@@ -7,7 +7,8 @@
 //! - once founded, the target readout on its depot names the town and its stage, and shows the open order and the
 //!   upkeep (`town_line`, from `api/hud.rs`);
 //! - while it grows, its drones are drawn (`write_town_instances`, from `drone_view.rs`), finished chimneys smoke, and
-//!   the buildings still going up are outlined faintly (`town_boxes`, from `ghost_boxes`);
+//!   each building still going up is outlined faintly until it stands (`town_boxes`, from `ghost_boxes`), whatever
+//!   its neighbours are waiting for ([`Standing`]);
 //! - a dormant town's chimneys go cold and its old depot spot is marked amber (`town_boxes`).
 //!
 //! The core checks the site again when the depot is placed (`action/multiblock.rs`).
@@ -17,8 +18,12 @@ use crate::drone_view::{push_drone, push_slung, Fleet, HELD, HELD_AT};
 use crate::factory::{fmt_int, smoke};
 use crate::item::{name, ItemId};
 use crate::math::{anim_sin, IVec3, Vec3};
-use crate::settlements::{chimney_mouth, fleet, Town, Unfit, KINDS, STAGE_NAMES};
+use crate::settlements::{chimney_mouth, fleet, standing, Town, Unfit, KINDS, STAGE_NAMES};
+use crate::world::World;
 use crate::{Game, TICK};
+
+#[cfg(test)]
+mod tests;
 
 const GHOST_GREEN: i32 = 0x4ade80;
 const BLOCKED_RED: i32 = 0xff4a3d;
@@ -28,6 +33,42 @@ const TOWN_PLAN: i32 = 0xd8c8a0;
 const DORMANT_SPOT: i32 = 0xffb347;
 /// Towns further than this from the eye are not drawn.
 const DRAW_RANGE: f64 = 160.0;
+
+/// Which buildings of the towns near the eye stand complete. A town's cursor only passes them in order, and goes back when
+/// a block of one is broken, so the picture asks the world itself, one building a frame.
+#[derive(Default)]
+pub(crate) struct Standing {
+    /// Per town, per plot.
+    towns: Vec<Vec<bool>>,
+    /// The next building to look at, counted over all towns.
+    next: usize,
+}
+
+impl Standing {
+    /// Whether building `k` of town `n` stands.
+    fn is(&self, n: usize, k: usize) -> bool {
+        self.towns.get(n).and_then(|t| t.get(k)).copied().unwrap_or(true)
+    }
+
+    /// Looks at the next building of the towns near `eye`.
+    fn look(&mut self, towns: &[Town], world: &World, eye: Vec3) {
+        self.towns.resize_with(towns.len(), Vec::new);
+        for (seen, t) in self.towns.iter_mut().zip(towns) {
+            // Until it has been looked at a building passes for standing, so a world still loading shows no frames.
+            seen.resize(t.plots.len(), true);
+        }
+        let near = towns.iter().enumerate().filter(|(_, t)| (t.pos.as_vec3() - eye).length() <= DRAW_RANGE);
+        let all: Vec<(usize, usize)> = near.flat_map(|(n, t)| (0..t.plots.len()).map(move |k| (n, k))).collect();
+        if all.is_empty() {
+            return;
+        }
+        self.next = (self.next + 1) % all.len();
+        let (n, k) = all[self.next];
+        if let Some(stands) = standing(world, &towns[n], &towns[n].plots[k]) {
+            self.towns[n][k] = stands;
+        }
+    }
+}
 
 impl Game {
     /// The town the held depot would found where it is aimed (an index into `KINDS`), or why none fits; `None` when no
@@ -78,8 +119,10 @@ impl Game {
             Some(next) => s += &format!("\nFor a {next}: {}", lines(&order)),
             None => s += "\nFully grown",
         }
-        if (town.cursor as usize) < town.plots.len() {
-            let (done, all, out) = (town.cursor, town.plots.len(), town.drones.len());
+        let n = self.sim.settlements.towns.iter().position(|t| t.pos == town.pos).unwrap_or(usize::MAX);
+        let (done, all) = ((0..town.plots.len()).filter(|&k| self.standing.is(n, k)).count(), town.plots.len());
+        if done < all {
+            let out = town.drones.len();
             s += &format!("\nBuilding: {done} of {all} buildings done · {out} of {} drones out", fleet(town.built));
         }
         if let Some(perk) = town.perk_text() {
@@ -132,6 +175,7 @@ impl Game {
     /// from their finished buildings' chimneys.
     pub(crate) fn write_town_instances(&mut self, eye: Vec3, alpha: f64) {
         let time = (self.sim.tick as f64 + alpha) * TICK;
+        self.standing.look(&self.sim.settlements.towns, &self.sim.world, eye);
         for (n, t) in self.sim.settlements.towns.iter().enumerate() {
             if (t.pos.as_vec3() - eye).length() > DRAW_RANGE {
                 continue;
@@ -143,7 +187,10 @@ impl Game {
                 push_drone(&mut self.instances, at - eye, yaw, Some(time));
                 push_slung(&mut self.instances, ItemId::block(PLANKS), at - eye - HELD_AT, yaw, HELD);
             }
-            for p in t.plots.iter().take(t.cursor as usize).filter(|p| p.chimney(t.kind) && !t.dormant) {
+            for (k, p) in t.plots.iter().enumerate().filter(|(_, p)| p.chimney(t.kind) && !t.dormant) {
+                if !self.standing.is(n, k) {
+                    continue;
+                }
                 let mouth = p.corner(t.pos) + chimney_mouth(p.shape());
                 let world_at = mouth.as_vec3() + Vec3::new(0.5, 0.0, 0.5);
                 self.smoke.record(
@@ -161,7 +208,7 @@ impl Game {
     /// Appends faint outlines of the buildings the towns near the eye are still building (see `ghost_boxes`).
     pub(crate) fn town_boxes(&self, out: &mut Vec<i32>) {
         let eye = self.body().eye();
-        for t in &self.sim.settlements.towns {
+        for (n, t) in self.sim.settlements.towns.iter().enumerate() {
             if (t.pos.as_vec3() - eye).length() > DRAW_RANGE {
                 continue;
             }
@@ -169,7 +216,7 @@ impl Game {
                 // Where its depot stood: put one back there to wake it.
                 out.extend([t.pos.x, t.pos.y, t.pos.z, t.pos.x, t.pos.y, t.pos.z, DORMANT_SPOT]);
             }
-            for p in t.plots.iter().skip(t.cursor as usize) {
+            for (_, p) in t.plots.iter().enumerate().filter(|&(k, _)| !self.standing.is(n, k)) {
                 let (lo, s) = (p.corner(t.pos), p.shape());
                 let hi = lo + IVec3::new(s.w - 1, crate::settlements::height(s) - 1, s.d - 1);
                 out.extend([lo.x, lo.y - 1, lo.z, hi.x, hi.y, hi.z, TOWN_PLAN]);

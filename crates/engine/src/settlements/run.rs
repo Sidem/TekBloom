@@ -229,8 +229,11 @@ impl Town {
             let pay = self.prospective_payment(made, Some(store));
             let mut bill = pay.net.clone();
             bill.extend(pay.extras());
-            self.stalled = !take_upkeep(store, &bill, events);
+            let was_stalled = std::mem::replace(&mut self.stalled, !take_upkeep(store, &bill, events));
             if !self.stalled {
+                if was_stalled {
+                    self.cursor = 0; // its drones look over every building once more
+                }
                 self.food_credit = pay.next_credit;
                 self.credit_tie = pay.next_tie;
                 self.due = tick + MINUTE;

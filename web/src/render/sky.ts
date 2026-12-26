@@ -2,7 +2,7 @@
 // sun's direction, sky and fog colours, the daylight that scales sky-lit terrain and the direct light
 // (sun or moon) that lights the faces turned towards it; `SkyPass` draws the
 // sky behind everything: a zenith-to-horizon gradient, the sun, the moon, stars at night, and satellites in orbit
-// as small gold lights (engine `sky_satellites`: x, y, z, kind per satellite).
+// as small gold lights, or a falling fire while one burns up (engine `sky_satellites`: x, y, z, kind per satellite).
 // The night has two looks (`SkySettings.quality`, sky/settings.ts): 0 is the classic one (a full moon opposite the sun, hashed
 // stars), 1 and 2 the real sky (sky/astro.ts says where everything is): the moon as a lit ball with its phase, the catalogue
 // stars (sky/stars.ts draws them after this pass) and, at 2, the Milky Way picture. Until the star files have loaded the classic
@@ -276,7 +276,7 @@ uniform int u_quality; // 0 classic, 1 real stars and moon phases, 2 and the Mil
 uniform mat3 u_eq; // world to equatorial (sky/astro.ts)
 uniform vec3 u_moon, u_moonR, u_moonU, u_moonL; // the moon's direction, its right and up, and the sun in that frame
 uniform sampler2D u_milky;
-uniform vec4 u_sats[${MAX_SATELLITES}]; // unit direction towards each satellite, then its kind
+uniform vec4 u_sats[${MAX_SATELLITES}]; // unit direction towards each satellite, then its kind (8 and its heat while it burns up)
 uniform int u_satCount;
 in vec2 v_ndc;
 out vec4 o_color;
@@ -357,7 +357,13 @@ void main() {
   // Satellites: sunlit gold points, faint by day. The distance between unit vectors is the angle, without cancellation.
   for (int i = 0; i < u_satCount; i++) {
     float d = length(dir - u_sats[i].xyz);
-    col += vec3(1.0, 0.82, 0.42) * (smoothstep(0.012, 0.002, d) + 0.5 * smoothstep(0.03, 0.0, d)) * mix(1.0, 0.35, u_day) * (1.0 - hidden);
+    vec3 tint = vec3(1.0, 0.82, 0.42) * mix(1.0, 0.35, u_day);
+    float heat = u_sats[i].w - 8.0; // one burning up on its way down, and how hot
+    if (heat > 0.0) {
+      tint = mix(vec3(1.0, 0.3, 0.06), vec3(1.0, 0.86, 0.62), heat) * (0.3 + 1.7 * heat);
+      d /= 0.7 + 1.1 * heat;
+    }
+    col += tint * (smoothstep(0.012, 0.002, d) + 0.5 * smoothstep(0.03, 0.0, d)) * (1.0 - hidden);
   }
   o_color = vec4(col, 1.0);
 }

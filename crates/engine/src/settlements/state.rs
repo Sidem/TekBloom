@@ -1,6 +1,6 @@
 //! The towns' save format (Sim::write_state ends with it): per town its depot, kind, stage, order progress, stall,
 //! dormancy, plots, cursor, drones and a harbour's product and payment, then what the machines have made. Each field
-//! arrived with a save version (48 towns, 49 stages and orders, 50 plots and drones, 51 dormancy, 53 the harbour, 118 the way to each plot's door); a new field goes on the end of a town's record behind the version that adds it.
+//! arrived with a save version (48 towns, 49 stages and orders, 50 plots and drones, 51 dormancy, 53 the harbour, 118 the way to each plot's door, 130 nothing new, but older towns look over their buildings again and lay the floors left as bare ground); a new field goes on the end of a town's record behind the version that adds it.
 
 use crate::bytes::{ByteReader, ByteWriter};
 
@@ -8,6 +8,9 @@ use super::build::TownDrone;
 use super::perks::harbour::{price, Made};
 use super::plots::Plot;
 use super::{Settlements, Town, CREDIT_SCALE, HARBOUR, KINDS, STAGES};
+
+/// Before this save version a floor cell on natural ground stayed bare (`build::pending`).
+const FLOORS_LAID: u32 = 130;
 
 impl Settlements {
     pub fn write_state(&self, w: &mut ByteWriter) {
@@ -60,6 +63,9 @@ impl Settlements {
                 town.planned = r.u8()?.min(town.built);
                 town.plots = (0..r.count()?).map(|_| Plot::read(r)).collect::<Option<_>>()?;
                 town.cursor = r.u16()?;
+                if r.version < FLOORS_LAID {
+                    town.cursor = 0;
+                }
                 town.drones = (0..r.count()?).map(|_| TownDrone::read(r)).collect::<Option<_>>()?;
             }
             if r.version >= 53 {

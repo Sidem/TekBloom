@@ -78,7 +78,7 @@ void main() {
   c = pow(c, vec3(2.2));
   #endif
   vec3 light = 0.7 * u_skyLight + 0.45 * u_direct * max(u_sunDir.y, 0.0);
-  o_color = vec4(applyFog(c * light, v_rel), 1.0);
+  o_color = vec4(applyFog(c * light, v_rel), 0.0); // lit, gives no light: alpha 0 never blooms (post-glsl.ts)
 }
 `;
 

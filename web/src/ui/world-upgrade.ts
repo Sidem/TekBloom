@@ -8,10 +8,10 @@ import './world-upgrade.css';
 import { button, h } from './dom';
 import {
   shouldShowUpgradeNotice,
-  UPGRADE_BODY,
   UPGRADE_DONE,
   UPGRADE_NEW_WORLD,
   UPGRADE_TITLE,
+  upgradeBody,
   upgradeNoticeKey,
 } from './world-upgrade-text';
 
@@ -19,6 +19,8 @@ import {
 export interface UpgradeGame {
   can_upgrade_deposits(): boolean;
   latest_deposits_version(): number;
+  /** The ores it would bring, as a list in words. */
+  new_deposits(): string;
   upgrade_deposits(): void;
 }
 
@@ -68,7 +70,7 @@ export class WorldUpgrade {
     const text = h('div', 'world-upgrade-text');
     text.append(
       h('strong', '', UPGRADE_TITLE),
-      h('p', 'world-upgrade-body', UPGRADE_BODY),
+      h('p', 'world-upgrade-body', upgradeBody(this.parts.game.new_deposits())),
       h('p', 'world-upgrade-note', UPGRADE_NEW_WORLD),
     );
     const actions = h('div', 'world-upgrade-actions');

@@ -189,7 +189,8 @@ fn a_save_117_keeps_its_houses_without_ways_and_its_next_stage_gets_them() {
     assert_eq!(u32::from_le_bytes(V117_SAVE[4..8].try_into().unwrap()), 117);
     let mut g = Game::load(V117_SAVE, 2).expect("loads");
     let old = town(&g.sim).clone();
-    assert_eq!((old.built, old.cursor, old.drones.len()), (1, 1, 4));
+    // The drones had passed the first house; they look it over once more, for bare floors (save 130).
+    assert_eq!((old.built, old.cursor, old.drones.len()), (1, 0, 4));
     let plots: Vec<_> = old.plots.iter().map(|p| (p.slot, p.stage, p.building, p.base)).collect();
     assert_eq!(plots, [(10, 1, 0, 63), (23, 1, 1, 63), (33, 1, 2, 63)]);
     assert!(old.plots.iter().all(|p| p.walk.is_empty()));

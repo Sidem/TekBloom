@@ -7,10 +7,11 @@
 //! leaves straight above its pad and flies one of `HEADINGS` at `SPEED` (6 blocks a second, a lap in 11 minutes). Headings
 //! are tilted a little off the axes, so successive tracks sweep different ground, and the launch count picks the next one.
 //! A satellite covers a place while the place is within its kind's `reach` blocks of the point below it (wrapped
-//! distance). At most `MAX_PER_KIND` of a kind stay up; one more retires the oldest.
+//! distance). At most `MAX_PER_KIND` of a kind stay up; one more retires the oldest, and the player may bring any down
+//! before that (`Deorbit`, from the world map: `api/orbit.rs`). What comes down burns up: nothing is given back.
 //!
 //! To add a kind: a row of `KINDS` (its index is saved), its item in `item/later.rs`, recipes in `recipes/orbit.rs`.
-//! Presentation (`sky_directions`) and queries never change the list; only `launch` does, called by the launch site.
+//! Presentation (`sky_directions`) and queries never change the list; only `launch`, called by the launch site, and `deorbit` do.
 
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::item::{ItemId, COMMS_SATELLITE, POWER_SATELLITE, SCIENCE_SATELLITE, SURVEY_SATELLITE};
@@ -74,10 +75,15 @@ pub struct Satellite {
 }
 
 impl Satellite {
+    /// Milli-blocks a tick it moves over the ground, along x and z.
+    pub fn velocity(&self) -> (i64, i64) {
+        HEADINGS[self.heading as usize % HEADINGS.len()]
+    }
+
     /// The ground point below it at `tick`, in milli-blocks, each in `0..WRAP_MM`.
     pub fn position(&self, tick: u64) -> [i64; 2] {
         let dt = tick.saturating_sub(self.launched) as i64;
-        let (vx, vz) = HEADINGS[self.heading as usize % HEADINGS.len()];
+        let (vx, vz) = self.velocity();
         [
             (self.from[0] as i64 * 1000 + vx * dt).rem_euclid(WRAP_MM),
             (self.from[1] as i64 * 1000 + vz * dt).rem_euclid(WRAP_MM),
@@ -96,6 +102,16 @@ impl Satellite {
         let [px, pz] = self.position(tick);
         [short(px - x as i64 * 1000), short(pz - z as i64 * 1000)]
     }
+}
+
+/// What the player brings down (`Action::Deorbit`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Deorbit {
+    /// The satellite that left the pad at `from` at this tick: a pad launches one at a time, so that names it, and stays
+    /// true while others come and go (a list index would not, with two players at it).
+    One { launched: u64, from: [i32; 2] },
+    /// Every satellite of this kind.
+    Kind(u8),
 }
 
 /// Every satellite in orbit, in launch order.
@@ -121,7 +137,17 @@ impl Satellites {
         self.launched += 1;
     }
 
-    #[cfg(test)]
+    /// Takes what `which` names out of orbit and returns it; empty when it is down already.
+    pub fn deorbit(&mut self, which: Deorbit) -> Vec<Satellite> {
+        let named = |s: &Satellite| match which {
+            Deorbit::One { launched, from } => s.launched == launched && s.from == from,
+            Deorbit::Kind(kind) => s.kind == kind,
+        };
+        let down = self.list.iter().copied().filter(named).collect();
+        self.list.retain(|s| !named(s));
+        down
+    }
+
     pub fn list(&self) -> &[Satellite] {
         &self.list
     }

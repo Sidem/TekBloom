@@ -42,6 +42,7 @@ out vec3 v_tint;
 out vec3 v_rel;
 out float v_haze;
 out vec4 v_beacon;
+out float v_self;
 ${LIGHT}
 const vec3 NORMALS[6] = vec3[6](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
 const float TAU = 6.28318531;
@@ -51,7 +52,7 @@ void main() {
   if (custom != u_mesh || (((flags >> 31u) != 0u) != u_round)) {
     // The other pass's instance: every vertex at one point outside the view, so nothing is drawn.
     v_uvl = vec3(0.0); v_light = 0.0; v_sun = vec3(0.0); v_tint = vec3(0.0); v_rel = vec3(0.0); v_haze = 0.0;
-    v_beacon = vec4(0.0); v_meshColor = vec3(0.0); v_meshGlow = 0.0;
+    v_beacon = vec4(0.0); v_self = 0.0; v_meshColor = vec3(0.0); v_meshGlow = 0.0;
     gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     return;
   }
@@ -137,6 +138,7 @@ void main() {
   uint light = kind == 3u ? 0u : payload & 255u;
   // A status light, lamp, beam or flame lights itself (factory/render.rs GLOWING); a beacon (2) is also seen through the fog.
   float glow = kind >= 1u ? 1.0 : 0.0;
+  v_self = glow;
   v_haze = kind >= 2u ? 0.0 : 1.0;
   // A tinted beacon (a 12-bit colour, factory/render.rs mark_beacon_tinted) is painted that colour, 4 bits a channel.
   v_beacon = kind == 3u ? vec4(float(payload & 15u), float((payload >> 4u) & 15u), float(payload >> 8u), 15.0) / 15.0 : vec4(0.0);
@@ -150,7 +152,7 @@ void main() {
   v_sun = sunLight(n, light) * (1.0 - glow);
   v_tint = mix(lightTint(light, u_skyLight), vec3(1.0), glow);
 #else
-  v_light = 0.0; v_sun = vec3(0.0); v_tint = vec3(0.0); v_haze = kind >= 2u ? 0.0 : 1.0; v_beacon = vec4(0.0);
+  v_light = 0.0; v_sun = vec3(0.0); v_tint = vec3(0.0); v_haze = kind >= 2u ? 0.0 : 1.0; v_beacon = vec4(0.0); v_self = 0.0;
 #endif
   gl_Position = u_viewProj * vec4(v_rel, 1.0);
 }

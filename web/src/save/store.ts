@@ -98,6 +98,15 @@ export class WorldStore {
     return finished(tx);
   }
 
+  /** Stores a world's explored map alone, in a transaction of its own: while the page closes, a big map that comes too
+   * late must not take the save down with it. */
+  writeMap(id: string, map: Uint8Array): Promise<void> {
+    const tx = this.db.transaction('saves', 'readwrite');
+    tx.objectStore('saves').put(map, [id, MAP_SLOT]);
+    tx.commit?.();
+    return finished(tx);
+  }
+
   /** Every record of the blueprint library with its blueprint's id. */
   async library(): Promise<[string, unknown][]> {
     const saves = this.db.transaction('saves').objectStore('saves');

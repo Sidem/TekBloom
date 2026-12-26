@@ -58,9 +58,9 @@ Each step is one task, one session or two, finished green with `npm run check` a
    every combination of tier, heading, bend and idle/stocked state. The same rail language now extends to
    reversible ramps, modular lift/drop columns with item-driven authored trays, and open straight/bent
    underpass hoods. A combined belt-shape gallery is generated with `npm run art:gallery -- --belt-shapes`.
-    The splitter, merger, filter and ejector now share the routing-family design: petrol and ivory
-    gatehouses with directional roof legends, a distinct cross-shaped optical filter with three
-    sorting displays and actual filter signs/last-served indicators, and an
+    The splitter, merger, filter and ejector now share the routing-family design: low open
+    decks at belt height with items riding across, corner guides in each kind's own shape and colour,
+    actual filter signs and last-served indicators, and an
     open ejector chute aligned with the real item discharge. The gallery (`--routers`) exercises
     all directions, idle and live stock-to-stock routing. Power Belt Mk1–Mk4, Burner Miner,
     Miner Mk1–Mk5 and Storage Box Mk1–Mk5 have authored Sculta families and a `--starter` gallery +

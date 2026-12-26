@@ -28,7 +28,7 @@ export function fillPinList(list: HTMLElement, game: Game, pins: Pins, filter: M
 }
 
 /** The compass direction of an offset (north is -z). */
-function compass(dx: number, dz: number): string {
+export function compass(dx: number, dz: number): string {
   const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const turn = Math.atan2(dx, -dz) / (Math.PI / 4);
   return names[(Math.round(turn) + 8) % 8];

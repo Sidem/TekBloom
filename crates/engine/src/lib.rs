@@ -352,6 +352,10 @@ pub struct Game {
     copper_patch: std::cell::OnceCell<Option<IVec3>>,
     /// Currently tracked or pinned quest on the HUD (`api/quests.rs`), so map & build-menu highlights match; never saved.
     tracked_quest: Option<usize>,
+    /// Which town buildings stand complete (`town_preview.rs`); never saved.
+    standing: town_preview::Standing,
+    /// The map pins of the file this world was read from (`save/notes.rs`), for the host to take over.
+    file_pins: Vec<u8>,
     /// Launch and landing effects, and launches the HUD has yet to toast (`orbit_fx.rs`).
     orbit_fx: orbit_fx::OrbitFx,
     cur_pickup: (ItemId, u32),
@@ -489,6 +493,8 @@ impl Game {
             need: need_lesson::NeedWatch::default(),
             copper_patch: Default::default(),
             tracked_quest: None,
+            standing: Default::default(),
+            file_pins: Vec::new(),
             orbit_fx: orbit_fx::OrbitFx::default(),
             cur_pickup: (ItemId::NONE, 0),
             cur_mesh: None,

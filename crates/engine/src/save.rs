@@ -2,8 +2,8 @@
 //! hash covers), then what the authority keeps (bodies and loose items). Everything else, such as
 //! meshes, links, deposit members and the camera, is derived and rebuilt on load.
 //!
-//! Layout: magic `OCW1`, `SAVE_VERSION`, the world's generator version (its `ground` layer; from save 81 followed after `seed` by `water`, `cover`, `deposits`), seed, core, local player id,
-//! bodies, loose items. A world keeps the generator layers it was made with (1..=`WORLDGEN_VERSION`), so older
+//! Layout: magic `OCW1`, `SAVE_VERSION`, the world's generator version (its `ground` layer; from save 81 followed after `seed` by `water`, `cover`, `deposits`, and from save 130 `extras`), seed, core, local player id,
+//! bodies, loose items; an exported file goes on with the player's notes (`save/notes.rs`). A world keeps the generator layers it was made with (1..=`WORLDGEN_VERSION`), so older
 //! worlds regenerate their untouched terrain exactly as before while opting into newer deposits (`worldgen/layers.rs`). Invariants: loading refuses, with a
 //! message a player can read, any file from a newer format or generator, a format older than
 //! `OLDEST_VERSION`, and any damaged file; it
@@ -29,8 +29,10 @@ use crate::bytes::{ByteReader, ByteWriter};
 use crate::entities::Items;
 use crate::player::Player;
 use crate::sim::PlayerId;
-use crate::worldgen::{Layers, WorldGen, LAYERS_SAVED, WORLDGEN_VERSION};
+use crate::worldgen::{Layers, WorldGen, EXTRAS_SAVED, LAYERS_SAVED, WORLDGEN_VERSION};
 use crate::Game;
+
+pub mod notes;
 
 /// The format of everything after the header. Bump on any change to what is written.
 /// 99 = nothing new is written, but the ore washer is 1×1×1 with ports: older saves clear its other seven cells (`Factory::shrink_old_washers`).
@@ -74,7 +76,10 @@ use crate::Game;
 /// 128 = underpass partner coordinates; old positional pairs are linked and old stock converted to pairs.
 /// 129 = the processing machines from crusher to chemical plant and the personal drone have Mk2 and Mk3 (same bytes;
 /// older builds can't read the new items).
-pub const SAVE_VERSION: u32 = 129;
+/// 130 = the header records a fifth generator layer, `extras` (gas, clay and kaolin), after `deposits` (older saves read
+/// it as their `deposits`), and older towns look over their buildings again and lay the floors that stayed bare ground
+/// (`settlements/state.rs`).
+pub const SAVE_VERSION: u32 = 130;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.
@@ -96,6 +101,7 @@ impl Game {
         w.u32(layers.water);
         w.u32(layers.cover);
         w.u32(layers.deposits);
+        w.u32(layers.extras);
         self.sim.write_state(&mut w);
         w.u8(self.local.0);
         w.count(self.bodies.len());
@@ -136,7 +142,10 @@ impl Game {
             let (Some(water), Some(cover), Some(deposits)) = (r.u32(), r.u32(), r.u32()) else {
                 return Err(DAMAGED.into());
             };
-            Layers { ground: worldgen, water, cover, deposits }
+            let Some(extras) = (if version >= EXTRAS_SAVED { r.u32() } else { Some(deposits) }) else {
+                return Err(DAMAGED.into());
+            };
+            Layers { ground: worldgen, water, cover, deposits, extras }
         } else {
             Layers::uniform(worldgen)
         };
@@ -181,9 +190,9 @@ fn read_game(r: &mut ByteReader, seed: u32, layers: Layers, view_radius: u32) ->
     }
     g.items = Items::read_state(r)?;
     g.play_ticks = if r.version >= 123 { r.u64()? } else { g.sim.tick };
-    // The local player must exist in the core and as a body, and nothing may follow.
+    // The local player must exist in the core and as a body, and nothing may follow but the player's notes.
     let local_body = g.bodies.get(g.local.0 as usize).is_some_and(Option::is_some);
-    if !r.is_done() || !local_body || g.sim.player(g.local).is_none() {
+    if !local_body || g.sim.player(g.local).is_none() || !notes::read(r, &mut g) {
         return None;
     }
     g.prev_eye = g.body().eye();

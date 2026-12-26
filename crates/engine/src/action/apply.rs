@@ -206,6 +206,10 @@ impl Sim {
             Action::SetLed { pos, step, rgb } => self.set_led(pos, step, rgb),
             Action::SetMachineEnabled { pos, on } => self.factory.set_enabled(pos, on),
             Action::Dispatch(change) => self.factory.change_dispatch(change),
+            Action::Deorbit(which) => {
+                let down = self.factory.orbit.deorbit(which);
+                self.events.extend(down.into_iter().map(|sat| SimEvent::Deorbited { sat }));
+            }
             Action::ToggleDoor { pos } => self.toggle_door(pos),
             Action::Connect { pole, to } => self.connect(pole, to),
             Action::Disconnect { pole, to } => self.factory.disconnect(pole, to),

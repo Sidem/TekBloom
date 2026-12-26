@@ -335,6 +335,6 @@ void main() {
   vec3 rimCol = mix(u_skyLight * 0.28, u_direct * 0.92, sunRim) * skyShare;
   lit += rimCol * fresnel * rimStr * smoothstep(0.76, 0.96, v_ao);
 
-  fragColor = vec4(applyFog(lit, v_rel), 1.0);
+  fragColor = vec4(applyFog(lit, v_rel), 0.0); // lit, gives no light: alpha 0 never blooms (post-glsl.ts)
 }
 `;

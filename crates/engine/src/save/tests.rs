@@ -230,6 +230,8 @@ fn a_version_76_save_still_loads_and_saves_with_only_the_head_slot_and_the_new_t
         + 8
         + 8
         + 13
+        // Save 130: the fifth generator layer in the header (+4).
+        + 4
         + g.sim.factory.count(crate::factory::Kind::Belt);
     assert_eq!(saved.len(), V76_SAVE.len() + (2 + 864) * players - 31 + added + leds + codex_bytes);
     let back = Game::load(&saved, 2).expect("the new format loads");
@@ -238,22 +240,23 @@ fn a_version_76_save_still_loads_and_saves_with_only_the_head_slot_and_the_new_t
 
 #[test]
 fn header_layers_round_trip_and_validate() {
-    let layers = crate::worldgen::Layers { ground: 7, water: 7, cover: 7, deposits: WORLDGEN_VERSION };
+    let layers =
+        crate::worldgen::Layers { ground: 7, water: 7, cover: 7, deposits: WORLDGEN_VERSION, extras: WORLDGEN_VERSION };
     let mut g = Game::with_generator(WorldGen::with_layers(1337, layers), 2);
     g.run_ticks(2);
     let saved = g.save();
     let back = Game::load(&saved, 2).expect("mixed layers load");
     assert_eq!(back.sim.world.generator().layers(), layers);
-    assert_eq!(back.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION]);
+    assert_eq!(back.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION, WORLDGEN_VERSION]);
     assert_eq!(back.sim.state_hash(), g.sim.state_hash());
 
-    // Offsets 8 (ground), 16 (water), 20 (cover), 24 (deposits) must each be in 1..=WORLDGEN_VERSION.
+    // Offsets 8 (ground), 16 (water), 20 (cover), 24 (deposits), 28 (extras) must each be in 1..=WORLDGEN_VERSION.
     let with = |at: usize, v: u32| {
         let mut b = saved.clone();
         b[at..at + 4].copy_from_slice(&v.to_le_bytes());
         b
     };
-    for at in [8, 16, 20, 24] {
+    for at in [8, 16, 20, 24, 28] {
         assert!(
             Game::load(&with(at, WORLDGEN_VERSION + 1), 2).err().expect("refused").contains("newer version"),
             "at {at}"
@@ -277,7 +280,7 @@ fn upgrading_deposits_keeps_factory_state_and_refreshes_unedited_chunks() {
         crate::bytes::fnv1a(&w.bytes)
     };
     let before_hash = g.sim.state_hash();
-    assert_eq!(g.worldgen_layers(), vec![7, 7, 7, 7]);
+    assert_eq!(g.worldgen_layers(), vec![7, 7, 7, 7, 7]);
 
     // Bare Sim (no loaded chunks) applying the same action stays deterministic with the loaded Game,
     // and a control world that does not upgrade keeps the exact same factory state tick-for-tick.
@@ -291,7 +294,7 @@ fn upgrading_deposits_keeps_factory_state_and_refreshes_unedited_chunks() {
     bare.run_ticks(1);
     control.run_ticks(1);
 
-    assert_eq!(g.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION]);
+    assert_eq!(g.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION, WORLDGEN_VERSION]);
     assert!(!g.can_upgrade_deposits(), "already upgraded");
     assert_eq!(factory_hash(&g), factory_hash(&control), "factory state is untouched by the deposits upgrade");
     assert_ne!(g.sim.state_hash(), before_hash, "state hash reflects the upgraded deposits layer");
@@ -303,12 +306,12 @@ fn upgrading_deposits_keeps_factory_state_and_refreshes_unedited_chunks() {
     assert_eq!(factory_hash(&g), factory_hash(&control), "factory runs identically after the upgrade");
     let saved_after = g.save();
     let reloaded = Game::load(&saved_after, 3).expect("reloads upgraded save");
-    assert_eq!(reloaded.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION]);
+    assert_eq!(reloaded.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION, WORLDGEN_VERSION]);
     assert_eq!(reloaded.sim.state_hash(), g.sim.state_hash());
 }
 
 #[test]
-fn pre_v6_upgrade_safety_gates_incompatible_worlds() {
+fn an_old_world_gains_the_new_ores_without_moving_a_mined_one() {
     // v1 has no biomes ("classic terrain"), so it never upgrades deposits.
     let v1 = Game::with_generator(WorldGen::with_version(1337, 1), 2);
     assert!(!v1.can_upgrade_deposits());
@@ -331,13 +334,25 @@ fn pre_v6_upgrade_safety_gates_incompatible_worlds() {
     assert_eq!(v5.deposits_version(), WORLDGEN_VERSION);
     assert!(Game::load(&v5.save(), 2).is_ok(), "upgraded v5 save reloads cleanly");
 
-    // A v3 world with a tracked v3 deposit refuses to upgrade so no tracked deposit key is stranded.
+    // In a v3 world with a tracked v3 deposit the old ores stay where they are, so no tracked deposit is stranded, and
+    // the ones added since come along.
     let mut v3 = Game::with_generator(WorldGen::with_version(1337, 3), 3);
     run_until_ready(&mut v3);
     let (p3, _) = find_outcrop_block(&mut v3, 4);
     build_mine(&mut v3, p3);
     v3.run_ticks(10);
-    assert!(!v3.can_upgrade_deposits(), "v3 tracked deposit key differs from v4+ so upgrade is refused");
+    assert_eq!(v3.new_deposits(), "Natural gas, Clay and Kaolin");
+    v3.upgrade_deposits();
+    v3.run_ticks(1);
+    assert_eq!(v3.worldgen_layers(), vec![3, 3, 3, 3, WORLDGEN_VERSION], "its own ores stay version 3's");
+    assert!(v3.sim.factory.deposits.all_keys_match(v3.sim.world.generator()), "the mined deposit is where it was");
+    assert!(v3.sim.world.generator().has_ore(crate::block::KAOLIN));
+    assert!(!v3.can_upgrade_deposits(), "offered once");
+    let back = Game::load(&v3.save(), 2).expect("the upgraded v3 save loads");
+    assert_eq!(back.sim.state_hash(), v3.sim.state_hash());
+    // A save from before the fifth layer reads it as its deposits.
+    let gen = WorldGen::with_version(1337, 7);
+    assert_eq!(gen.layers().extras, 7);
 }
 
 #[test]
@@ -358,7 +373,7 @@ fn bench_save_upgrades_deposits_without_moving_factory_state() {
     g.upgrade_deposits();
     g.run_ticks(60);
     control.run_ticks(60);
-    assert_eq!(g.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION]);
+    assert_eq!(g.worldgen_layers(), vec![7, 7, 7, WORLDGEN_VERSION, WORLDGEN_VERSION]);
     assert_eq!(factory_hash(&g), factory_hash(&control), "bench factory state hash is unchanged after 60 ticks");
     let count_gas = |g: &Game| {
         let mut seeded = Vec::new();
@@ -394,6 +409,7 @@ fn version_127_underpass_pieces_migrate_to_pairs_and_refunds() {
     // Construct an exact v127 fixture by stripping each empty belt's appended partner coordinate.
     let mut bytes = g.save_bytes();
     bytes[4..8].copy_from_slice(&127u32.to_le_bytes());
+    bytes.drain(28..32); // the fifth generator layer (save 130)
     for pos in [entry, exit, lone] {
         let mut record = ByteWriter::default();
         record.ivec3(pos);
@@ -421,4 +437,35 @@ fn version_127_underpass_pieces_migrate_to_pairs_and_refunds() {
         .events
         .iter()
         .any(|e| matches!(e, crate::sim::SimEvent::Dropped { item, count: 1, .. } if *item == UNDERPASS_IN.into())));
+}
+
+#[test]
+fn an_exported_file_carries_the_map_the_deposits_and_the_pins() {
+    let mut g = Game::new(7, 4);
+    run_until_ready(&mut g);
+    g.minimap_redraw();
+    let mut seeded = Vec::new();
+    (-6..=6).for_each(|cz| (-6..=6).for_each(|cx| g.sim.world.generator().seed_deposits(cx, cz, &mut seeded)));
+    let vein = seeded.into_iter().find(|d| d.tier() != crate::deposits::Tier::Outcrop).expect("a vein near spawn");
+    g.minimap.known.remember(&vein);
+    let (map, known) = (g.explored_map(), g.known_deposits());
+    assert!(map.len() > 4096 && !known.is_empty());
+    let save = g.save();
+    let file = Game::world_file(&save, &known, &map, b"[pins]");
+
+    let back = Game::load(&file, 2).expect("the file loads");
+    assert_eq!(back.sim.state_hash(), g.sim.state_hash());
+    assert_eq!(back.known_deposits(), known);
+    assert_eq!(back.file_pins(), b"[pins]");
+    assert_eq!(back.minimap.atlas.len(), g.minimap.atlas.len());
+    assert_ne!(back.minimap.atlas.column(8, 8), 0);
+    assert_eq!(back.minimap.atlas.column(8, 8), g.minimap.atlas.column(8, 8));
+    assert_eq!(back.save(), save, "the notes stay out of the world itself");
+
+    // A file without notes loads as before; one whose notes are cut short still has its world.
+    assert_eq!(Game::load(&save, 2).expect("loads").minimap.atlas.len(), 0);
+    let cut = Game::load(&file[..save.len() + 40], 2).expect("the world loads without its notes");
+    assert_eq!(cut.sim.state_hash(), g.sim.state_hash());
+    // Anything else after a world is damage.
+    assert!(Game::load(&[&save[..], b"junk"].concat(), 2).is_err());
 }
