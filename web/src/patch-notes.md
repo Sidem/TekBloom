@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-26 · v0.25.1 · Smoother frame rates and performance recorder
+- Much smoother frame rates while exploring or flying across a world, especially at higher view distances. Terrain generation, sunlight, lamp light and chunk updates all take less time per frame, with far fewer hitches.
+- Large factories run faster and stutter less: quest progress checks count your stock in one pass instead of scanning every belt and box repeatedly, idle belts and farms do less work each tick, the minimap spreads its updates across frames, and the speedrun table no longer redraws while hidden.
+- Settings → Picture now has a button that records 60 seconds of play and saves a local timing file to help track down slowdowns. It holds no saves or personal info, and nothing is sent automatically.
+
 ## 2026-12-26 · v0.25.0 · New splitters, satellite control and playtest fixes
 - Splitters, mergers and filters are low, open pieces of the belt line now, only slightly taller than a belt. Before, they were almost a full block tall and items vanished inside. Now items ride across them, and a side with nothing connected gets a normal belt rail.
 - They're also easier to tell apart: the splitter has round teal corners, the merger brick-red wedges, and the filter copper posts that show what goes out on which side.
