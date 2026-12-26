@@ -29,6 +29,11 @@ impl Tree {
     pub fn top(&self) -> i32 {
         self.grown.iter().map(|g| g.0.y).max().unwrap_or(self.ground + self.trunk + 2)
     }
+
+    /// The lowest block it may touch (including its root foot).
+    pub fn bottom(&self) -> i32 {
+        self.grown.iter().map(|g| g.0.y).min().unwrap_or(self.ground)
+    }
 }
 
 #[derive(Clone, Copy)]

@@ -27,6 +27,45 @@ const LOW_BASE: f64 = 68.0;
 const LOW_KEEP: f64 = 0.25;
 
 impl WorldGen {
+    /// Version 7's terrain height at `(x0, z)` and `(x1, z)` evaluated together (bit-identical to two `land_height` calls).
+    pub(super) fn land_height_x2(&self, x0: i32, x1: i32, z: i32) -> [i32; 2] {
+        let (fx0, fx1, fz) = (x0 as f64, x1 as f64, z as f64);
+        let c = self.continent.fbm2_x2(fx0 / 1300.0, fx1 / 1300.0, fz / 1300.0, 4);
+        let hills = self.hills.fbm2_x2(fx0 / 150.0, fx1 / 150.0, fz / 150.0, 5);
+        let r = self.ridges.fbm2_x2(fx0 / 420.0, fx1 / 420.0, fz / 420.0, 4);
+        let t = self.temperature.fbm2_x2(fx0 / 1100.0, fx1 / 1100.0, fz / 1100.0, 2);
+        let m = self.moisture.fbm2_x2(fx0 / 900.0, fx1 / 900.0, fz / 900.0, 2);
+        let fx = [fx0, fx1];
+        let mut out = [0i32; 2];
+        for i in 0..2 {
+            let ridge = (1.0 - r[i].abs() * 2.2).max(0.0);
+            let mountains = ridge * ridge * smoothstep(-0.05, 0.3, c[i]) * 135.0;
+            let mut h = 68.0 + c[i] * 58.0 + hills[i] * 24.0 + mountains;
+            let dist = (fx[i] * fx[i] + fz * fz).sqrt();
+            let dist = if self.layers.ground >= 8 && dist < BENT {
+                dist * (1.0 + 0.35 * self.meander.noise2(fx[i] / 160.0, fz / 160.0).clamp(-1.0, 1.0))
+            } else {
+                dist
+            };
+            let arid = smoothstep(0.05, 0.2, t[i]) * smoothstep(0.05, -0.12, m[i]) * smoothstep(120.0, 400.0, dist);
+            if arid > 0.0 && h > MESA_BASE + 4.0 {
+                let u = (h - MESA_BASE) / MESA_STEP;
+                let step = u.floor() + smoothstep(0.7, 1.0, u - u.floor());
+                h = lerp(arid * 0.9, h, MESA_BASE + step * MESA_STEP);
+            }
+            if h > SOFT_CAP {
+                h = SOFT_CAP + (h - SOFT_CAP) * 0.5;
+            }
+            if self.layers.ground >= 11 && h > LOW_BASE {
+                let keep = lerp(smoothstep(SPAWN_LOW.0, SPAWN_LOW.1, dist), LOW_KEEP, 1.0);
+                h = LOW_BASE + (h - LOW_BASE) * keep;
+            }
+            h = h.max(SPAWN_FLOOR * smoothstep(SPAWN_LAND.1, SPAWN_LAND.0, dist));
+            out[i] = (h.round() as i32).clamp(4, WORLD_HEIGHT - 16);
+        }
+        out
+    }
+
     /// Version 7's terrain height at (x, z), before rivers (version 8 with the spawn ring bent).
     pub(super) fn land_height(&self, x: i32, z: i32) -> i32 {
         let (fx, fz) = (x as f64, z as f64);

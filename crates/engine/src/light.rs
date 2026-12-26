@@ -27,6 +27,7 @@ use crate::chunk::{index, Chunk, HOLDS_LIGHT};
 use crate::math::IVec3;
 use crate::mesher::{neighbor_index, PAD, PAD_VOLUME};
 
+mod flood;
 mod rgb;
 
 /// Kinds of block light (`BlockDef::light` indexes this): strength at the block, loss per block.
@@ -117,6 +118,9 @@ pub struct Lighting {
     queue: Vec<u32>,
     block_seeds: Vec<u32>,
     short_seeds: Vec<u32>,
+    block_visited: Vec<u32>,
+    short_visited: Vec<u32>,
+    dial: flood::DialBuckets,
     /// Per field column, the lowest field y open to the sky (`r + 1` when none is; 0 for the walls).
     floor: Vec<u16>,
     /// Per field column, whether something above the field shades it.
@@ -142,6 +146,9 @@ impl Default for Lighting {
             queue: Vec::new(),
             block_seeds: Vec::new(),
             short_seeds: Vec::new(),
+            block_visited: Vec::new(),
+            short_visited: Vec::new(),
+            dial: flood::DialBuckets::default(),
             floor: vec![0; MAX_W * MAX_W],
             shaded: vec![false; MAX_W * MAX_W],
             pad: vec![0; PAD_VOLUME],
@@ -174,14 +181,32 @@ impl Lighting {
             self.clear_walls();
         }
         let w = self.w;
-        self.fill(n);
+        let has_dims = self.fill(n);
         self.seed_sources();
         self.shade_from_above(n, above);
         self.sky_columns();
         self.seed_sky();
-        flood(&self.class, &mut self.sky, &mut self.queue, 1, w);
-        flood(&self.class, &mut self.block, &mut self.block_seeds, 1, w);
-        flood(&self.class, &mut self.short, &mut self.short_seeds, 2, w);
+        flood::flood_sky(&self.class, &mut self.sky, &self.queue, &mut self.dial, w, has_dims);
+        flood::flood_block(
+            &self.class,
+            &mut self.block,
+            &self.block_seeds,
+            &mut self.block_visited,
+            &mut self.dial,
+            1,
+            w,
+            has_dims,
+        );
+        flood::flood_block(
+            &self.class,
+            &mut self.short,
+            &self.short_seeds,
+            &mut self.short_visited,
+            &mut self.dial,
+            2,
+            w,
+            has_dims,
+        );
         self.write_pad();
         self.has_rgb = rgb::compute_rgb(
             &mut self.rgb,
@@ -199,15 +224,17 @@ impl Lighting {
             w,
             &mut self.pad_rgb,
         );
-        for &i in &self.block_seeds {
+        for &i in self.block_seeds.iter().chain(&self.block_visited) {
             self.block[i as usize] = 0;
         }
-        for &i in &self.short_seeds {
+        for &i in self.short_seeds.iter().chain(&self.short_visited) {
             self.short[i as usize] = 0;
         }
         self.queue.clear();
         self.block_seeds.clear();
         self.short_seeds.clear();
+        self.block_visited.clear();
+        self.short_visited.clear();
     }
 
     /// The current field's size per axis without the walls.
@@ -228,10 +255,11 @@ impl Lighting {
         }
     }
 
-    /// Copies block classes into the field (the walls around it stay 0) and seeds block light at
-    /// emitting blocks.
-    fn fill(&mut self, n: &[&Chunk; 27]) {
+    /// Copies block classes into the field (the walls around it stay 0), seeds block light at
+    /// emitting blocks, and returns whether any cell in the field has `DIMS` (water).
+    fn fill(&mut self, n: &[&Chunk; 27]) -> bool {
         let (m, r, w) = (self.m, self.r(), self.w);
+        let mut any_dims = 0u8;
         for wy in 1..=r {
             let (cy, ly) = split(wy, m);
             for wz in 1..=r {
@@ -247,6 +275,7 @@ impl Lighting {
                             for (k, (o, &b)) in out.iter_mut().zip(&d[s..s + len]).enumerate() {
                                 let c = CLASS[b as usize];
                                 *o = c;
+                                any_dims |= c;
                                 if c >= 16 {
                                     self.block_seeds.push((start + k) as u32);
                                 }
@@ -255,6 +284,7 @@ impl Lighting {
                         None => {
                             let c = CLASS[chunk.get(0, 0, 0) as usize];
                             out.fill(c);
+                            any_dims |= c;
                             if c >= 16 {
                                 self.block_seeds.extend(start as u32..(start + len) as u32);
                             }
@@ -292,12 +322,14 @@ impl Lighting {
                             if inside(wx) && inside(wy) && inside(wz) {
                                 let cell = &mut self.class[(wy as usize * w + wz as usize) * w + wx as usize];
                                 *cell = (*cell & !SKY_PASSES) | PASSES | DIMS;
+                                any_dims |= DIMS;
                             }
                         }
                     }
                 }
             }
         }
+        any_dims & DIMS != 0
     }
 
     /// Gives each emitter found by `fill` its strength, in the field its loss per block floods.
@@ -320,43 +352,71 @@ impl Lighting {
     fn shade_from_above(&mut self, n: &[&Chunk; 27], above: &[&[&Chunk]; 9]) {
         let (m, r, w) = (self.m, self.r(), self.w);
         self.shaded[..w * w].fill(false);
+        let stops = |b: BlockId| CLASS[b as usize] & SKY_PASSES == 0;
         for cz in 0..3 {
             for cx in 0..3 {
-                let top = n[neighbor_index(cx as i32 - 1, 1, cz as i32 - 1)];
-                let chunks = above[cx + cz * 3].iter().map(|&c| (c, 0)).chain([(top, m)]);
-                for (chunk, lowest) in chunks {
-                    if let Some(b) = chunk.as_uniform() {
-                        if CLASS[b as usize] & SKY_PASSES == 0 {
-                            let xs = columns(cx, m, r);
-                            for wz in columns(cz, m, r) {
-                                self.shaded[wz * w + xs.start..wz * w + xs.end].fill(true);
-                            }
-                        }
-                        continue;
-                    }
-                    let d = chunk.dense().expect("a chunk is uniform or dense");
+                let xs = columns(cx, m, r);
+                let lx0 = split(xs.start, m).1;
+                let x_mask = if xs.len() == 32 { u32::MAX } else { ((1u32 << xs.len()) - 1) << lx0 };
+                for &chunk in above[cx + cz * 3] {
+                    let rows = chunk.sky_opaque_rows(stops);
                     for wz in columns(cz, m, r) {
-                        let lz = split(wz, m).1;
-                        for wx in columns(cx, m, r) {
-                            let col = wz * w + wx;
-                            let lx = split(wx, m).1;
-                            if !self.shaded[col] {
-                                self.shaded[col] =
-                                    (lowest..32).any(|y| CLASS[d[index(lx, y, lz)] as usize] & SKY_PASSES == 0);
-                            }
-                        }
-                    }
-                    for &(idx, _) in chunk.wets() {
-                        let ly = (idx >> 10) as usize;
-                        if ly < lowest {
+                        let mut bits = rows[split(wz, m).1] & x_mask;
+                        if bits == 0 {
                             continue;
                         }
-                        let (lx, lz) = ((idx & 31) as isize, ((idx >> 5) & 31) as isize);
-                        let wx = cx as isize * 32 + lx + 1 + m as isize - 32;
-                        let wz = cz as isize * 32 + lz + 1 + m as isize - 32;
-                        if (1..=r as isize).contains(&wx) && (1..=r as isize).contains(&wz) {
-                            self.shaded[wz as usize * w + wx as usize] = true;
+                        if bits == x_mask {
+                            self.shaded[wz * w + xs.start..wz * w + xs.end].fill(true);
+                            continue;
                         }
+                        let row_base = wz * w + xs.start - lx0;
+                        while bits != 0 {
+                            let lx = bits.trailing_zeros() as usize;
+                            self.shaded[row_base + lx] = true;
+                            bits &= bits - 1;
+                        }
+                    }
+                }
+                if m >= 32 {
+                    continue;
+                }
+                let top = n[neighbor_index(cx as i32 - 1, 1, cz as i32 - 1)];
+                if let Some(b) = top.as_uniform() {
+                    if stops(b) {
+                        for wz in columns(cz, m, r) {
+                            self.shaded[wz * w + xs.start..wz * w + xs.end].fill(true);
+                        }
+                    }
+                    continue;
+                }
+                let rows = top.sky_opaque_rows(stops);
+                let d = top.dense().expect("a chunk is uniform or dense");
+                for wz in columns(cz, m, r) {
+                    let lz = split(wz, m).1;
+                    let mut bits = rows[lz] & x_mask;
+                    if bits == 0 {
+                        continue;
+                    }
+                    let row_base = wz * w + xs.start - lx0;
+                    while bits != 0 {
+                        let lx = bits.trailing_zeros() as usize;
+                        let col = row_base + lx;
+                        if !self.shaded[col] {
+                            self.shaded[col] = (m..32).any(|y| stops(d[index(lx, y, lz)]));
+                        }
+                        bits &= bits - 1;
+                    }
+                }
+                for &(idx, _) in top.wets() {
+                    let ly = (idx >> 10) as usize;
+                    if ly < m {
+                        continue;
+                    }
+                    let (lx, lz) = ((idx & 31) as isize, ((idx >> 5) & 31) as isize);
+                    let wx = cx as isize * 32 + lx + 1 + m as isize - 32;
+                    let wz = cz as isize * 32 + lz + 1 + m as isize - 32;
+                    if (1..=r as isize).contains(&wx) && (1..=r as isize).contains(&wz) {
+                        self.shaded[wz as usize * w + wx as usize] = true;
                     }
                 }
             }
@@ -422,28 +482,6 @@ impl Lighting {
                     let block = self.block[from + px].max(self.short[from + px]).min(FULL);
                     self.pad[to + px] = self.sky[from + px] | (block << 4);
                 }
-            }
-        }
-    }
-}
-
-/// Floods light outward from the queued cells, `loss` less per step (twice that into cells that dim),
-/// through cells that let light pass, in a field `w` cells wide. Leaves every cell it lit in `queue`.
-fn flood(class: &[u8], light: &mut [u8], queue: &mut Vec<u32>, loss: u8, w: usize) {
-    let ww = w * w;
-    let mut head = 0;
-    while head < queue.len() {
-        let i = queue[head] as usize;
-        head += 1;
-        let l = light[i];
-        if l <= loss {
-            continue;
-        }
-        for j in [i - 1, i + 1, i - w, i + w, i - ww, i + ww] {
-            let to = l.saturating_sub(loss << ((class[j] & DIMS) / DIMS));
-            if class[j] & PASSES != 0 && light[j] < to {
-                light[j] = to;
-                queue.push(j as u32);
             }
         }
     }

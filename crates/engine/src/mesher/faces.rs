@@ -10,7 +10,7 @@
 //! Invariants: the result is the same as testing every cell (`untouched_chunks_mesh_as_they_always_did`); `mask` is
 //! all zero between slices (`grow` clears what it merges), so only visible cells are written.
 
-use crate::block::{CUTOUT, LIQUID, MESHED, OPAQUE, TRANSLUCENT};
+use crate::block::{BLOCK_COUNT, CUTOUT, LIQUID, MESHED, OPAQUE, TABLE_LEN, TRANSLUCENT};
 use crate::chunk::index;
 
 use super::blob;
@@ -22,19 +22,47 @@ use super::{KEY_CUTOUT, KEY_FLAG, KEY_LAYER, KEY_LIQUID, KEY_TRANSLUCENT};
 
 /// The bits of the meshed centre cells, padded x 1..=32.
 const CENTRE: u64 = ((1u64 << N) - 1) << 1;
+/// Packed per-block row flags: bit 0 = `MESHED && !SHAPED` (cube candidate), bit 1 = `HIDES`.
+const ROW_FLAGS: [u8; TABLE_LEN] = {
+    let mut t = [0u8; TABLE_LEN];
+    let mut i = 0;
+    while i < BLOCK_COUNT {
+        t[i] = ((MESHED[i] && !SHAPED[i]) as u8) | ((HIDES[i] as u8) << 1);
+        i += 1;
+    }
+    t
+};
 
 impl Mesher {
     /// Builds the `cand` and `hide` rows from the padded blocks and shapes (after `fill_padded`).
     pub(super) fn fill_rows(&mut self) {
+        if !self.has_shapes {
+            for y in 0..P {
+                for z in 0..P {
+                    let row = pidx(0, y, z);
+                    let (mut cand, mut hide) = (0u64, 0u64);
+                    let slice = &self.pad[row..row + P];
+                    for (x, &b) in slice.iter().enumerate() {
+                        let f = ROW_FLAGS[b as usize];
+                        cand |= u64::from(f & 1) << x;
+                        hide |= u64::from(f >> 1) << x;
+                    }
+                    self.cand[y * P + z] = cand;
+                    self.hide[y * P + z] = hide;
+                }
+            }
+            return;
+        }
         for y in 0..P {
             for z in 0..P {
                 let row = pidx(0, y, z);
                 let (mut cand, mut hide) = (0u64, 0u64);
                 for x in 0..P {
-                    let b = self.pad[row + x] as usize;
-                    let shaped = self.has_shapes && self.pad_shapes[row + x] != 0;
-                    cand |= u64::from(MESHED[b] && !SHAPED[b] && !shaped) << x;
-                    hide |= u64::from(HIDES[b] && !shaped) << x;
+                    if self.pad_shapes[row + x] == 0 {
+                        let f = ROW_FLAGS[self.pad[row + x] as usize];
+                        cand |= u64::from(f & 1) << x;
+                        hide |= u64::from(f >> 1) << x;
+                    }
                 }
                 self.cand[y * P + z] = cand;
                 self.hide[y * P + z] = hide;

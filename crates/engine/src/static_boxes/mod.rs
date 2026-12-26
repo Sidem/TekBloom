@@ -32,6 +32,8 @@ mod tests;
 /// Slack added to `view_distance` when streaming static box chunks in/out, covering chunk half-diagonal plus camera
 /// movement within `last_eye_chunk` so chunks never pop at the view edge.
 const STREAM_SLACK: f64 = 64.0;
+/// Maximum distant static-box chunks rebuilt in one frame (chunks adjacent to the camera rebuild immediately).
+const MAX_REBUILDS_PER_FRAME: usize = 4;
 
 /// Pending upload or removal for the host renderer (`api/render.rs`, `web/src/render/mesh-events.ts`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -225,8 +227,14 @@ impl StaticBoxes {
             sort_small_by_key(&mut to_build, |c| dist2_chunk(*c, eye_chunk));
         }
         let mut scratch = Vec::new();
+        let mut built = 0usize;
         for c in to_build {
+            if built >= MAX_REBUILDS_PER_FRAME && dist2_chunk(c, eye_chunk) > 3 {
+                self.dirty.insert(c);
+                continue;
+            }
             self.rebuild_chunk(c, factory, world, &mut scratch);
+            built += 1;
         }
     }
 

@@ -49,6 +49,32 @@ struct Around {
     depth: f32,
 }
 
+/// Precomputed inverse-squared direction weights `(dx, dy, dz) / (dx² + dy² + dz²)` for the 5×5×5 crown window.
+const CROWN_SIDE: usize = (2 * WINDOW + 1) as usize;
+const CROWN_WEIGHT: [[f32; 3]; CROWN_SIDE * CROWN_SIDE * CROWN_SIDE] = {
+    let mut w = [[0.0f32; 3]; CROWN_SIDE * CROWN_SIDE * CROWN_SIDE];
+    let mut iy = 0;
+    while iy < CROWN_SIDE {
+        let dy = iy as i32 - WINDOW;
+        let mut iz = 0;
+        while iz < CROWN_SIDE {
+            let dz = iz as i32 - WINDOW;
+            let mut ix = 0;
+            while ix < CROWN_SIDE {
+                let dx = ix as i32 - WINDOW;
+                let d2 = (dx * dx + dy * dy + dz * dz) as f32;
+                if d2 > 0.0 {
+                    w[(iy * CROWN_SIDE + iz) * CROWN_SIDE + ix] = [dx as f32 / d2, dy as f32 / d2, dz as f32 / d2];
+                }
+                ix += 1;
+            }
+            iz += 1;
+        }
+        iy += 1;
+    }
+    w
+};
+
 /// `around` for a leaf in the chunk (so its window lies in the grid), reading the grid's tree mask row by row.
 fn around(g: &TreeGrid, c: [i32; 3]) -> Around {
     let centre = TreeGrid::index(c[0], c[1], c[2]);
@@ -57,21 +83,24 @@ fn around(g: &TreeGrid, c: [i32; 3]) -> Around {
         g.tree_at((centre as isize + off) as usize)
     };
     let (mut o, mut full) = ([0f32; 3], 0u32);
+    let mut wi = 0usize;
     for dy in -WINDOW..=WINDOW {
         for dz in -WINDOW..=WINDOW {
             let row = TreeGrid::index(c[0] - WINDOW, c[1] + dy, c[2] + dz);
-            for (k, dx) in (-WINDOW..=WINDOW).enumerate() {
+            for k in 0..CROWN_SIDE {
                 if g.tree_at(row + k) {
-                    full += u32::from(dx != 0 || dy != 0 || dz != 0);
+                    full += 1;
                 } else {
-                    let d2 = (dx * dx + dy * dy + dz * dz) as f32;
-                    o[0] += dx as f32 / d2;
-                    o[1] += dy as f32 / d2;
-                    o[2] += dz as f32 / d2;
+                    let w = CROWN_WEIGHT[wi];
+                    o[0] += w[0];
+                    o[1] += w[1];
+                    o[2] += w[2];
                 }
+                wi += 1;
             }
         }
     }
+    full = full.saturating_sub(1); // exclude the leaf itself at the centre of the window
     let len = dot(o, o).sqrt();
     let out = if len < 0.3 { unit([o[0], o[1] + 0.3, o[2]]) } else { o.map(|v| v / len) };
     let side = (2 * WINDOW + 1) as f32;

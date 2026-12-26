@@ -11,8 +11,11 @@ impl WorldGen {
         let (x0, z0) = (cx * CHUNK_SIZE, cz * CHUNK_SIZE);
         let mut hm = vec![0i32; P * P];
         for z in 0..P {
-            for x in 0..P {
-                hm[z * P + x] = self.height_at(x0 + x as i32 - 2, z0 + z as i32 - 2);
+            let wz = z0 + z as i32 - 2;
+            for x in (0..P).step_by(2) {
+                let [h0, h1] = self.height_at_x2(x0 + x as i32 - 2, x0 + x as i32 - 1, wz);
+                hm[z * P + x] = h0;
+                hm[z * P + x + 1] = h1;
             }
         }
         let mut heights = vec![0i32; 1024];
@@ -29,6 +32,7 @@ impl WorldGen {
             Vec::new()
         };
         let mut max_ground = 0;
+        let mut min_ground = WORLD_HEIGHT;
         let mut biomes = Vec::new();
         for z in 0..32 {
             for x in 0..32 {
@@ -50,9 +54,13 @@ impl WorldGen {
                     surface[i] = Self::surface_v3(surface[i], h, water[i] > h);
                 }
                 max_ground = max_ground.max(h);
+                min_ground = min_ground.min(h);
             }
         }
+        let first_rock = rock[0];
+        let uniform_rock = rock.iter().all(|&r| r == first_rock).then_some(first_rock);
         let trees = self.trees_near(x0, z0);
+        let min_tree_y = trees.iter().map(|t| t.bottom()).fold(WORLD_HEIGHT, i32::min);
         let ruins = self.ruins_near(x0, z0);
         let max_y = trees.iter().map(|t| t.top()).fold(max_ground, i32::max);
         let max_y = ruins.iter().map(|r| r.top()).fold(max_y, i32::max);
@@ -76,6 +84,7 @@ impl WorldGen {
             heights,
             surface,
             rock,
+            uniform_rock,
             biomes: biomes.into(),
             water,
             falls,
@@ -86,6 +95,8 @@ impl WorldGen {
             deposits,
             max_y,
             max_ground,
+            min_ground,
+            min_tree_y,
         }
     }
 }

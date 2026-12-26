@@ -131,6 +131,8 @@ pub struct WorldGen {
     ruins: ruins::Cache,
     /// Version 17: whether each tree square grows a limbed tree, which its neighbours ask (`grow/place.rs`). A cache.
     stands: RefCell<FxHashMap<(i32, i32), bool>>,
+    /// Reused 32³ scratch buffer for `generate`, avoiding 64 KiB heap churn for uniform chunks.
+    scratch: Vec<BlockId>,
 }
 
 impl WorldGen {
@@ -169,6 +171,7 @@ impl WorldGen {
             last_pond: Cell::new(None),
             ruins: RefCell::default(),
             stands: RefCell::default(),
+            scratch: Vec::new(),
         }
     }
 
@@ -192,6 +195,28 @@ impl WorldGen {
         debug_assert!(!layers.any_zero() && !layers.any_newer());
         (self.layers.deposits, self.layers.extras) = (layers.deposits, layers.extras);
         self.columns.clear();
+    }
+
+    /// Terrain surface height at `(x0, z)` and `(x1, z)` evaluated together (bit-identical to two `height_at` calls).
+    pub(super) fn height_at_x2(&self, x0: i32, x1: i32, z: i32) -> [i32; 2] {
+        let mut h = if self.layers.ground >= 7 {
+            self.land_height_x2(x0, x1, z)
+        } else {
+            [self.base_height(x0, z), self.base_height(x1, z)]
+        };
+        let xs = [x0, x1];
+        for i in 0..2 {
+            if self.layers.water >= 7 {
+                h[i] = self.shape_rivers(xs[i], z, h[i]);
+            }
+            if self.layers.water >= 15 {
+                h[i] = self.shape_springs(xs[i], z, h[i]);
+            }
+            if self.layers.water >= 3 {
+                h[i] = self.shape_ponds(xs[i], z, h[i]);
+            }
+        }
+        h
     }
 
     /// Terrain surface height (y of the top solid block) at a world column.
@@ -314,62 +339,89 @@ impl WorldGen {
         if base.y > col.max_y {
             return Chunk::uniform(AIR);
         }
-
-        let mut b = vec![AIR; CHUNK_VOLUME];
+        let top = base + IVec3::new(CHUNK_SIZE - 1, CHUNK_SIZE - 1, CHUNK_SIZE - 1);
         let caves = (base.y < col.max_ground).then(|| CaveField::new(self, base)).flatten();
+        // Fast path for deep solid rock chunks (above bedrock, below soil/water/trees, no caves): skip the 32³ loop.
+        let deep_solid = base.y >= 4 && top.y < col.min_ground - 3 && top.y < col.min_tree_y && caves.is_none();
+        if deep_solid {
+            let has_deposits = col.deposits.iter().any(|d| d.intersects(base, top));
+            let has_springs = col.springs.iter().any(|sp| sp.y >= base.y && sp.y <= top.y);
+            if !has_deposits && !has_springs && col.ruins.is_empty() {
+                if let Some(rock) = col.uniform_rock {
+                    return Chunk::uniform(rock);
+                }
+            }
+        }
 
-        for z in 0..32usize {
-            for x in 0..32usize {
-                let h = col.heights[z * 32 + x];
-                let (top, filler) = col.surface[z * 32 + x];
-                let (wx, wz) = (base.x + x as i32, base.z + z as i32);
-                let y_end = h.min(base.y + CHUNK_SIZE - 1);
-                for wy in base.y..=y_end {
-                    let depth = h - wy;
-                    // Solid bedrock at y = 0, thinning out over the next three layers.
-                    let id = if wy == 0 || (wy <= 3 && hash3(self.seed, wx, wy, wz).is_multiple_of(wy as u32 + 1)) {
-                        BEDROCK
-                    } else if depth > 5
-                        && wy > 4
-                        && caves.as_ref().is_some_and(|c| c.is_cave(x, (wy - base.y) as usize, z))
-                        && !col.guard.as_ref().is_some_and(|g| g.near(x, z, wy))
-                    {
-                        AIR
-                    } else if depth == 0 {
-                        top
-                    } else if depth <= 3 {
-                        filler
-                    } else {
-                        col.rock[z * 32 + x]
-                    };
-                    b[index(x, (wy - base.y) as usize, z)] = id;
+        let mut b = std::mem::take(&mut self.scratch);
+        if b.len() != CHUNK_VOLUME {
+            b.resize(CHUNK_VOLUME, AIR);
+        }
+        if deep_solid {
+            if let Some(rock) = col.uniform_rock {
+                b.fill(rock);
+            } else {
+                for y in 0..32usize {
+                    let y_off = y << 10;
+                    b[y_off..y_off + 1024].copy_from_slice(&col.rock);
                 }
-                let top = col.water[z * 32 + x].min(base.y + CHUNK_SIZE - 1);
-                for wy in (h + 1).max(base.y)..=top {
-                    b[index(x, (wy - base.y) as usize, z)] = WATER;
-                }
-                if let Some(&fall) = col.falls.get(z * 32 + x) {
-                    for wy in (col.water[z * 32 + x] + 1).max(base.y)..=fall.min(base.y + CHUNK_SIZE - 1) {
-                        b[index(x, (wy - base.y) as usize, z)] = FLOW_7;
+            }
+        } else {
+            b.fill(AIR);
+            for z in 0..32usize {
+                for x in 0..32usize {
+                    let h = col.heights[z * 32 + x];
+                    let (top_b, filler) = col.surface[z * 32 + x];
+                    let (wx, wz) = (base.x + x as i32, base.z + z as i32);
+                    let y_end = h.min(top.y);
+                    for wy in base.y..=y_end {
+                        let depth = h - wy;
+                        // Solid bedrock at y = 0, thinning out over the next three layers.
+                        let id = if wy == 0 || (wy <= 3 && hash3(self.seed, wx, wy, wz).is_multiple_of(wy as u32 + 1)) {
+                            BEDROCK
+                        } else if depth > 5
+                            && wy > 4
+                            && caves.as_ref().is_some_and(|c| c.is_cave(x, (wy - base.y) as usize, z))
+                            && !col.guard.as_ref().is_some_and(|g| g.near(x, z, wy))
+                        {
+                            AIR
+                        } else if depth == 0 {
+                            top_b
+                        } else if depth <= 3 {
+                            filler
+                        } else {
+                            col.rock[z * 32 + x]
+                        };
+                        b[index(x, (wy - base.y) as usize, z)] = id;
+                    }
+                    let wtop = col.water[z * 32 + x].min(top.y);
+                    for wy in (h + 1).max(base.y)..=wtop {
+                        b[index(x, (wy - base.y) as usize, z)] = WATER;
+                    }
+                    if let Some(&fall) = col.falls.get(z * 32 + x) {
+                        for wy in (col.water[z * 32 + x] + 1).max(base.y)..=fall.min(top.y) {
+                            b[index(x, (wy - base.y) as usize, z)] = FLOW_7;
+                        }
                     }
                 }
             }
         }
 
         if base.y < col.max_ground {
-            let top = base + IVec3::new(CHUNK_SIZE - 1, CHUNK_SIZE - 1, CHUNK_SIZE - 1);
             for d in col.deposits.iter().filter(|d| d.intersects(base, top)) {
                 ore::stamp_deposit(d, base, &mut b, self.layers.deposits);
             }
         }
-        for t in &col.trees {
-            stamp_tree(t, base, self.seed, &mut b);
+        if top.y >= col.min_tree_y {
+            for t in &col.trees {
+                stamp_tree(t, base, self.seed, &mut b);
+            }
         }
         for r in &col.ruins {
             r.stamp(base, &mut b);
         }
         for &sp in &col.springs {
-            if sp.y >= base.y && sp.y < base.y + CHUNK_SIZE {
+            if sp.y >= base.y && sp.y <= top.y {
                 let (lx, ly, lz) = ((sp.x - base.x) as usize, (sp.y - base.y) as usize, (sp.z - base.z) as usize);
                 b[index(lx, ly, lz)] = SPRING;
                 if ly > 0 {
@@ -377,7 +429,9 @@ impl WorldGen {
                 }
             }
         }
-        Chunk::from_blocks(b)
+        let chunk = Chunk::from_blocks_slice(&b);
+        self.scratch = b;
+        chunk
     }
 }
 
@@ -387,6 +441,8 @@ struct Column {
     surface: Vec<(BlockId, BlockId)>,
     /// The rock below the soil (stone everywhere in version 1).
     rock: Vec<BlockId>,
+    /// `Some(b)` when every column in `rock` shares one rock type (fast deep-chunk fill).
+    uniform_rock: Option<BlockId>,
     /// Version 2: each column's biome (empty before), for the ground cover the mesher draws (`mesher/cover.rs`).
     biomes: Rc<[Biome]>,
     /// Version 3: each column's top water block, `i32::MIN` when dry (`water.rs`).
@@ -405,6 +461,8 @@ struct Column {
     /// Highest non-air voxel in the column, including tree canopies.
     max_y: i32,
     max_ground: i32,
+    min_ground: i32,
+    min_tree_y: i32,
 }
 
 #[cfg(test)]

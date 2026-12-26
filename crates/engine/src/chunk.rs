@@ -5,16 +5,17 @@
 //! Invariant: `kinds` caches which of the [`KINDS`] bits the chunk's blocks hold, so the mesher and its light can skip
 //! whole-chunk scans for what isn't there; every block write in this file keeps it exact or forgets it (`0`).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
-use crate::block::{is_leaves, is_log, BlockId, BLOCK_COUNT, SHINES, TABLE_LEN};
+use crate::block::{is_leaves, is_log, is_stained_glass, BlockId, BLOCK_COUNT, SHINES, TABLE_LEN};
 use crate::bytes::{ByteReader, ByteWriter};
 
-/// Kinds of block [`Chunk::holds`] answers for: light-giving blocks, tree logs, leaves, doors/ladders.
+/// Kinds of block [`Chunk::holds`] answers for: light-giving blocks, tree logs, leaves, doors/ladders, stained glass.
 pub const HOLDS_LIGHT: u8 = 1;
 pub const HOLDS_LOGS: u8 = 2;
 pub const HOLDS_LEAVES: u8 = 4;
 pub const HOLDS_FIXTURES: u8 = 8;
+pub const HOLDS_STAINED_GLASS: u8 = 16;
 /// Set in `Chunk::kinds` once the other bits are known.
 const KNOWN: u8 = 0x80;
 /// Per block id, its `HOLDS_*` bits.
@@ -27,7 +28,8 @@ const KINDS: [u8; TABLE_LEN] = {
         t[i] = (SHINES[i] as u8 * HOLDS_LIGHT)
             | (is_log(b) as u8 * HOLDS_LOGS)
             | (is_leaves(b) as u8 * HOLDS_LEAVES)
-            | (fix as u8 * HOLDS_FIXTURES);
+            | (fix as u8 * HOLDS_FIXTURES)
+            | (is_stained_glass(b) as u8 * HOLDS_STAINED_GLASS);
         i += 1;
     }
     t
@@ -69,6 +71,8 @@ pub struct Chunk {
     pub modified: bool,
     /// The `HOLDS_*` bits of the blocks, valid when `KNOWN` is set (render-cache summary, never saved).
     kinds: Cell<u8>,
+    /// Cached per-column mask (`rows[lz] & (1 << lx)`) of columns that stop the straight sky column (`light.rs`).
+    sky_opaque: RefCell<Option<Box<[u32; 32]>>>,
 }
 
 impl Chunk {
@@ -81,6 +85,7 @@ impl Chunk {
             wet: None,
             modified: false,
             kinds: Cell::new(0),
+            sky_opaque: RefCell::new(None),
         }
     }
 
@@ -115,7 +120,59 @@ impl Chunk {
             wet: None,
             modified: false,
             kinds: Cell::new(0),
+            sky_opaque: RefCell::new(None),
         }
+    }
+
+    /// Builds a chunk from a borrowed `CHUNK_VOLUME` slice, avoiding allocation when uniform.
+    pub fn from_blocks_slice(blocks: &[BlockId]) -> Self {
+        debug_assert_eq!(blocks.len(), CHUNK_VOLUME);
+        let first = blocks[0];
+        if blocks.iter().all(|&b| b == first) {
+            return Self::uniform(first);
+        }
+        Self {
+            data: Data::Dense(blocks.to_vec().into_boxed_slice()),
+            shapes: None,
+            paint: None,
+            bare: None,
+            wet: None,
+            modified: false,
+            kinds: Cell::new(0),
+            sky_opaque: RefCell::new(None),
+        }
+    }
+
+    /// Per-z-row 32-bit mask of `(lx, lz)` columns that stop the straight sky column (cached lazily for dense chunks).
+    pub fn sky_opaque_rows(&self, stops_sky: impl Fn(BlockId) -> bool) -> [u32; 32] {
+        let Data::Dense(d) = &self.data else {
+            return if stops_sky(self.get(0, 0, 0)) { [u32::MAX; 32] } else { [0; 32] };
+        };
+        if let Some(rows) = self.sky_opaque.borrow().as_deref() {
+            return *rows;
+        }
+        let mut rows = [0u32; 32];
+        for y in 0..32 {
+            let y_off = y << 10;
+            for (z, row) in rows.iter_mut().enumerate() {
+                let mut r = *row;
+                if r == u32::MAX {
+                    continue;
+                }
+                let base = y_off | (z << 5);
+                for x in 0..32 {
+                    if (r >> x) & 1 == 0 && stops_sky(d[base + x]) {
+                        r |= 1u32 << x;
+                    }
+                }
+                *row = r;
+            }
+        }
+        for &(idx, _) in self.wets() {
+            rows[((idx >> 5) & 31) as usize] |= 1u32 << (idx & 31);
+        }
+        *self.sky_opaque.borrow_mut() = Some(Box::new(rows));
+        rows
     }
 
     #[inline]
@@ -150,6 +207,9 @@ impl Chunk {
             let (k, gone) = (self.kinds.get(), KINDS[old as usize] & !KINDS[b as usize]);
             // A kind the old block had and the new one lacks may have been the last of it: forget all.
             self.kinds.set(if gone != 0 { 0 } else { k | KINDS[b as usize] });
+            if old != b {
+                self.sky_opaque.borrow_mut().take();
+            }
         }
     }
 
@@ -202,7 +262,11 @@ impl Chunk {
         if level != 0 {
             self.make_dense();
         }
-        set_sparse(&mut self.wet, index(x, y, z), level)
+        let old = set_sparse(&mut self.wet, index(x, y, z), level);
+        if (old != 0) != (level != 0) {
+            self.sky_opaque.borrow_mut().take();
+        }
+        old
     }
 
     /// Every waterlogged cell in the chunk, sorted by cell index.
@@ -213,6 +277,7 @@ impl Chunk {
 
     /// Replaces the chunk's waterlog table from a validated, sorted save list.
     pub fn set_wet_sorted(&mut self, list: Vec<(u16, u8)>) {
+        self.sky_opaque.borrow_mut().take();
         if !list.is_empty() {
             self.make_dense();
             self.wet = Some(list);
@@ -243,9 +308,7 @@ impl Chunk {
             self.shapes = None;
             return;
         }
-        if let Data::Uniform(u) = self.data {
-            self.data = Data::Dense(vec![u; CHUNK_VOLUME].into_boxed_slice());
-        }
+        self.make_dense();
         self.shapes = Some(list);
     }
 
@@ -279,9 +342,7 @@ impl Chunk {
             self.paint = None;
             return;
         }
-        if let Data::Uniform(u) = self.data {
-            self.data = Data::Dense(vec![u; CHUNK_VOLUME].into_boxed_slice());
-        }
+        self.make_dense();
         self.paint = Some(list);
     }
 
@@ -289,6 +350,7 @@ impl Chunk {
     /// (called once when loading saves from before `SAVE_VERSION` 85).
     pub fn migrate_legacy_concretes(&mut self) {
         self.kinds.set(0);
+        self.sky_opaque.borrow_mut().take();
         let legacy = match self.data {
             Data::Uniform(b) => crate::colour::legacy_concrete_colour(b),
             Data::Dense(_) => None,

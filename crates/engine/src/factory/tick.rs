@@ -164,8 +164,9 @@ impl Factory {
         tick: u64,
         events: &mut Vec<SimEvent>,
     ) {
-        let Factory { processors, changed, power, .. } = self;
-        for m in processors.iter_mut() {
+        let Factory { processors, kinds, changed, power, .. } = self;
+        for &i in &kinds.farm {
+            let m = &mut processors[i as usize];
             m.step_farm_depot(world, farms, tick, changed, events);
             if !power.off.contains(&m.pos) {
                 m.step_sprinkler(farms);

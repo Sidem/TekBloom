@@ -11,7 +11,7 @@
 
 use crate::block::{GROUND_STATION, OPTIMIZER, SWARM_HUB, WEATHER_STATION};
 
-use super::{Energy, Processor};
+use super::{Energy, Extra, Pick, Processor};
 
 #[derive(Default)]
 #[cfg_attr(test, derive(Debug, PartialEq))]
@@ -37,6 +37,8 @@ pub(in crate::factory) struct Kinds {
     pub center: Vec<u32>,
     /// Every processor with a water inlet (`steam::draw_water`).
     pub water: Vec<u32>,
+    /// Farm, livestock and fishing processors (`Factory::step_farm_machines`).
+    pub farm: Vec<u32>,
 }
 
 impl Kinds {
@@ -69,11 +71,14 @@ impl Kinds {
             if let Some(list) = by_block {
                 list.push(i);
             }
+            let is_farm = matches!(p.spec.pick, Pick::GrowLight | Pick::Heat | Pick::Irrigate | Pick::Pasture)
+                || matches!(p.extra, Extra::Farm(_) | Extra::Net(_));
             let by_role = [
                 (p.is_launcher(), &mut k.launcher),
                 (p.is_pad(), &mut k.pad),
                 (p.is_center(), &mut k.center),
                 (p.takes_water(), &mut k.water),
+                (is_farm, &mut k.farm),
             ];
             for (_, list) in by_role.into_iter().filter(|(is, _)| *is) {
                 list.push(i);

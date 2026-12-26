@@ -33,8 +33,32 @@ pub(super) const LIGHTS_PER_FRAME: u8 = 2;
 /// Full sky light and no block light, in `light.rs`'s byte (sky low nibble, block high nibble).
 pub const DAYLIGHT: u8 = 15;
 
-/// The lit cells of a chunk (`chunk::index` order), or `None` if it can't be lit yet.
-pub(super) type Lit = Option<Rc<[u8]>>;
+/// The lit cells of a chunk (`chunk::index` order), collapsed to one byte when uniform, or `None` if unlit.
+#[derive(Clone, PartialEq, Eq)]
+pub(super) enum LitCells {
+    Uniform(u8),
+    Dense(Rc<[u8]>),
+}
+
+impl LitCells {
+    #[inline]
+    fn get(&self, idx: usize) -> u8 {
+        match self {
+            LitCells::Uniform(v) => *v,
+            LitCells::Dense(d) => d[idx],
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn as_ptr(&self) -> usize {
+        match self {
+            LitCells::Uniform(v) => usize::from(*v),
+            LitCells::Dense(d) => d.as_ptr() as usize,
+        }
+    }
+}
+
+pub(super) type Lit = Option<LitCells>;
 
 /// One cached chunk and when `light_at` last read it (`World::light_clock`). A `stale` entry is still
 /// read, and lit again by `World::work_step` when it has nothing else to do.
@@ -66,7 +90,7 @@ impl LightReader {
             self.load_chunk(world, c, p);
         }
         let (x, y, z) = local_of(p);
-        self.last.as_ref().and_then(|(_, cells)| cells.as_deref()).map_or(DAYLIGHT, |cells| cells[index(x, y, z)])
+        self.last.as_ref().and_then(|(_, cells)| cells.as_ref()).map_or(DAYLIGHT, |cells| cells.get(index(x, y, z)))
     }
 
     #[cold]
@@ -114,7 +138,7 @@ impl World {
         if let Some(entry) = self.light_cache.get_mut(&c) {
             entry.used = self.light_clock;
             let (x, y, z) = local_of(p);
-            return (entry.lit.as_ref().map_or(DAYLIGHT, |cells| cells[index(x, y, z)]), false);
+            return (entry.lit.as_ref().map_or(DAYLIGHT, |cells| cells.get(index(x, y, z))), false);
         }
         if self.light_budget == 0 {
             return (DAYLIGHT, true); // lit on a later frame
@@ -131,7 +155,7 @@ impl World {
             stalest.map(|k| self.light_cache.remove(&k));
         }
         let (x, y, z) = local_of(p);
-        let out = lit.as_ref().map_or(DAYLIGHT, |cells| cells[index(x, y, z)]);
+        let out = lit.as_ref().map_or(DAYLIGHT, |cells| cells.get(index(x, y, z)));
         self.light_cache.insert(c, Entry { lit, used: self.light_clock, stale: false, gen });
         (out, false)
     }
@@ -208,12 +232,12 @@ impl World {
                 all_fresh_dark = false;
                 break;
             };
-            let Some(cells) = e.lit.as_deref().filter(|_| !e.stale) else {
+            let Some(cells) = e.lit.as_ref().filter(|_| !e.stale) else {
                 all_fresh_dark = false;
                 break;
             };
             let (x, y, z) = local_of(q);
-            if (cells[index(x, y, z)] >> 4) != 0 {
+            if (cells.get(index(x, y, z)) >> 4) != 0 {
                 return true;
             }
         }
@@ -259,8 +283,8 @@ impl World {
         };
         let lit = self.light_chunk(at);
         let unchanged = lit
-            .as_deref()
-            .is_some_and(|new| self.light_cache.get(&at).and_then(|e| e.lit.as_deref()).is_some_and(|old| old == new));
+            .as_ref()
+            .is_some_and(|new| self.light_cache.get(&at).and_then(|e| e.lit.as_ref()).is_some_and(|old| old == new));
         let gen = if lit.is_some() && !unchanged { Some(self.next_light_gen()) } else { None };
         if let Some(e) = self.light_cache.get_mut(&at) {
             e.stale = false;
@@ -283,7 +307,7 @@ impl World {
         }
         let cells = self.lit_interior();
         if let Some(e) = self.light_cache.get_mut(&c) {
-            if e.lit.as_deref() == Some(&cells[..]) {
+            if e.lit.as_ref() == Some(&cells) {
                 e.stale = false;
                 return;
             }
@@ -302,8 +326,22 @@ impl World {
         Some(self.lit_interior())
     }
 
-    /// The interior of the chunk `self.lighting.pad` holds, in `chunk::index` order.
-    fn lit_interior(&self) -> Rc<[u8]> {
+    /// The interior of the chunk `self.lighting.pad` holds, collapsed to `Uniform` when every cell matches.
+    fn lit_interior(&self) -> LitCells {
+        let first = self.lighting.pad[(PAD + 1) * PAD + 1];
+        let mut uniform = true;
+        'check: for y in 0..32 {
+            for z in 0..32 {
+                let from = ((y + 1) * PAD + z + 1) * PAD + 1;
+                if self.lighting.pad[from..from + 32].iter().any(|&v| v != first) {
+                    uniform = false;
+                    break 'check;
+                }
+            }
+        }
+        if uniform {
+            return LitCells::Uniform(first);
+        }
         let mut cells = vec![0u8; CHUNK_VOLUME];
         for y in 0..32 {
             for z in 0..32 {
@@ -312,7 +350,7 @@ impl World {
                 cells[to..to + 32].copy_from_slice(&self.lighting.pad[from..from + 32]);
             }
         }
-        cells.into()
+        LitCells::Dense(cells.into())
     }
 }
 

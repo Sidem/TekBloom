@@ -31,27 +31,71 @@ impl CaveField {
         let zone = (g.layers.ground >= 6).then(|| {
             let mut z = [0.0f32; 81];
             for iz in 0..9 {
-                for ix in 0..9 {
-                    let (x, zz) = ((base.x + ix * 4) as f64, (base.z + iz * 4) as f64);
-                    z[(iz * 9 + ix) as usize] = g.cave_zone.noise2(x / 192.0, zz / 192.0) as f32;
+                let zz = (base.z + iz * 4) as f64 / 192.0;
+                for ix in (0..8).step_by(2) {
+                    let [v0, v1] = g.cave_zone.noise2_x2(
+                        (base.x + ix * 4) as f64 / 192.0,
+                        (base.x + (ix + 1) * 4) as f64 / 192.0,
+                        zz,
+                    );
+                    z[(iz * 9 + ix) as usize] = v0 as f32;
+                    z[(iz * 9 + ix + 1) as usize] = v1 as f32;
                 }
+                z[(iz * 9 + 8) as usize] = g.cave_zone.noise2((base.x + 32) as f64 / 192.0, zz) as f32;
             }
             z
         });
-        if zone.as_ref().is_some_and(|z| z.iter().all(|&v| v < ZONE_MIN - 0.05)) {
-            return None;
+        // Per-lattice-column active mask: skip `cave_a`/`cave_b` at lattice columns where every surrounding 4×4 cell
+        // has all four `zone` corners below `ZONE_MIN` (bilinear interpolation can never reach `ZONE_MIN` there).
+        let mut active = [true; 81];
+        if let Some(z) = &zone {
+            let mut any_cell = false;
+            active = [false; 81];
+            for cz in 0..8usize {
+                for cx in 0..8usize {
+                    let i00 = cz * 9 + cx;
+                    if z[i00] >= ZONE_MIN || z[i00 + 1] >= ZONE_MIN || z[i00 + 9] >= ZONE_MIN || z[i00 + 10] >= ZONE_MIN
+                    {
+                        any_cell = true;
+                        active[i00] = true;
+                        active[i00 + 1] = true;
+                        active[i00 + 9] = true;
+                        active[i00 + 10] = true;
+                    }
+                }
+            }
+            if !any_cell {
+                return None;
+            }
         }
         let limit = if g.layers.ground >= 6 { TUNNEL_V6 } else { TUNNEL };
         let mut f = CaveField { a: [0.0; 729], b: [0.0; 729], zone, limit };
         for iy in 0..9 {
+            let y = (base.y + iy * 4) as f64 / 30.0;
             for iz in 0..9 {
-                for ix in 0..9 {
-                    let x = (base.x + ix * 4) as f64;
-                    let y = (base.y + iy * 4) as f64;
-                    let z = (base.z + iz * 4) as f64;
-                    let i = ((iy * 9 + iz) * 9 + ix) as usize;
-                    f.a[i] = g.cave_a.noise3(x / 52.0, y / 30.0, z / 52.0) as f32;
-                    f.b[i] = g.cave_b.noise3(x / 52.0, y / 30.0, z / 52.0) as f32;
+                let z = (base.z + iz * 4) as f64 / 52.0;
+                let row_col = (iz * 9) as usize;
+                let row = ((iy * 9 + iz) * 9) as usize;
+                let mut ix = 0usize;
+                while ix < 9 {
+                    if !active[row_col + ix] {
+                        ix += 1;
+                        continue;
+                    }
+                    if ix + 1 < 9 && active[row_col + ix + 1] {
+                        let x0 = (base.x + ix as i32 * 4) as f64 / 52.0;
+                        let x1 = (base.x + (ix as i32 + 1) * 4) as f64 / 52.0;
+                        let [a0, a1] = g.cave_a.noise3_x2(x0, x1, y, z);
+                        let [b0, b1] = g.cave_b.noise3_x2(x0, x1, y, z);
+                        (f.a[row + ix], f.a[row + ix + 1]) = (a0 as f32, a1 as f32);
+                        (f.b[row + ix], f.b[row + ix + 1]) = (b0 as f32, b1 as f32);
+                        ix += 2;
+                    } else {
+                        let x = (base.x + ix as i32 * 4) as f64 / 52.0;
+                        f.a[row + ix] = g.cave_a.noise3(x, y, z) as f32;
+                        f.b[row + ix] = g.cave_b.noise3(x, y, z) as f32;
+                        ix += 1;
+                    }
                 }
             }
         }

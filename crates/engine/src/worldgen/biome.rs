@@ -110,55 +110,73 @@ impl WorldGen {
     /// The biome of the column at (x, z) as trees and ground cover see it: from generator 12 the forest biome
     /// inside the broad one (by the same frayed climate), before it the broad one.
     pub fn local_biome_at(&self, x: i32, z: i32, h: i32) -> Biome {
-        let base = self.biome_at(x, z, h);
+        let (base, fx, fz, calm, climate) = self.biome_with_climate(x, z, h);
         if self.layers.cover < 12 {
             return base;
         }
-        let (t, m) = self.frayed_climate(x, z);
         match base {
-            Biome::Plains if t > 0.06 && m < 0.04 => Biome::Savanna,
-            Biome::Plains if t > 0.05 && m > 0.06 => Biome::Woodland,
-            Biome::Plains if t < -0.1 => Biome::Boreal,
-            Biome::Lowlands if t > 0.02 => Biome::BambooForest,
-            Biome::Highlands if m > 0.02 => Biome::Redwoods,
+            Biome::Plains => {
+                let (t, m) = climate.expect("Plains always computes climate");
+                if t > 0.06 && m < 0.04 {
+                    Biome::Savanna
+                } else if t > 0.05 && m > 0.06 {
+                    Biome::Woodland
+                } else if t < -0.1 {
+                    Biome::Boreal
+                } else {
+                    Biome::Plains
+                }
+            }
+            Biome::Lowlands => {
+                let (t, _) = climate.expect("Lowlands always computes climate");
+                if t > 0.02 {
+                    Biome::BambooForest
+                } else {
+                    Biome::Lowlands
+                }
+            }
+            Biome::Highlands => {
+                let m = self.moisture.fbm2(fx / 900.0, fz / 900.0, 3) * calm;
+                if m > 0.02 {
+                    Biome::Redwoods
+                } else {
+                    Biome::Highlands
+                }
+            }
             b => b,
         }
     }
 
-    /// The climate `biome_at` reads at (x, z): a little off the column, calm near spawn.
-    fn frayed_climate(&self, x: i32, z: i32) -> (f64, f64) {
-        let j = hash2(self.seed ^ 0xB10E, x, z);
-        let jitter = |bits: u32| ((j >> bits) % (2 * DITHER + 1)) as i32 - DITHER as i32;
-        let (fx, fz) = ((x + jitter(0)) as f64, (z + jitter(8)) as f64);
-        let calm = smoothstep(SPAWN_CALM.0, SPAWN_CALM.1, (fx * fx + fz * fz).sqrt());
-        (
-            self.temperature.fbm2(fx / 1100.0, fz / 1100.0, 3) * calm,
-            self.moisture.fbm2(fx / 900.0, fz / 900.0, 3) * calm,
-        )
-    }
-
-    /// The broad biome of the column at (x, z), whose surface is at height `h`.
-    pub fn biome_at(&self, x: i32, z: i32, h: i32) -> Biome {
+    /// Computes the broad biome together with the jittered coordinates, spawn calm factor, and `(t, m)` when evaluated,
+    /// so `local_biome_at` never recomputes `temperature` and `moisture` noise for the same column.
+    #[inline]
+    fn biome_with_climate(&self, x: i32, z: i32, h: i32) -> (Biome, f64, f64, f64, Option<(f64, f64)>) {
         // The climate is read a little off the column (by a hash), which frays the borders.
         let j = hash2(self.seed ^ 0xB10E, x, z);
         let jitter = |bits: u32| ((j >> bits) % (2 * DITHER + 1)) as i32 - DITHER as i32;
         let (fx, fz) = ((x + jitter(0)) as f64, (z + jitter(8)) as f64);
         let calm = smoothstep(SPAWN_CALM.0, SPAWN_CALM.1, (fx * fx + fz * fz).sqrt());
         if self.basalt.fbm2(fx / 260.0, fz / 260.0, 2) * calm > 0.34 {
-            return Biome::BasaltFields;
+            return (Biome::BasaltFields, fx, fz, calm, None);
         }
         if h > HIGHLAND_LEVEL + jitter(16) {
-            return Biome::Highlands;
+            return (Biome::Highlands, fx, fz, calm, None);
         }
         let t = self.temperature.fbm2(fx / 1100.0, fz / 1100.0, 3) * calm;
         let m = self.moisture.fbm2(fx / 900.0, fz / 900.0, 3) * calm;
-        if t > 0.12 && m < 0.0 {
+        let base = if t > 0.12 && m < 0.0 {
             Biome::Desert
         } else if h <= LOWLAND_LEVEL && m > 0.08 {
             Biome::Lowlands
         } else {
             Biome::Plains
-        }
+        };
+        (base, fx, fz, calm, Some((t, m)))
+    }
+
+    /// The broad biome of the column at (x, z), whose surface is at height `h`.
+    pub fn biome_at(&self, x: i32, z: i32, h: i32) -> Biome {
+        self.biome_with_climate(x, z, h).0
     }
 
     /// The climate at (x, z), unfrayed: warmth and wetness (about -0.6..0.6, calm near spawn). Version 12's trees and

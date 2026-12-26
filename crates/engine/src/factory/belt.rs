@@ -268,9 +268,9 @@ pub fn belt_step(belts: &mut [Belt], sinks: &mut Sinks, order: &[u32], dt: f64, 
     }
     for &bi in order.iter() {
         let bi = bi as usize;
+        let Some(front) = belts[bi].items.first().copied() else { continue };
         let step = belts[bi].speed() * dt as f32;
         let out = belts[bi].out;
-        let Some(front) = belts[bi].items.first().copied() else { continue };
         let mut limit = match out {
             Link::None => END_STOP,
             Link::Belt { belt, mid: false } => {

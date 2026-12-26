@@ -9,7 +9,7 @@
 use rustc_hash::FxHashMap;
 
 use crate::block::{is_led, is_stained_glass, BlockId, STAINED_GLASS_FIRST};
-use crate::chunk::{index, Chunk, CHUNK_SHIFT};
+use crate::chunk::{index, Chunk, CHUNK_SHIFT, HOLDS_STAINED_GLASS};
 use crate::math::IVec3;
 use crate::mesher::{neighbor_index, PAD, PAD_VOLUME};
 
@@ -102,10 +102,7 @@ pub(super) fn compute_rgb(
                 && p.z > base_z
                 && p.z <= base_z + r as i32
         });
-    let has_glass_in = |c: &Chunk| match c.dense() {
-        Some(d) => d.iter().any(|&b| is_stained_glass(b)),
-        None => is_stained_glass(c.get(0, 0, 0)),
-    };
+    let has_glass_in = |c: &Chunk| c.holds(HOLDS_STAINED_GLASS);
     let has_glass = n.iter().any(|c| has_glass_in(c)) || above.iter().any(|col| col.iter().any(|c| has_glass_in(c)));
     if !has_led && !has_glass {
         pad_rgb.fill(0);
@@ -127,6 +124,9 @@ pub(super) fn compute_rgb(
                 let row = (wy * w + wz) * w;
                 for (cx, x0, lx0, len) in [(0, 1, 32 - m, m), (1, 1 + m, 0, 32), (2, 1 + m + 32, 0, m)] {
                     let chunk = n[neighbor_index(cx - 1, cy as i32 - 1, cz as i32 - 1)];
+                    if !chunk.holds(HOLDS_STAINED_GLASS) {
+                        continue;
+                    }
                     let start = row + x0;
                     match chunk.dense() {
                         Some(d) => {

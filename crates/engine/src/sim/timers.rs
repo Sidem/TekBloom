@@ -18,6 +18,8 @@
 //! To add a timed rule: a `TimerKind` (append: saves store it as a byte), its check in `block_changed`
 //! and its effect in `fire`.
 
+use rustc_hash::FxHashSet;
+
 use crate::block::{
     is_leaves, is_log, is_sapling, is_turf, sapling_of, BlockId, AIR, DIRT, FLOW_1, FLOW_7, GRASS, ICE, SOLID, SPRING,
     WATER,
@@ -116,6 +118,8 @@ pub struct Timer {
 #[derive(Default)]
 pub struct BlockTimers {
     list: Vec<Timer>,
+    /// Mirror of `(pos, kind as u8)` currently in `list`, for O(1) duplicate checks (never iterated).
+    keys: FxHashSet<(IVec3, u8)>,
 }
 
 impl BlockTimers {
@@ -125,12 +129,14 @@ impl BlockTimers {
 
     /// Whether a timer of `kind` is pending at `pos`.
     pub fn pending(&self, pos: IVec3, kind: TimerKind) -> bool {
-        self.list.iter().any(|t| t.pos == pos && t.kind == kind)
+        self.keys.contains(&(pos, kind as u8))
     }
 
     /// Drops the pending timer of `kind` at `pos`, if any.
     pub(crate) fn cancel(&mut self, pos: IVec3, kind: TimerKind) {
-        self.list.retain(|t| t.pos != pos || t.kind != kind);
+        if self.keys.remove(&(pos, kind as u8)) {
+            self.list.retain(|t| t.pos != pos || t.kind != kind);
+        }
     }
 
     pub fn write_state(&self, w: &mut ByteWriter) {
@@ -344,7 +350,13 @@ impl Sim {
     /// Runs the timers due by this tick, in order. Called by `step` after the tick's actions.
     pub(crate) fn run_timers(&mut self) {
         let due = self.timers.list.iter().take_while(|t| t.due <= self.tick).count();
+        if due == 0 {
+            return;
+        }
         let fired: Vec<Timer> = self.timers.list.drain(..due).collect();
+        for t in &fired {
+            self.timers.keys.remove(&(t.pos, t.kind as u8));
+        }
         for t in fired {
             self.fire(t);
         }
@@ -354,11 +366,11 @@ impl Sim {
 impl BlockTimers {
     /// Adds a timer in order, unless one of its kind is already pending there or the list is full.
     fn schedule(&mut self, t: Timer) {
-        if self.list.len() >= MAX_TIMERS || self.pending(t.pos, t.kind) {
+        if self.list.len() >= MAX_TIMERS || !self.keys.insert((t.pos, t.kind as u8)) {
             return;
         }
         let key = |t: &Timer| (t.due, t.pos.x, t.pos.y, t.pos.z, t.kind as u8);
-        let at = self.list.iter().position(|o| key(o) > key(&t)).unwrap_or(self.list.len());
+        let at = self.list.binary_search_by_key(&key(&t), key).unwrap_or_else(|i| i);
         self.list.insert(at, t);
     }
 }
