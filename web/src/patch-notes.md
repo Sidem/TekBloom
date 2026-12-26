@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-26 · v0.25.2 · Fixed lamp glow
+- The glow around lamps doesn't end in hard edges anymore. Before, a lamp set into a floor, a wall or a corner had its glow cut off in straight lines and triangles, most visible at night and with colored LED lamps. Now it fades out softly over whatever is next to it.
+
 ## 2026-12-26 · v0.25.1 · Smoother frame rates and performance recorder
 - Much smoother frame rates while exploring or flying across a world, especially at higher view distances. Terrain generation, sunlight, lamp light and chunk updates all take less time per frame, with far fewer hitches.
 - Large factories run faster and stutter less: quest progress checks count your stock in one pass instead of scanning every belt and box repeatedly, idle belts and farms do less work each tick, the minimap spreads its updates across frames, and the speedrun table no longer redraws while hidden.
