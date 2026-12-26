@@ -8,6 +8,8 @@ import init from './wasm/engine.js';
 import { SoundSystem } from './audio/sound';
 import { GameRecorder } from './capture/recorder';
 import { ComfortStore } from './comfort/settings';
+import { Diagnostics } from './diagnostics/diagnostics';
+import { STAGE } from './diagnostics/flight-log';
 import { ViewControls } from './controls/view';
 import type { Coop } from './net/coop';
 import { raiseFlare } from './flare';
@@ -27,6 +29,7 @@ import { wireTierPalette } from './render/tier-wire';
 import { FIRST_SEED, message, openWorld, type Opened, Session } from './save/session';
 import { WorldStore } from './save/store';
 import { BlueprintLibrary } from './save/blueprint-store';
+import { StreamWork } from './stream-work';
 import { noStorage } from './ui/no-storage';
 import { AnalyticsPanel } from './ui/analytics';
 import { CodexPanel } from './ui/codex';
@@ -79,6 +82,7 @@ import { HungerCue } from './ui/hunger-cue';
 import { RestCue } from './ui/rest-cue';
 import { WorldMap } from './ui/worldmap';
 import { LeavePrompt } from './ui/leave-prompt';
+import { DiagnosticsPanel } from './ui/diagnostics';
 import { PerfPanel } from './ui/perf-report';
 import { QualityPanel } from './ui/quality';
 import { SpeedrunStore } from './ui/speedrun-model';
@@ -91,13 +95,6 @@ import { WorldUpgrade } from './ui/world-upgrade';
 import { prepareMeshIcons } from './ui/item-icon';
 
 const MOUSE_SENSITIVITY = 0.0022; // radians per pixel at 100% (the comfort setting scales it)
-// Streaming work (generating and meshing chunks) gets what a 60 fps frame has left after `game.update`: at most
-// WORK_BUDGET_MS, at least WORK_MIN_MS. A step is not started when the slowest recent one would overrun it.
-// Only the first load, before the world is ready once, may take LOADING_WORK_BUDGET_MS a frame.
-const WORK_BUDGET_MS = 6;
-const WORK_MIN_MS = 2.5;
-const FRAME_ENGINE_MS = 13; // update + streaming work together
-const LOADING_WORK_BUDGET_MS = 28;
 
 const intParam = (params: URLSearchParams, name: string, fallback: number, min: number, max: number) => {
   const v = Number.parseInt(params.get(name) ?? '', 10);
@@ -257,9 +254,14 @@ async function main(): Promise<void> {
   ], upgrade, () => questHud.trackedQuestId);
 
   // Handy for poking at the engine from the devtools console.
-  let frameMs = 0, workMs = 0, stepMs = 0;
+  let frameMs = 0;
+  const stream = new StreamWork();
   const frames = new FrameTimes();
-  const perf = new PerfPanel({ game, renderer, frames, sky: skyStore, quality, canvas, coop: () => coop, timing: () => ({ frameMs, workMs }) });
+  const perf = new PerfPanel({ game, renderer, frames, sky: skyStore, quality, canvas, coop: () => coop, timing: () => ({ frameMs, workMs: stream.ms }) });
+  const diag = new Diagnostics({ game, renderer, canvas, memory: wasm.memory, frames, quality, sky: skyStore, session, version: VERSION, summary: () => perf.report() });
+  const diagPanel = new DiagnosticsPanel(diag, () => menu.play.click(), () => !menu.play.disabled, (text) => playerList.notice(text));
+  document.getElementById('perf-settings')!.append(diagPanel.el);
+  document.getElementById('hud-top')!.append(diagPanel.pill);
   document.getElementById('perf-settings')!.append(perf.el);
   document.getElementById('perf-banner')!.append(perf.banner);
   const qualityPanel = new QualityPanel({ store: quality, game, renderer, frames, notice: (text) => playerList.notice(text) });
@@ -287,7 +289,7 @@ async function main(): Promise<void> {
   input.onRecord = () => { void recorder?.toggle(); };
 
   const handles = {
-    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, questHud, questJournal, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
+    frames, perf, diag, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, questHud, questJournal, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
     iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { tekbloom: handles });
@@ -296,7 +298,6 @@ async function main(): Promise<void> {
   let last = performance.now();
   let lastFrame = last;
   let lastSlot = game.selected_slot();
-  let loaded = false; // the world has been ready once: from then on streaming never takes a loading-screen budget
   let wasReady = false;
 
   // Everything but drawing: input, the engine, co-op, panels, sounds, streaming work. A co-op tab whose
@@ -352,9 +353,11 @@ async function main(): Promise<void> {
     }
     // The widest view this frame can draw (a scope only narrows it): boxes outside it are not built (engine view_cone).
     game.set_view_cone(Math.max(renderer.fovY, (comfort.settings.fov * Math.PI) / 180), canvas.width / Math.max(1, canvas.height));
+    diag.log.lap(STAGE.controls);
     const u0 = performance.now();
     game.update(dt);
     const updateMs = performance.now() - u0;
+    diag.log.lap(STAGE.engine);
     coop?.pump();
     // A right-clicked machine with a panel: free the mouse and open it (a box opens like a chest).
     const request = game.take_panel_request();
@@ -387,20 +390,12 @@ async function main(): Promise<void> {
     sound.ambience.weather = { ...renderer.weather.ease.value, wind: wind[2], canopy, dryCanopy };
     if (!document.hidden) sound.poll(game, dt);
 
-    loaded ||= game.ready();
-    const budget = loaded ? Math.min(WORK_BUDGET_MS, Math.max(WORK_MIN_MS, FRAME_ENGINE_MS - updateMs)) : LOADING_WORK_BUDGET_MS;
-    const w0 = performance.now();
-    game.begin_work();
-    for (let more = true, from = w0; more; ) {
-      more = game.work_step();
-      const now = performance.now();
-      stepMs = Math.max(stepMs * 0.995, now - from); // the slowest recent step, slowly forgotten
-      from = now;
-      if (now - w0 + (loaded ? stepMs * 0.5 : 0) >= budget) break;
-    }
-    workMs = workMs * 0.9 + (performance.now() - w0) * 0.1;
+    diag.log.lap(STAGE.events);
+    stream.run(game, updateMs);
+    diag.log.lap(STAGE.stream);
     drainMeshes(game, wasm.memory, renderer);
     renderer.falling.take(game, performance.now());
+    diag.log.lap(STAGE.upload);
     return dt;
   };
 
@@ -445,6 +440,7 @@ async function main(): Promise<void> {
     const t0 = performance.now();
     lastFrame = t0;
     frames.tick(now, menu.isOpen);
+    diag.begin(menu.isOpen, panelOpen());
     const dt = advance(now);
     const ready = game.ready();
     seasonNow();
@@ -462,6 +458,7 @@ async function main(): Promise<void> {
     const eye: [number, number, number] = [game.eye_x(), game.eye_y(), game.eye_z()];
     // Poll grass cells before taking zero-copy views into wasm.memory.buffer, since `grass_cells()` can grow wasm memory.
     renderer.pollGrass(eye, now);
+    diag.log.lap(STAGE.scenery);
     renderer.render({
       eye,
       yaw: game.camera_yaw(),
@@ -497,6 +494,7 @@ async function main(): Promise<void> {
       smokePhase: game.smoke_phase(),
       renderTime: game.render_time(),
     });
+    diag.log.lap(STAGE.draw);
     recorder?.onGameFrame(now);
     vignette.update(dt, game.camera_yaw(), game.camera_pitch(), game.eye_x(), game.eye_y(), game.eye_z());
     xray.update();
@@ -507,7 +505,7 @@ async function main(): Promise<void> {
 
     frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
     qualityPanel.update(now, frameMs, ready && !menu.isOpen && !panelOpen() && !document.hidden);
-    hud.update(now, { frames, frameMs, workMs, ...renderer.stats });
+    hud.update(now, { frames, frameMs, workMs: stream.ms, ...renderer.stats });
     speedrunOverlay.update();
     if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) {
       speedrunPanel.refresh();
@@ -529,10 +527,15 @@ async function main(): Promise<void> {
     planCard.update(now);
     craftQueue.update();
     prospect.update();
+    diag.log.lap(STAGE.interface);
     minimap.update(now);
     worldMap.update(now);
+    diag.log.lap(STAGE.maps);
     playerList.update(coop, input.held('Tab'), now);
     coopPanel.update(now);
+    diagPanel.update();
+    diag.log.lap(STAGE.interface);
+    diag.end();
     requestAnimationFrame(frame);
   };
 

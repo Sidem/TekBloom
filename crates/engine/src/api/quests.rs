@@ -232,6 +232,7 @@ impl Game {
             player_pos: self.body().pos.floor(),
             selected_pole: self.selected_pole(),
             copper_patch: self.starter_copper_patch(),
+            stock: Default::default(),
         }
     }
 }

@@ -1,0 +1,39 @@
+/* The diagnostic recording (ui/diagnostics.ts): its buttons in the Performance settings and the countdown at the top of the
+   screen (first in #hud-top, hud-columns.css, so what the player aims at moves below it). */
+
+.diag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.diag-status {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.diag-status:empty {
+  display: none;
+}
+
+.diag-pill {
+  order: -1;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--panel);
+  font: 12px/1.5 var(--mono);
+}
+
+.diag-pill::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}

@@ -139,6 +139,32 @@ fn bench_port_view_and_labels() {
     println!("  -> {} boxes", solid.len() / factory::INSTANCE_FLOATS);
 }
 
+/// Cost of the quest checks on a real save: each quest's yes/no check and full snapshot, and the once-a-second step.
+///   OC_SAVE=path\to\world.ocworld cargo test --release -q bench_quests -- --ignored --nocapture
+#[test]
+#[ignore]
+fn bench_quests() {
+    let bytes = std::fs::read(std::env::var("OC_SAVE").expect("set OC_SAVE")).expect("save");
+    let mut g = Game::from_save(&bytes, 4).expect("load");
+    g.run_ticks(2);
+    println!("saved done bits {:#x}", g.sim.quests.done);
+    g.sim.quests = Default::default(); // every quest is checked, as in a world that has done none
+    for id in 0..g.quest_count() {
+        ms(&format!("quest {id} is done"), 20, || g.quest_is_done(id));
+        ms(&format!("quest {id} snapshot"), 20, || g.quest_snapshot(id));
+    }
+    ms("step_quests, none done", 20, || {
+        g.sim.quests = Default::default();
+        g.sim.step_quests()
+    });
+    if std::env::var("OC_DUMP").is_ok() {
+        for id in 0..g.quest_count() {
+            println!("DUMP {}\n{}", g.quest_is_done(id), g.quest_snapshot(id));
+        }
+        println!("DUMP after step {:#x}", g.sim.quests.done);
+    }
+}
+
 /// The view cone never drops a dynamic box that is on screen (needs a save with a factory):
 ///   OC_SAVE=path\to\world.ocworld cargo test --release -q cone_keeps_every -- --ignored --nocapture
 /// Projects every unculled box through the host's camera (`render/mat4.ts`) for 16 views; a model part reaching past

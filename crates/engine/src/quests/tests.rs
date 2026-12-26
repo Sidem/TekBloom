@@ -41,6 +41,7 @@ fn mk_ctx<'a>(
         player_pos: IVec3::ZERO,
         selected_pole: None,
         copper_patch: None,
+        stock: Default::default(),
     }
 }
 
@@ -364,4 +365,40 @@ fn quest_definitions_have_valid_chapters_and_balanced_markup() {
         assert_eq!(q.blurb.matches('*').count() % 2, 0, "unbalanced * in {}", q.title);
         assert_eq!(q.blurb.matches('[').count(), q.blurb.matches(']').count(), "unbalanced [] in {}", q.title);
     }
+}
+
+#[test]
+fn quick_check_agrees_with_the_full_snapshot_for_every_quest() {
+    // The yes/no check skips the pipelines, so it must still reach the snapshot's verdict, at the start and mid-game.
+    let mut g = crate::Game::new_normal(1337, 2);
+    let out = g.sim.opening.unwrap().out;
+    for round in 0..2 {
+        for id in 0..QUESTS.len() {
+            let ctx = g.quest_ctx();
+            let full = evaluate_quest(id, &ctx).unwrap().done;
+            let quick = ctx.quests.is_done(id) || quest_completed_live(id, &ctx);
+            assert_eq!(quick, full, "round {round}, quest {id}");
+        }
+        g.sim.opening.as_mut().unwrap().progress = Progress::Over;
+        g.sim.factory.take_contents(out, |_, n| n);
+        for (item, n) in [(IRON_INGOT, 40), (COPPER_INGOT, 20), (STONE.into(), 20), (STICK, 8), (RED_PACK, 15)] {
+            g.sim.factory.box_store(out, item, n);
+        }
+    }
+}
+
+#[test]
+fn stock_counts_boxes_but_not_fuel() {
+    let mut f = Factory::default();
+    let mut world = World::new(7, 2);
+    let (a, b, gen) = (IVec3::new(0, 10, 0), IVec3::new(2, 10, 0), IVec3::new(4, 10, 0));
+    f.place(&mut world, crate::block::STORAGE, a, 0, a, 0);
+    f.place(&mut world, crate::block::STORAGE, b, 0, b, 0);
+    f.place(&mut world, GENERATOR, gen, 0, gen, 0);
+    f.box_store(a, IRON_INGOT, 5);
+    f.box_store(b, IRON_INGOT, 7);
+    f.box_store(b, COAL_ORE.into(), 3);
+    f.insert(gen, COAL_ORE.into(), 4);
+    let stock = f.count_stock();
+    assert_eq!((stock.count(IRON_INGOT), stock.count(COAL_ORE.into()), stock.count(COPPER_INGOT)), (12, 3, 0));
 }

@@ -322,28 +322,28 @@ impl Sim {
             self.quests.done |= FLAG_TORCH_OFFHAND;
         }
         let gear_works = self.settlements.gear_works();
-        for id in 0..QUESTS.len() {
-            if self.quests.is_done(id) {
-                continue;
-            }
-            let met = self.players.iter().flatten().any(|p| {
-                let ctx = EvalContext {
-                    inv: &p.inventory,
-                    factory: &self.factory,
-                    codex: &self.codex,
-                    opening: self.opening,
-                    quests: self.quests,
-                    gear_works,
-                    scanned: false,
-                    player_pos: IVec3::ZERO,
-                    selected_pole: None,
-                    copper_patch: None,
-                };
-                quest_completed_live(id, &ctx)
-            });
-            if met {
-                self.quests.mark(id);
+        let mut done = self.quests;
+        // One context per player for all quests, so the factory's stock is counted at most once each.
+        for p in self.players.iter().flatten() {
+            let ctx = EvalContext {
+                inv: &p.inventory,
+                factory: &self.factory,
+                codex: &self.codex,
+                opening: self.opening,
+                quests: self.quests,
+                gear_works,
+                scanned: false,
+                player_pos: IVec3::ZERO,
+                selected_pole: None,
+                copper_patch: None,
+                stock: Default::default(),
+            };
+            for id in 0..QUESTS.len() {
+                if !done.is_done(id) && quest_completed_live(id, &ctx) {
+                    done.mark(id);
+                }
             }
         }
+        self.quests = done;
     }
 }

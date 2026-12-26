@@ -22,13 +22,14 @@ Rules live in `CLAUDE.md`; tasks and decisions in `plan/` (`node scripts/plan.mj
 | `npx vite build` | Prints gzipped bundle sizes; check wasm size here. |
 | `node scripts/wasm-sizes.mjs [n] [filter]` | After `npm run build:wasm`: the largest wasm functions by name, to find what grew. Compare with the same list from the last commit (build it in a `git worktree`). |
 | `node scripts/inspect-save.mjs <file.ocworld>` | After `npm run build:wasm`: reads a player's exported world headlessly (play time, techs, the tree's pack demand, machines and what holds them back, the inventory). Use it on the user's play-test saves before judging balance. |
+| `node scripts/diag.mjs <file.json>` | Reads a player's diagnostic file (Settings > Picture > Record 60 seconds of play): the computer, what a typical frame spends its time on, what caused the slow ones, and the likely cause in words. Ask for their exported world too when the engine stage is the slow one, and run `bench-flight.mjs` on it. |
 | `node scripts/bench-flight.mjs <file.ocworld> [seconds] [yaw] [rd] [sprint]` | After `npm run build:wasm`: loads a save headlessly, flies a line and prints the engine's share of the frame (`update`, streaming `work`, event `drain`: avg, p50, p99, max, frames over 16.6 ms; `SPIKES=1` lists spikes). Run it on a big play-test save after any per-frame change. |
 | `OC_SAVE=<unpacked save> cargo test --release -q bench_save_frame -- --ignored --nocapture` | Times each presentation step of `Game::update` on a real save (`src/tests/frame_bench.rs`); gunzip the `.ocworld` first. Add `CARGO_PROFILE_RELEASE_LTO=off` for a fast build. |
 
 | `node scripts/bench-flight.mjs <save> 60 0 8 0 still` | Same, standing in place: a scene at rest must show `meshes` near 0 (no streaming work). A nonzero count means something re-dirties chunks every tick (the 2026-11-14 pump loop did). |
 | `npm run build:wasm -- --profiling` | A release wasm that keeps function names (`-g`), for `PROFILE=<out.cpuprofile> WARM=20000 node scripts/frame-bench.mjs <dist> chrome gpu <save>` (needs a `vite build` of that wasm); `node scripts/prof-top.mjs <out.cpuprofile>` prints time by kind and the top functions. Rebuild without the flag before committing size numbers. |
 
-Frame budget (60 fps = 16.6 ms): `Game::update` about 2 ms, streaming work at most 6 ms (`main.ts` sizes it from what `update` left), drawing under 6 ms of GPU on a mid card. In the browser pane the page cannot run `requestAnimationFrame` while hidden: step `game.update`, `work_step` and `renderer.render` by hand and time them, and use `EXT_disjoint_timer_query_webgl2` for real GPU time.
+Frame budget (60 fps = 16.6 ms): `Game::update` about 2 ms, streaming work at most 6 ms (`stream-work.ts` sizes it from what `update` left), drawing under 6 ms of GPU on a mid card. In the browser pane the page cannot run `requestAnimationFrame` while hidden: step `game.update`, `work_step` and `renderer.render` by hand and time them, and use `EXT_disjoint_timer_query_webgl2` for real GPU time.
 
 Line counts: use `(Get-Content <file>).Count`. `Measure-Object -Line` skips blank lines and undercounts.
 

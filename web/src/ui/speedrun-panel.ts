@@ -176,6 +176,8 @@ export class SpeedrunPanel {
   }
 
   private drawTable(): void {
+    // A milestone reached in play notifies us too: out of sight, leave it to the next `refresh` (twice a second in Settings).
+    if (this.el.isConnected && this.el.closest('.hidden')) return;
     const times = readMilestoneSeconds(this.game);
     const reached = times.filter((t) => t !== null).length;
     const mode = this.game.is_creative() ? 'Creative' : 'Normal';

@@ -1,10 +1,13 @@
 //! Live evaluation of quest pipelines and objectives against player inventory, factory, codex, and research state.
 //!
 //! Owns: static `PipelineSpec` tables (matching `recipes/first.rs` and `recipes/materials.rs`), `quest_completed_live`,
-//! and `evaluate_quest`.
+//! and `evaluate_quest`. Factory stock is counted once per `EvalContext`, on first use (`EvalContext::stock`): counting
+//! per item walked every belt and box dozens of times. A yes/no check skips the pipelines it would throw away.
 //! Invariants: pure read-only queries; monotonic saved completion flags always lock all objectives to done.
 //! Committed fuel slots never count toward gathering pipelines, and "Ready in [E]" requires the real craft check.
 //! To extend: add a `PipelineSpec` (if needed) and an arm in `eval_body` matching a new `QUESTS` index.
+
+use std::cell::OnceCell;
 
 use crate::block::{
     BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LIFT, LOG, MINER, PLANKS, POLE,
@@ -12,7 +15,7 @@ use crate::block::{
 };
 use crate::codex::Codex;
 use crate::crafting::max_times;
-use crate::factory::{Factory, Kind};
+use crate::factory::{Factory, Kind, Stock};
 use crate::inventory::Inventory;
 use crate::item::{
     ItemId, COPPER_INGOT, COPPER_WIRE, GEAR, GREEN_KIT, GREEN_PACK, IRON_INGOT, IRON_PLATE, IRON_ROD, RED_PACK,
@@ -44,6 +47,15 @@ pub struct EvalContext<'a> {
     pub player_pos: IVec3,
     pub selected_pole: Option<IVec3>,
     pub copper_patch: Option<IVec3>,
+    /// The factory's stock, counted on first use; start with `Default::default()`.
+    pub stock: OnceCell<Stock>,
+}
+
+impl EvalContext<'_> {
+    /// How many of `item` the factory holds outside fuel slots.
+    fn remote(&self, item: ItemId) -> u32 {
+        self.stock.get_or_init(|| self.factory.count_stock()).count(item)
+    }
 }
 
 const fn pipe(
@@ -174,18 +186,19 @@ pub(super) fn can_craft_item(ctx: &EvalContext<'_>, output: ItemId) -> bool {
         .is_some_and(|idx| max_times(ctx.inv, &ctx.factory.research, ctx.gear_works, idx as u16) > 0)
 }
 
-fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<ObjectiveSnap>) {
+/// The pipelines and objectives of quest `id`; without `bars`, pipelines no objective needs are left out.
+fn eval_body(id: usize, ctx: &EvalContext<'_>, bars: bool) -> (Vec<PipelineSnap>, Vec<ObjectiveSnap>) {
     let (inv, f, codex, opening, quests) = (ctx.inv, ctx.factory, ctx.codex, ctx.opening, ctx.quests);
     let bp_exact = |item: ItemId| inv.count(item);
-    let rem_exact = |item: ItemId| f.available_item_count(item);
+    let rem_exact = |item: ItemId| ctx.remote(item);
     let bp_sticks = || {
         inv.count(STICK)
             .saturating_add(inv.count_like(b(PLANKS)).saturating_mul(2))
             .saturating_add(inv.count_like(b(LOG)).saturating_mul(8))
     };
     let rem_sticks = || {
-        let rem_like = |it: ItemId| wood::kinds(it).map(|k| f.available_item_count(k)).sum::<u32>();
-        f.available_item_count(STICK)
+        let rem_like = |it: ItemId| wood::kinds(it).map(rem_exact).sum::<u32>();
+        rem_exact(STICK)
             .saturating_add(rem_like(b(PLANKS)).saturating_mul(2))
             .saturating_add(rem_like(b(LOG)).saturating_mul(8))
     };
@@ -234,6 +247,9 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<Object
             },
         )
     };
+
+    let bars_of =
+        |specs: &[&PipelineSpec]| -> Vec<PipelineSnap> { specs.iter().filter(|_| bars).map(|s| eval_p(s)).collect() };
 
     let open_smelter = open_smelter_of(opening);
     let working_grid = f.count(Kind::Generator) > 0 && f.any_electric_miner_powered();
@@ -307,12 +323,7 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<Object
             ],
         ),
         4 => {
-            let pipes = vec![
-                eval_p(&PIPE_FULL_IRON),
-                eval_p(&PIPE_FULL_COPPER),
-                eval_p(&PIPE_FULL_STONE),
-                eval_p(&PIPE_FULL_WOOD),
-            ];
+            let pipes = bars_of(&[&PIPE_FULL_IRON, &PIPE_FULL_COPPER, &PIPE_FULL_STONE, &PIPE_FULL_WOOD]);
             let objs = vec![
                 flag("Place an electric Miner Mk1 on Coal", f.has_electric_miner_on(COAL_ORE), b(COAL_ORE)),
                 flag("Connect it to a powered grid", f.has_powered_electric_miner_on(COAL_ORE), b(POLE)),
@@ -342,7 +353,7 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<Object
             ],
         ),
         8 => {
-            let pipes = vec![eval_p(&PIPE_CONSTRUCTOR_IRON), eval_p(&PIPE_CONSTRUCTOR_COPPER)];
+            let pipes = bars_of(&[&PIPE_CONSTRUCTOR_IRON, &PIPE_CONSTRUCTOR_COPPER]);
             let objs = vec![
                 flag("Place a Constructor", f.processors_of(CONSTRUCTOR) > 0, b(CONSTRUCTOR)),
                 flag("Wire the Constructor to a power line", f.any_constructor_wired(), b(POLE)),
@@ -365,7 +376,7 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<Object
             (vec![], objs)
         }
         10 => {
-            let pipes = vec![eval_p(&PIPE_LAB_IRON), eval_p(&PIPE_LAB_COPPER)];
+            let pipes = bars_of(&[&PIPE_LAB_IRON, &PIPE_LAB_COPPER]);
             let objs = vec![
                 flag("Craft and place a Research Lab", f.count(Kind::Lab) > 0, b(LAB)),
                 flag("Wire the Research Lab to your power grid", f.any_lab_wired(), b(POLE)),
@@ -374,7 +385,7 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<Object
         }
         11 => {
             let packs = target_have(RED_PACK);
-            let pipes = vec![eval_p(&PIPE_PACKS_IRON), eval_p(&PIPE_PACKS_COPPER)];
+            let pipes = bars_of(&[&PIPE_PACKS_IRON, &PIPE_PACKS_COPPER]);
             let loaded = f.any_lab_has_packs() || f.white_packs_spent() > 0;
             let objs = vec![
                 obj("Craft 15 White Science Packs", packs, 15, RED_PACK),
@@ -410,7 +421,7 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<Object
         14 => {
             let tech_done = f.research.state(ids::ORE_SCANNING) == TechState::Done;
             let has_scanner = target_have(SCANNER);
-            let pipes = vec![eval_p(&PIPE_SCANNER_IRON), eval_p(&PIPE_SCANNER_COPPER)];
+            let pipes = bars_of(&[&PIPE_SCANNER_IRON, &PIPE_SCANNER_COPPER]);
             let did_scan = ctx.scanned || f.any_quarry_found_deep() || f.has_miner_on_deep_deposit();
             let objs = vec![
                 flag("Research Ore Scanning ([T])", tech_done, b(LAB)),
@@ -420,7 +431,7 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>) -> (Vec<PipelineSnap>, Vec<Object
             (pipes, objs)
         }
         15 => {
-            let pipes = vec![eval_p(&PIPE_QUARRY_IRON), eval_p(&PIPE_QUARRY_COPPER)];
+            let pipes = bars_of(&[&PIPE_QUARRY_IRON, &PIPE_QUARRY_COPPER]);
             let dug = f.total_quarry_dug();
             let found_deep = f.any_quarry_found_deep() || f.has_miner_on_deep_deposit();
             let objs = vec![
@@ -466,14 +477,14 @@ pub fn quest_completed_live(id: usize, ctx: &EvalContext<'_>) -> bool {
     if id >= QUESTS.len() {
         return false;
     }
-    let (_, objs) = eval_body(id, ctx);
+    let (_, objs) = eval_body(id, ctx, false);
     !objs.is_empty() && objs.iter().all(|o| o.done)
 }
 
 /// Full live snapshot of quest `id`, respecting the monotonic `saved_done` flag.
 pub fn evaluate_quest(id: usize, ctx: &EvalContext<'_>) -> Option<QuestSnap> {
     let def = QUESTS.get(id)?;
-    let (pipelines, mut objectives) = eval_body(id, ctx);
+    let (pipelines, mut objectives) = eval_body(id, ctx, true);
     let live_done = !objectives.is_empty() && objectives.iter().all(|o| o.done);
     let done = ctx.quests.is_done(id) || live_done;
     if done {

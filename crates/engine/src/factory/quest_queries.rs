@@ -11,6 +11,7 @@ use rustc_hash::FxHashSet;
 
 use crate::block::{BlockId, COAL_ORE, CONSTRUCTOR, COPPER_ORE, IRON_ORE, LOG, PLANKS, SMELTER};
 use crate::deposits::Tier;
+use crate::inventory::Stack;
 use crate::item::{ItemId, RED_PACK, STICK};
 use crate::math::IVec3;
 use crate::recipes::fuel_energy;
@@ -28,37 +29,59 @@ pub enum LabBlocker {
     MissingPack(ItemId),
 }
 
+/// How many of each item the factory holds (`Factory::count_stock`), indexed by `ItemId`.
+#[derive(Default)]
+pub struct Stock(Vec<u32>);
+
+impl Stock {
+    fn add(&mut self, item: ItemId, n: u32) {
+        let i = usize::from(item.0);
+        if n == 0 || item == ItemId::NONE {
+            return;
+        }
+        if i >= self.0.len() {
+            self.0.resize(i + 1, 0);
+        }
+        self.0[i] = self.0[i].saturating_add(n);
+    }
+
+    fn add_all(&mut self, stacks: &[Stack]) {
+        for s in stacks {
+            self.add(s.item, s.count);
+        }
+    }
+
+    pub fn count(&self, item: ItemId) -> u32 {
+        self.0.get(usize::from(item.0)).copied().unwrap_or(0)
+    }
+}
+
 impl Factory {
-    /// Total count of `item` currently held in factory storage, machine outputs, inputs, belts, routers, and labs,
+    /// Counts every item held in factory storage, machine outputs, inputs, belts, routers, and labs in one pass,
     /// **excluding committed fuel slots** (camp stove logs, smelter coal, burner miner fuel, generator fuel).
-    pub fn available_item_count(&self, item: ItemId) -> u32 {
-        let mut n = 0u32;
-        let add = |n: &mut u32, stacks: Vec<crate::inventory::Stack>| {
-            for s in stacks {
-                if s.item == item {
-                    *n = n.saturating_add(s.count);
-                }
-            }
-        };
+    pub fn count_stock(&self) -> Stock {
+        let mut stock = Stock::default();
         for s in &self.storages {
-            add(&mut n, s.contents());
+            stock.add_all(&s.buf.slots);
         }
         for p in &self.processors {
-            add(&mut n, p.non_fuel_contents());
+            stock.add_all(&p.non_fuel_contents());
         }
         for m in &self.miners {
-            n = n.saturating_add(m.out.count(item));
+            stock.add_all(&m.out.slots);
         }
         for b in &self.belts {
-            add(&mut n, b.contents());
+            for it in &b.items {
+                stock.add(it.item, it.n);
+            }
         }
         for r in &self.routers {
-            add(&mut n, r.contents());
+            stock.add(r.held, r.held_n);
         }
         for l in &self.labs {
-            n = n.saturating_add(l.packs.count(item));
+            stock.add_all(&l.packs.slots);
         }
-        n
+        stock
     }
 
     /// Nearest placed storage box, machine output, or miner output currently holding `item` (or wood equivalents when
@@ -257,7 +280,7 @@ impl Factory {
             }
         }
         for b in &self.belts {
-            if b.contents().iter().any(|s| s.item == ItemId::block(COAL_ORE) && s.count > 0) {
+            if b.items.iter().any(|it| it.item == ItemId::block(COAL_ORE) && it.n > 0) {
                 seeds.push(b.pos);
             }
         }

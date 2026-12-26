@@ -1,7 +1,8 @@
 // Minimap in the HUD's top-right corner: the engine's top-down image of the loaded world (minimap.rs,
 // one pixel per block column, north up, centred on the local player) in a round frame, an arrow for the
 // local player's facing and one per co-op player (pinned to the rim when out of range). The image is
-// redrawn at most 4 times a second and only when the engine says it changed; the ore, deposit and
+// redrawn at most 4 times a second and only when the engine says it changed, the marks a frame later so a slow machine
+// never pays for both at once; the ore, deposit and
 // machine marks (`minimap_marks`, colours from the engine), power lines (map-power.ts) and the player's pins (pins.ts; those out of
 // range sit on the rim, pointing the way) go on an overlay canvas at the same rate, clipped by the round
 // frame; the map filters (map-filter.ts) hide marks and pins, and resting the cursor on one shows what it is
@@ -44,6 +45,9 @@ export class Minimap {
   private readonly weather: WeatherChip;
   private readonly size: number;
   private lastDraw = -Infinity;
+  /** The image was just drawn around `centre`: its marks go on in the next frame. */
+  private marksDue = false;
+  private centre: [number, number] = [0, 0];
   private shown = true;
 
   constructor(
@@ -86,14 +90,20 @@ export class Minimap {
     this.compass.update();
     this.chip.update();
     this.weather.update(now);
+    if (this.marksDue) {
+      this.marksDue = false;
+      this.drawMarks(g.minimap_marks());
+      this.placeOthers(g.minimap_players());
+      return;
+    }
     if (now - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = now;
     g.minimap_redraw();
+    this.centre = [Math.floor(g.player_x()), Math.floor(g.player_z())];
     const bytes = this.size * this.size * 4;
     const view = new Uint8ClampedArray(this.memory.buffer, g.minimap_ptr(), bytes);
     this.ctx.putImageData(new ImageData(view, this.size, this.size), 0, 0);
-    this.drawMarks(g.minimap_marks());
-    this.placeOthers(g.minimap_players());
+    this.marksDue = true;
   }
 
   private mount(): void {
@@ -111,14 +121,14 @@ export class Minimap {
   }
 
   /** Engine marks at their columns' centres on the image, then pins (on the rim when out of range).
-   * Marks are relative to the column the image was drawn around: the player's, this frame. */
+   * Marks are relative to the column the image was drawn around (`centre`). */
   private drawMarks(all: Int32Array): void {
     const c = this.marks, n = this.game.minimap_mark_fields();
     const w = this.overlay.width, px = w / this.size, half = this.size / 2;
     const marks = this.filter.marks(all, n);
     c.clearRect(0, 0, w, w);
     if (this.filter.shows('power')) {
-      const cx = Math.floor(this.game.player_x()), cz = Math.floor(this.game.player_z());
+      const [cx, cz] = this.centre;
       const lines = this.game.world_map_power(cx - half, cz - half, cx + half, cz + half);
       const at = (x: number, z: number): [number, number] => [(x - cx + half) * px, (z - cz + half) * px];
       drawPowerLines(c, lines, at, Math.max(1, px * 0.8));
@@ -138,9 +148,9 @@ export class Minimap {
     return this.pins.list.filter((p) => this.filter.showsPin(p.kind));
   }
 
-  /** A pin's offset in blocks from the player's column, held to the rim when out of range. */
+  /** A pin's offset in blocks from the image's centre column, held to the rim when out of range. */
   private pinOffset(pin: Pin): [number, number] {
-    let dx = pin.x - Math.floor(this.game.player_x()), dz = pin.z - Math.floor(this.game.player_z());
+    let dx = pin.x - this.centre[0], dz = pin.z - this.centre[1];
     const d = Math.hypot(dx, dz), rim = this.size / 2 - 6;
     if (d > rim) [dx, dz] = [(dx / d) * rim, (dz / d) * rim];
     return [dx, dz];

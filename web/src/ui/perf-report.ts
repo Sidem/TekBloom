@@ -1,4 +1,5 @@
-// "Performance" on the menu's settings page: which graphics the game draws on and a report to copy and paste, plus a banner
+// "Performance" on the menu's settings page: which graphics the game draws on and a short report to copy and paste (the
+// recording with every frame is ui/diagnostics.ts, which puts this report's text at the top of its file), plus a banner
 // on the launcher when the browser draws without the graphics card (`banner`, dismissed for good in this browser). Uses the
 // Comfort section's row styles (comfort.css); the words are in perf-text.ts. To report something more: perf-text.ts, then
 // the matching field in `facts`.

@@ -64,7 +64,7 @@ mod pumping;
 mod quarry;
 mod quest_queries;
 pub use miner_burner::COAL_STATS;
-pub use quest_queries::LabBlocker;
+pub use quest_queries::{LabBlocker, Stock};
 mod rail;
 mod render;
 mod rotate;

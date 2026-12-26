@@ -56,6 +56,8 @@ export async function openWorld(store: WorldStore | null, seed: number | null, v
 export class Session {
   /** Called with a message when a save fails. */
   onError: (message: string) => void = () => {};
+  /** Called each time the engine packed the world, which holds up the frame: how long it took and the bytes. */
+  onPacked: (ms: number, bytes: number) => void = () => {};
   private seq = 0;
   private stopped = false;
   /** Game time of the newest save, to skip saving an unchanged world (closing a tab both hides it and
@@ -103,7 +105,7 @@ export class Session {
     const time = this.game.play_seconds();
     if (this.skip(time)) return;
     const seq = ++this.seq;
-    const bytes = await pack(this.game.save());
+    const bytes = await pack(this.worldBytes());
     const version = this.game.world_map_version();
     const map = this.mapVersion !== null && version !== this.mapVersion ? await pack(this.game.explored_map()) : undefined;
     // A newer save (e.g. the page closing) overtook this one while it compressed.
@@ -117,7 +119,7 @@ export class Session {
     const time = this.game.play_seconds();
     if (this.skip(time)) return;
     this.seq++;
-    this.write(this.game.save(), time).catch(() => {});
+    this.write(this.worldBytes(), time).catch(() => {});
     // The map after the save, which matters more.
     const version = this.game.world_map_version();
     if (this.mapVersion === null || version === this.mapVersion) return;
@@ -129,6 +131,12 @@ export class Session {
     await this.save();
     this.stopped = true;
     window.clearInterval(this.timer);
+  }
+
+  private worldBytes(): Uint8Array {
+    const start = performance.now(), bytes = this.game.save();
+    this.onPacked(performance.now() - start, bytes.length);
+    return bytes;
   }
 
   /** Nothing to save: stopped, unchanged, or a co-op client's copy of the host's world. */
