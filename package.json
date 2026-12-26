@@ -32,8 +32,8 @@
     "node": ">=20.19"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261209.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   }
 }
