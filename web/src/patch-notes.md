@@ -4,6 +4,17 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-26 · v0.25.0 · New splitters, satellite control and playtest fixes
+- Splitters, mergers and filters are low, open pieces of the belt line now, only slightly taller than a belt. Before, they were almost a full block tall and items vanished inside. Now items ride across them, and a side with nothing connected gets a normal belt rail.
+- They're also easier to tell apart: the splitter has round teal corners, the merger brick-red wedges, and the filter copper posts that show what goes out on which side.
+- White surfaces don't glow anymore. Only things that give off light do, e.g. lamps and hot metal. The ivory on the machines is a bit darker and sandier too.
+- The world map lists your satellites with their distance and heading. You can deorbit one, or all of a kind. They burn up on the way down, so there's nothing to get back.
+- Older worlds can get kaolin. If ores are missing in your world, the Home screen offers an upgrade and says which ones. They only show up in ground you haven't touched, kaolin in the Highlands. Worlds from the very first version can't be upgraded.
+- Exported worlds include the map you've uncovered, the deposits you've found and your pins.
+- Town buildings get their whole floor instead of leaving grass or stone in some places. Towns in older worlds get the missing floors too, as long as they have their upkeep.
+- The wireframe of a town building disappears when that building is done, not only when all of them are.
+- Searching for dyed concrete finds the Paint Sprayer. Concrete isn't dyed by crafting anymore: place it, then spray it with a pigment.
+
 ## 2026-12-24 · v0.24.0 · New models for everything
 - All the machines that still had their old boxy models have new ones now, and so do the vehicles, drones, tools, worn gear and almost every item. They're based on real equipment, e.g. the pumpjack, the refinery columns, the cooling tower and the robot arms in the Assembler. How they work, what they cost and where belts connect didn't change.
 - Some models from the last updates changed again. I took the flower petals off because it got to be too much, and the machines only have a small accent in the orange of the logo.
