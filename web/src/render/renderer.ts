@@ -358,7 +358,8 @@ export class Renderer {
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll, this.linearOn), quads = 0;
     const wantShafts = this.shaftsOn && this.shadowsOn && !f.underwater;
     const wantVolClouds = this.volCloudsOn && !f.underwater && !!look && look.clouds > 0;
-    const post = this.linearOn || this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || this.voxelTraceOn || (this.smoothEdges && !this.nativeAA);
+    const post = this.linearOn || this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || this.voxelTraceOn || (this.smoothEdges && !this.nativeAA)
+      || f.haloCount > 0; // halos read the scene's depth, which only the scene's own target has
     if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow || this.linearOn);
     else {
       this.post.release();
@@ -465,7 +466,7 @@ export class Renderer {
     quads += waterQuads;
     if (wantShafts && this.post.depthTex && this.post.drawFbo) {
       t.mark('shafts');
-      if (!depthResolved) this.post.resolveOpaque(false);
+      if (!depthResolved) { this.post.resolveOpaque(false); depthResolved = true; }
       drawCalls += this.shafts.apply(this.post.depthTex, this.view, this.proj, sky, look?.gloom ?? 0, this.canvas.width, this.canvas.height, this.post.drawFbo, this.linearOn);
     } else if (!wantShafts) {
       this.shafts.release();
@@ -488,7 +489,10 @@ export class Renderer {
     drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.marks, f.marksCount, f.marksRound, f.marksRoundCount, undefined, f.beltScroll);
     t.mark('effects');
     drawCalls += this.smoke.draw(this.view, this.proj, f.eye, sky, fog, [wv[0], wv[1]], f.smoke, f.smokeCount, f.smokeFloats, f.smokePhase);
-    drawCalls += this.halos.draw(this.view, this.proj, sky, fog.range, f.halos, f.haloCount, f.haloFloats);
+    if (f.haloCount > 0 && this.post.depthTex) {
+      if (!depthResolved) this.post.resolveOpaque(false);
+      drawCalls += this.halos.draw(this.post.depthTex, this.view, this.proj, sky, fog.range, f.halos, f.haloCount, f.haloFloats);
+    }
     drawCalls += this.fire.draw(this.view, this.proj, f.renderTime, fog.range, f.fire, f.fireCount, f.fireFloats);
     if (!f.underwater) drawCalls += this.precip.draw(this.viewProj, f.eye, sky, drawn, this.skySettings.precip, now, wv);
     t.mark('overlays');
