@@ -191,6 +191,8 @@ impl Pen {
         self.mask = [0u64; 16];
         self.total_cells = 0;
         self.grass_cells = 0;
+        self.cover.clear();
+        self.cover_kg_ha = 0;
         self.gap = find_gap(world, self.gate);
     }
 

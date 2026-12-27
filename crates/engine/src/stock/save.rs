@@ -9,7 +9,7 @@ use crate::bytes::{ByteReader, ByteWriter};
 
 use super::agent::{Animal, AnimalAction};
 use super::genetics::Genome;
-use super::pen::Pen;
+use super::pen::{Pen, MAX_PEN_SPAN};
 use super::species::Species;
 use super::Stock;
 
@@ -98,13 +98,24 @@ impl Stock {
             let grass_cells = r.u16()?;
             let (cover_kg_ha, cover) = if r.version >= 112 {
                 let n = r.count()?;
-                if n > usize::from(width) * usize::from(depth) {
+                let box_cells = usize::from(width) * usize::from(depth);
+                // Older builds left a pen's old `cover` entries behind when unsealing zeroed `width` and `depth`.
+                let max = if !enclosed && box_cells == 0 { (MAX_PEN_SPAN * MAX_PEN_SPAN) as usize } else { box_cells };
+                if n > max {
                     return None;
                 }
-                let mut cover = Vec::with_capacity(n);
-                for _ in 0..n {
-                    cover.push(r.u16()?);
-                }
+                let cover = if box_cells == 0 {
+                    for _ in 0..n {
+                        r.u16()?;
+                    }
+                    Vec::new()
+                } else {
+                    let mut cover = Vec::with_capacity(n);
+                    for _ in 0..n {
+                        cover.push(r.u16()?);
+                    }
+                    cover
+                };
                 (0, Some(cover))
             } else {
                 (r.u16()?, None)
