@@ -160,6 +160,9 @@ export class MultiDrawBatch {
   private readonly drawOff = new Float32Array(MULTI_BATCH * 4);
   private n = 0;
   private curVao: WebGLVertexArrayObject | null = null;
+  private lastOx = NaN;
+  private lastOy = NaN;
+  private lastOz = NaN;
   private calls = 0;
   private quads = 0;
 
@@ -170,6 +173,7 @@ export class MultiDrawBatch {
   begin(): void {
     this.n = 0;
     this.curVao = null;
+    this.lastOx = NaN;
     this.calls = 0;
     this.quads = 0;
   }
@@ -197,8 +201,11 @@ export class MultiDrawBatch {
       gl.bindVertexArray(vao);
       this.curVao = vao;
     }
-    gl.uniform3f(uOffset, ox, oy, oz);
-    gl.uniform3f(uWorldOrigin, wx, wy, wz);
+    if (ox !== this.lastOx || oy !== this.lastOy || oz !== this.lastOz) {
+      this.lastOx = ox; this.lastOy = oy; this.lastOz = oz;
+      if (uOffset) gl.uniform3f(uOffset, ox, oy, oz);
+      if (uWorldOrigin) gl.uniform3f(uWorldOrigin, wx, wy, wz);
+    }
     gl.drawElements(gl.TRIANGLES, quadCount * 6, gl.UNSIGNED_INT, firstQuad * 24);
     this.calls++;
   }

@@ -190,8 +190,11 @@ impl World {
         remesh_now: bool,
     ) {
         let lit = self.light_reach(p, old, old_shape, b, new_shape);
-        self.lit_pads.forget(&lit); // before the remeshes below light anything
-        let near = streaming::chunks_around(p, 1);
+        self.lit_pads.forget(&lit);
+        // When light changed, remesh only the edited block's own chunk synchronously so chunk-corner edits never stall a
+        // frame with up to 8 full lighting+meshing passes; adjacent dirty chunks mesh at top priority in `work_step`.
+        // When light is unchanged (`lit.is_empty()`), `LitPads` serves cached light so border remeshes stay cheap.
+        let near = if lit.is_empty() { streaming::chunks_around(p, 1) } else { vec![super::chunk_of(p)] };
         for c in streaming::chunks_around(p, mesh_reach(old, b)) {
             if self.chunks.contains_key(&c) {
                 self.dirty.insert(c);

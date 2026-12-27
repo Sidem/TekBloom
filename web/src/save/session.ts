@@ -12,7 +12,9 @@ import type { Pins } from '../ui/pins';
 import { latestStamp } from './latest';
 import { newWorld, pack, type WorldMeta, type WorldStore } from './store';
 
-const AUTOSAVE_MS = 60_000;
+const AUTOSAVE_MS = 120_000;
+/** Minimum gap between non-urgent background/pause saves so alt-tab + pause never pack twice back-to-back. */
+const MIN_SAVE_GAP_MS = 10_000;
 /** Seed of the first world a new player gets. */
 export const FIRST_SEED = 1337;
 
@@ -63,6 +65,7 @@ export class Session {
   /** Game time of the newest save, to skip saving an unchanged world (closing a tab both hides it and
    * closes it). State only changes on ticks, so the same time means the same world. */
   private savedTime: number;
+  private lastSavedAt = -Infinity;
   private readonly timer: number;
   private pins: Pins | null = null;
   /** The pins changed since the last save (they may change while no game time passes). */
@@ -82,7 +85,7 @@ export class Session {
       .then((map) => map && game.set_explored_map(map))
       .catch(() => {})
       .finally(() => (this.mapVersion = game.world_map_version()));
-    this.timer = window.setInterval(() => this.save().catch(() => {}), AUTOSAVE_MS);
+    this.timer = window.setInterval(() => this.savePeriodic(), AUTOSAVE_MS);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.saveNow();
     });
@@ -100,11 +103,21 @@ export class Session {
     this.notesChanged = true;
   }
 
+  /** Schedules a periodic autosave during browser idle time so it avoids interrupting active frame bursts. */
+  private savePeriodic(): void {
+    const run = () => { void this.save().catch(() => {}); };
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(run, { timeout: 5000 });
+    else run();
+  }
+
   /** Saves, gzipped; resolves once stored, rejects if storing failed (after `onError`). */
-  async save(): Promise<void> {
+  async save(force = false): Promise<void> {
     const time = this.game.play_seconds();
     if (this.skip(time)) return;
+    if (!force && !this.notesChanged && performance.now() - this.lastSavedAt < MIN_SAVE_GAP_MS) return;
     const seq = ++this.seq;
+    this.lastSavedAt = performance.now();
     const bytes = await pack(this.worldBytes());
     const version = this.game.world_map_version();
     const map = this.mapVersion !== null && version !== this.mapVersion ? await pack(this.game.explored_map()) : undefined;
@@ -119,6 +132,7 @@ export class Session {
     const time = this.game.play_seconds();
     if (this.skip(time)) return;
     this.seq++;
+    this.lastSavedAt = performance.now();
     this.write(this.worldBytes(), time).catch(() => {});
     // The map after the save, which matters more.
     const version = this.game.world_map_version();
@@ -128,7 +142,7 @@ export class Session {
 
   /** Saves one last time and stops, before the page switches to another world. */
   async finish(): Promise<void> {
-    await this.save();
+    await this.save(true);
     this.stopped = true;
     window.clearInterval(this.timer);
   }

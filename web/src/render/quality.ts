@@ -14,12 +14,12 @@ export const DEFAULT_RADIUS = 8;
  *  graphics card they cost about a quarter of the frame (measure with `GPU=1 node scripts/frame-bench.mjs`) and are
  *  missed less. */
 export const LADDER: readonly Rung[] = [
-  { glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, farTerrain: true, scale: 100 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, scale: 100 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, scale: 75 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, scale: 50 },
+  { glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, farTerrain: true, grass: 2, scale: 100 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, grass: 2, scale: 100 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, grass: 1, scale: 75 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, grass: 0, scale: 50 },
 ];
-export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'> & Partial<Pick<QualitySettings, 'ssao' | 'waterDetail' | 'shafts' | 'volClouds' | 'farTerrain'>>;
+export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'> & Partial<Pick<QualitySettings, 'ssao' | 'waterDetail' | 'shafts' | 'volClouds' | 'farTerrain' | 'grass'>>;
 
 /** The best rung that is nowhere better than `s`: lowering from there never turns something on. */
 export function levelOf(s: Rung): number {
@@ -27,7 +27,8 @@ export function levelOf(s: Rung): number {
     r.scale <= s.scale && (!r.glow || s.glow) && (!r.shadows || s.shadows)
     && (!r.ssao || (s.ssao ?? true)) && (!r.waterDetail || (s.waterDetail ?? true))
     && (!r.shafts || (s.shafts ?? true)) && (!r.volClouds || (s.volClouds ?? true))
-    && (!r.farTerrain || (s.farTerrain ?? true)));
+    && (!r.farTerrain || (s.farTerrain ?? true))
+    && (r.grass === undefined || r.grass <= (s.grass ?? 2)));
   return i < 0 ? LADDER.length - 1 : i;
 }
 

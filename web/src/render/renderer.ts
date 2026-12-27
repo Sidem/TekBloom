@@ -307,9 +307,14 @@ export class Renderer {
   }
 
   private resize(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.scale;
-    const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+    const cssW = Math.max(1, this.canvas.clientWidth), cssH = Math.max(1, this.canvas.clientHeight);
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap HiDPI supersampling at 1440p (~3.69M px) so Retina displays don't silently draw 6M+ pixels at 100% scale.
+    const maxPixels = 2560 * 1440;
+    const capDpr = cssW * cssH * baseDpr * baseDpr > maxPixels ? Math.max(1, Math.sqrt(maxPixels / (cssW * cssH))) : baseDpr;
+    const dpr = Math.min(baseDpr, capDpr) * this.scale;
+    const w = Math.max(1, Math.round(cssW * dpr));
+    const h = Math.max(1, Math.round(cssH * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
@@ -358,9 +363,8 @@ export class Renderer {
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll, this.linearOn), quads = 0;
     const wantShafts = this.shaftsOn && this.shadowsOn && !f.underwater;
     const wantVolClouds = this.volCloudsOn && !f.underwater && !!look && look.clouds > 0;
-    const post = this.linearOn || this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || this.voxelTraceOn || (this.smoothEdges && !this.nativeAA)
-      || f.haloCount > 0; // halos read the scene's depth, which only the scene's own target has
-    if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow || this.linearOn);
+    const post = this.linearOn || this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || this.voxelTraceOn || (this.smoothEdges && !this.nativeAA);
+    if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow || this.linearOn, this.glow);
     else {
       this.post.release();
       this.ssao.release();
@@ -396,15 +400,22 @@ export class Renderer {
       [this.cutout, CUTOUT, 'terrain', cubePages], [this.shapedCutout, SHAPED_CUTOUT, 'leaves', shapedPages],
     ];
     for (const [p, draws, label, pages] of passes) {
+      const hasFalling = p === this.shapedOpaque || p === this.shapedCutout;
+      const anyChunk = p === this.shapedCutout
+        ? vis.some((m) => m.shaped && (m.shaped.cutout > 0 || m.shaped.farEvg > 0 || m.shaped.farDecidMask !== 0))
+        : vis.some((m) => draws(m)[0] > 0);
+      if (!anyChunk && (!hasFalling || !this.falling.any)) continue;
       t.mark(label);
       if (p === this.shapedCutout) gl.disable(gl.CULL_FACE);
       bindTerrain(gl, p, terrain);
-      const [calls, n] = p === this.shapedCutout
-        ? drawLeavesCutout(this.batch, p, vis, f.eye, terrain, pages, 0)
-        : drawChunks(this.batch, p, vis, draws, f.eye, pages);
-      drawCalls += calls;
-      quads += n;
-      if (p === this.shapedOpaque || p === this.shapedCutout) drawCalls += this.falling.draw(p.u, p === this.shapedCutout, now, f.eye);
+      if (anyChunk) {
+        const [calls, n] = p === this.shapedCutout
+          ? drawLeavesCutout(this.batch, p, vis, f.eye, terrain, pages, 0)
+          : drawChunks(this.batch, p, vis, draws, f.eye, pages);
+        drawCalls += calls;
+        quads += n;
+      }
+      if (hasFalling) drawCalls += this.falling.draw(p.u, p === this.shapedCutout, now, f.eye);
     }
     gl.enable(gl.CULL_FACE);
 
@@ -489,9 +500,10 @@ export class Renderer {
     drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.marks, f.marksCount, f.marksRound, f.marksRoundCount, undefined, f.beltScroll);
     t.mark('effects');
     drawCalls += this.smoke.draw(this.view, this.proj, f.eye, sky, fog, [wv[0], wv[1]], f.smoke, f.smokeCount, f.smokeFloats, f.smokePhase);
-    if (f.haloCount > 0 && this.post.depthTex) {
-      if (!depthResolved) this.post.resolveOpaque(false);
-      drawCalls += this.halos.draw(this.post.depthTex, this.view, this.proj, sky, fog.range, f.halos, f.haloCount, f.haloFloats);
+    if (f.haloCount > 0) {
+      const softDepth = this.post.depthTex && (depthResolved || this.glow);
+      if (softDepth && !depthResolved) this.post.resolveOpaque(false);
+      drawCalls += this.halos.draw(softDepth ? this.post.depthTex : null, this.view, this.proj, sky, fog.range, f.halos, f.haloCount, f.haloFloats);
     }
     drawCalls += this.fire.draw(this.view, this.proj, f.renderTime, fog.range, f.fire, f.fireCount, f.fireFloats);
     if (!f.underwater) drawCalls += this.precip.draw(this.viewProj, f.eye, sky, drawn, this.skySettings.precip, now, wv);

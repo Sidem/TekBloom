@@ -19,6 +19,11 @@ export class StreamWork {
 
   run(game: Game, updateMs: number): void {
     this.loaded ||= game.ready();
+    // Skip background meshing/relighting on frames where `game.update` already filled the CPU budget.
+    if (this.loaded && updateMs >= FRAME_ENGINE_MS && game.chunks_pending() === 0) {
+      this.ms *= 0.9;
+      return;
+    }
     const budget = this.loaded ? Math.min(WORK_BUDGET_MS, Math.max(WORK_MIN_MS, FRAME_ENGINE_MS - updateMs)) : LOADING_WORK_BUDGET_MS;
     const start = performance.now();
     game.begin_work();

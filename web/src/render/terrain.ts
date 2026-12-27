@@ -15,11 +15,11 @@ export { uploadTurns } from './turn-glsl';
 
 type Rgb = readonly [number, number, number];
 const IDENTITY3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-/** Near leaf LOD stays active everywhere <= 64 blocks; 2-block hysteresis prevents ring-edge flicker. */
-const NEAR_LEAF_D2 = 64 * 64;
-const FAR_LEAF_D2 = 66 * 66;
-/** Ground cover and fallen litter fade out by 74 blocks; chunks further than this skip them entirely. */
-const COVER_MAX_D2 = 74 * 74;
+/** Near leaf LOD stays active everywhere <= 48 blocks; 2-block hysteresis prevents ring-edge flicker. */
+const NEAR_LEAF_D2 = 48 * 48;
+const FAR_LEAF_D2 = 50 * 50;
+/** Ground cover and fallen litter fade out by 64 blocks; chunks further than this skip them entirely. */
+const COVER_MAX_D2 = 64 * 64;
 const leafCover = new Float32Array(10);
 
 const NAMES = ['u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_glow', 'u_relief', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir',
@@ -188,14 +188,15 @@ export function drawLeavesCutout(batch: MultiDrawBatch, p: TerrainProgram, list:
         else { flush(); runStart = first; runEnd = first + count; }
       };
 
-      add(sh.rigidFirst, sh.rigid);
-      add(sh.nearFirst, nearCount);
-      if (drawCover) {
-        add(sh.coverFirst, sh.cover);
-        if (flowersOn) add(sh.flowersFirst, sh.flowers);
-      }
-      if (drawLitter) add(sh.litterFirst, sh.litter);
+      // Emit in buffer order (tufts | litter | flowers | cover | near | rigid | far) so active slices coalesce into 1 run.
       if (drawTufts) add(sh.tuftsFirst, sh.tufts);
+      if (drawLitter) add(sh.litterFirst, sh.litter);
+      if (drawCover) {
+        if (flowersOn) add(sh.flowersFirst, sh.flowers);
+        add(sh.coverFirst, sh.cover);
+      }
+      add(sh.nearFirst, nearCount);
+      add(sh.rigidFirst, sh.rigid);
       add(sh.farFirst, farCount);
       flush();
     }

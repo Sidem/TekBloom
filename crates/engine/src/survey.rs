@@ -83,7 +83,7 @@ impl Survey {
             *self = Survey::default();
             return;
         }
-        let stamp = ((centre.0 >> 4, centre.1 >> 4), atlas.changes, known.centres().count(), seen.changes);
+        let stamp = ((centre.0 >> 4, centre.1 >> 4), atlas.stain_changes, known.centres().count(), seen.changes);
         if self.at == Some(stamp) {
             return;
         }

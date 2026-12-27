@@ -64,6 +64,7 @@ export class WaterPass {
   draw(vis: readonly WaterMesh[], viewProj: Float32Array, eye: Rgb, sky: Sky, fog: { color: Rgb; range: [number, number] },
     wind: readonly [number, number, number, number],
     fx?: { color: WebGLTexture; depth: WebGLTexture; proj: Float32Array; w: number; h: number }): [number, number] {
+    if (!vis.some((m) => m.liquid > 0 && m.vao)) return [0, 0];
     const gl = this.gl, u = this.u, c = this.constants;
     gl.useProgram(this.prog);
     gl.uniformMatrix4fv(u.u_viewProj, false, viewProj);

@@ -11,7 +11,7 @@
 //!
 //! To give another kind a use that needs ground queries, add a module beside this one; `Seen` is only the survey kind's.
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::block::BlockId;
 use crate::chunk::{CHUNK_SHIFT, CHUNK_SIZE};
@@ -21,8 +21,8 @@ use crate::worldgen::WorldGen;
 
 /// Chunk columns swept each way from the player's (a square of 65 × 65 columns, 2080 blocks wide).
 pub const SPAN: i32 = 32;
-/// Columns checked a call (the maps ask a few times a second): a full sweep takes a few seconds.
-const PER_CALL: i32 = 200;
+/// Columns checked a call (the maps ask a few times a second): bounded so `minimap_redraw` stays under ~1 ms.
+const PER_CALL: i32 = 40;
 /// Chunk columns past the swept square at which an old find is forgotten.
 const KEEP: i32 = 8;
 
@@ -30,6 +30,8 @@ const KEEP: i32 = 8;
 #[derive(Default)]
 pub struct Seen {
     found: FxHashMap<DepositKey, Deposit>,
+    /// Columns already seeded while under satellite coverage (deposits are deterministic, so never re-seeded until forgotten).
+    swept: FxHashSet<(i32, i32)>,
     /// The sweep in progress: the chunk column it centres on and the next column's index in the square.
     sweep: Option<(i32, i32, i32)>,
     /// Bumps whenever `found` changes, so the AI survey knows to guess again.
@@ -65,10 +67,14 @@ impl Seen {
             }
             let (col_x, col_z) = (cx - SPAN + next % side, cz - SPAN + next / side);
             next += 1;
+            if self.swept.contains(&(col_x, col_z)) {
+                continue;
+            }
             let middle = (col_x * CHUNK_SIZE + CHUNK_SIZE / 2, col_z * CHUNK_SIZE + CHUNK_SIZE / 2);
             if sats.covering(SURVEY, middle.0, middle.1, tick) == 0 {
                 continue;
             }
+            self.swept.insert((col_x, col_z));
             seeded.clear();
             generator.seed_deposits(col_x, col_z, &mut seeded);
             for d in seeded.iter().filter(|d| d.tier() != Tier::Outcrop) {
@@ -85,6 +91,7 @@ impl Seen {
         let before = self.found.len();
         let far = SPAN + KEEP;
         self.found.retain(|k, _| (k.cx - cx).abs() <= far && (k.cz - cz).abs() <= far);
+        self.swept.retain(|&(x, z)| (x - cx).abs() <= far && (z - cz).abs() <= far);
         if self.found.len() != before {
             self.changes += 1;
         }

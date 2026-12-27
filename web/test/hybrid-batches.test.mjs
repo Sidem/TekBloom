@@ -20,6 +20,9 @@ function mockGL() {
     bufferData(target, data, usage, offset, length) {
       if (length !== undefined) this.uploads.push({ target, usage, data: data.slice(offset, offset + length) });
     },
+    bufferSubData(target, _dstByteOffset, data, offset, length) {
+      if (length !== undefined) this.uploads.push({ target, usage: this.STATIC_DRAW, data: data.slice(offset, offset + length) });
+    },
     drawElementsInstanced(_mode, indices, _type, _off, count) { this.draws.push({ indices, count }); },
     uniform1i(loc, value) { this.uniforms.push([loc, value]); },
   };

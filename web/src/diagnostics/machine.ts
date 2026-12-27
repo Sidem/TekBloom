@@ -39,7 +39,7 @@ export async function machineFacts(): Promise<object> {
     system,
     cores: navigator.hardwareConcurrency,
     memoryGb: more.deviceMemory, // rounded down, and browsers cap what they say
-    battery: battery && { charging: battery.charging, percent: Math.round(battery.level * 100) },
+    battery: battery && Number.isFinite(battery.level) ? { charging: battery.charging, percent: Math.round(battery.level * 100) } : undefined,
     storageMb: storage && { used: megabytes(storage.usage), allowed: megabytes(storage.quota) },
     screen: [screen.width, screen.height],
     severalScreens: (screen as Screen & { isExtended?: boolean }).isExtended,

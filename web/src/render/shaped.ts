@@ -125,23 +125,28 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
       }
     }
 
-    let pRigid = opaque;
-    let pNearEvg = pRigid + nRigid;
+    // Partition order: tufts | litter | flowers | cover | nearEvg | nearBins[0..8] | rigid | farEvg | farBins[0..8].
+    // Keeps far chunks (rigid + far) as 1 contiguous draw and near chunks (cover/flowers/litter + near + rigid) as 1 draw.
+    let pTufts = opaque;
+    let pLitter = pTufts + nTufts;
+    let pFlowers = pLitter + nLitter;
+    let pCover = pFlowers + nFlowers;
+    let pNearEvg = pCover + nCover;
     let cur = pNearEvg + nNearEvg;
     part.nearBins[0] = 0;
     for (let b = 0; b < 8; b++) { nearPos[b] = cur; cur += nearCounts[b]; part.nearBins[b + 1] = cur - (pNearEvg + nNearEvg); }
-    let pCover = cur, pFlowers = pCover + nCover, pLitter = pFlowers + nFlowers, pTufts = pLitter + nLitter;
-    let pFarEvg = pTufts + nTufts;
+    let pRigid = cur;
+    let pFarEvg = pRigid + nRigid;
     cur = pFarEvg + nFarEvg;
     part.farBins[0] = 0;
     for (let b = 0; b < 8; b++) { farPos[b] = cur; cur += farCounts[b]; part.farBins[b + 1] = cur - (pFarEvg + nFarEvg); }
 
-    part.rigidFirst = base + pRigid; part.rigid = nRigid;
-    part.nearFirst = base + pNearEvg; part.nearEvg = nNearEvg; part.nearDecidMask = nearDecidMask;
-    part.coverFirst = base + pCover; part.cover = nCover;
-    part.flowersFirst = base + pFlowers; part.flowers = nFlowers;
-    part.litterFirst = base + pLitter; part.litter = nLitter; part.litterMask = litterMask;
     part.tuftsFirst = base + pTufts; part.tufts = nTufts;
+    part.litterFirst = base + pLitter; part.litter = nLitter; part.litterMask = litterMask;
+    part.flowersFirst = base + pFlowers; part.flowers = nFlowers;
+    part.coverFirst = base + pCover; part.cover = nCover;
+    part.nearFirst = base + pNearEvg; part.nearEvg = nNearEvg; part.nearDecidMask = nearDecidMask;
+    part.rigidFirst = base + pRigid; part.rigid = nRigid;
     part.farFirst = base + pFarEvg; part.farEvg = nFarEvg; part.farDecidMask = farDecidMask;
     part.translucentFirst = base + cur;
 

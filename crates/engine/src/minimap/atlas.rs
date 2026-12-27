@@ -52,6 +52,8 @@ pub struct Tile {
     pub columns: Box<[u32]>,
     /// Where ore shows at the top: (x, z within the tile, ore).
     pub spots: Vec<(u8, u8, BlockId)>,
+    /// Fingerprint of stained-soil columns in this tile (so `Survey` only re-scans when stains actually change).
+    stain_hash: u64,
 }
 
 #[derive(Default)]
@@ -60,6 +62,8 @@ pub struct Atlas {
     dirty: Vec<(i32, i32)>,
     /// Counts tile rebuilds, so a map can tell when to redraw.
     pub changes: u32,
+    /// Counts tile rebuilds whose stained-soil columns changed (for `survey.rs`).
+    pub stain_changes: u32,
 }
 
 impl Atlas {
@@ -121,11 +125,14 @@ impl Atlas {
     /// Makes block column (x, z) show `block` (tests: an explored map without a world).
     #[cfg(test)]
     pub fn plant(&mut self, x: i32, z: i32, block: BlockId) {
-        let tile = self
-            .tiles
-            .entry((x >> CHUNK_SHIFT, z >> CHUNK_SHIFT))
-            .or_insert_with(|| Tile { columns: vec![0; COLUMNS].into_boxed_slice(), spots: Vec::new() });
+        let tile = self.tiles.entry((x >> CHUNK_SHIFT, z >> CHUNK_SHIFT)).or_insert_with(|| Tile {
+            columns: vec![0; COLUMNS].into_boxed_slice(),
+            spots: Vec::new(),
+            stain_hash: 0,
+        });
         tile.columns[column_index(x, z)] = column_value(64, block);
+        tile.stain_hash = stain_hash(&tile.columns);
+        self.stain_changes = self.stain_changes.wrapping_add(1);
     }
 
     /// The `column_value` of block column (x, z), 0 if never seen.
@@ -178,9 +185,11 @@ impl Atlas {
                 })
                 .map(|v| if usize::from(column_block(v)) < BLOCK_COUNT { v } else { 0 })
                 .collect();
-            self.tiles.insert((cx, cz), Tile { spots: spots(&columns), columns });
+            let sh = stain_hash(&columns);
+            self.tiles.insert((cx, cz), Tile { spots: spots(&columns), stain_hash: sh, columns });
         }
         self.changes = self.changes.wrapping_add(1);
+        self.stain_changes = self.stain_changes.wrapping_add(1);
     }
 }
 
@@ -199,8 +208,12 @@ impl Atlas {
                 self.tiles.remove(&key);
             }
         }
-        self.tiles.insert((cx, cz), Tile { spots: spots(&columns), columns });
+        let sh = stain_hash(&columns);
+        let prev = self.tiles.insert((cx, cz), Tile { spots: spots(&columns), stain_hash: sh, columns });
         self.changes = self.changes.wrapping_add(1);
+        if prev.is_none_or(|old| old.stain_hash != sh) {
+            self.stain_changes = self.stain_changes.wrapping_add(1);
+        }
     }
 }
 
@@ -236,6 +249,18 @@ fn build_tile(world: &World, cx: i32, cz: i32) -> Option<Box<[u32]>> {
         }
     }
     any.then(|| columns.into_boxed_slice())
+}
+
+/// Order-sensitive fingerprint of stained-soil columns in a tile (for `Atlas::stain_changes`).
+fn stain_hash(columns: &[u32]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for (i, &c) in columns.iter().enumerate() {
+        let b = column_block(c);
+        if crate::survey::ore_of(b).is_some() {
+            h = (h ^ ((i as u64) << 16 | u64::from(b))).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    h
 }
 
 /// The first column showing ore in each `SPOT_CELL`² square of a tile.

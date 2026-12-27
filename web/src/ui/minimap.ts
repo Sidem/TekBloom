@@ -23,6 +23,7 @@ import { infoAt, type MapInfo } from './map-info';
 import { drawPowerLines } from './map-power';
 
 const REDRAW_MS = 250;
+const MARKS_IDLE_MS = 1500;
 /** How near (CSS px) the pointer must rest to a mark or a pin for the info box. */
 const HOVER_PX = 7;
 const FRAME_PX = 150; // must match .minimap in minimap.css
@@ -45,8 +46,12 @@ export class Minimap {
   private readonly weather: WeatherChip;
   private readonly size: number;
   private lastDraw = -Infinity;
+  private lastMarks = -Infinity;
+  private lastYaw = Number.NaN;
+  private drawnOnce = false;
   /** The image was just drawn around `centre`: its marks go on in the next frame. */
   private marksDue = false;
+  private marksDirty = true;
   private centre: [number, number] = [0, 0];
   private shown = true;
 
@@ -72,7 +77,11 @@ export class Minimap {
     this.show(true);
     this.el.addEventListener('pointermove', (e) => this.hover(e));
     this.el.addEventListener('pointerleave', () => info.hide());
-    filter.subscribe(() => (this.lastDraw = -Infinity));
+    filter.subscribe(() => {
+      this.lastDraw = -Infinity;
+      this.marksDirty = true;
+    });
+    pins.subscribe(() => (this.marksDirty = true));
   }
 
   toggle(): void {
@@ -86,24 +95,35 @@ export class Minimap {
     if (!this.el.isConnected) this.mount();
     if (this.el.classList.contains('hidden')) this.show(true); // hidden by something other than N: bring it back
     const g = this.game;
-    this.me.style.transform = `rotate(${g.yaw()}rad)`;
+    const yaw = g.yaw();
+    if (yaw !== this.lastYaw) {
+      this.lastYaw = yaw;
+      this.me.style.transform = `rotate(${yaw}rad)`;
+    }
     this.compass.update();
     this.chip.update();
     this.weather.update(now);
     if (this.marksDue) {
       this.marksDue = false;
+      this.marksDirty = false;
+      this.lastMarks = now;
       this.drawMarks(g.minimap_marks());
       this.placeOthers(g.minimap_players());
       return;
     }
     if (now - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = now;
-    g.minimap_redraw();
-    this.centre = [Math.floor(g.player_x()), Math.floor(g.player_z())];
-    const bytes = this.size * this.size * 4;
-    const view = new Uint8ClampedArray(this.memory.buffer, g.minimap_ptr(), bytes);
-    this.ctx.putImageData(new ImageData(view, this.size, this.size), 0, 0);
-    this.marksDue = true;
+    const changed = g.minimap_redraw();
+    if (changed || !this.drawnOnce) {
+      this.drawnOnce = true;
+      this.centre = [Math.floor(g.player_x()), Math.floor(g.player_z())];
+      const bytes = this.size * this.size * 4;
+      const view = new Uint8ClampedArray(this.memory.buffer, g.minimap_ptr(), bytes);
+      this.ctx.putImageData(new ImageData(view, this.size, this.size), 0, 0);
+      this.marksDue = true;
+    } else if (this.marksDirty || now - this.lastMarks >= MARKS_IDLE_MS) {
+      this.marksDue = true;
+    }
   }
 
   private mount(): void {
@@ -117,6 +137,8 @@ export class Minimap {
     this.chip.el.classList.toggle('hidden', !on);
     this.weather.el.classList.toggle('hidden', !on);
     this.lastDraw = -Infinity;
+    this.drawnOnce = false;
+    this.marksDirty = true;
     document.getElementById('hud')!.style.setProperty('--map-space', `${on ? MAP_SPACE_PX : BUTTON_SPACE_PX}px`);
   }
 

@@ -33,6 +33,9 @@ export class Falling {
   private readonly turn = new Float32Array(9);
   private readonly drawOff = new Float32Array(4);
 
+  /** True when at least one felled tree is currently tipping or lying on the ground. */
+  get any(): boolean { return this.parts.length > 0; }
+
   /** `reserve` makes the shared quad index buffer long enough for a mesh of that many quads. */
   constructor(private readonly gl: WebGL2RenderingContext, private readonly quadIndex: WebGLBuffer,
     private readonly reserve: (quads: number) => void) {}

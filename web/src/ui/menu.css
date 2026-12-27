@@ -21,8 +21,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: radial-gradient(ellipse at center, rgba(10, 12, 18, 0.35), rgba(10, 12, 18, 0.7));
-  backdrop-filter: blur(3px);
+  background: radial-gradient(ellipse at center, rgba(10, 12, 18, 0.52), rgba(10, 12, 18, 0.82));
 }
 
 #menu .panel {
@@ -223,22 +222,20 @@
   overflow-y: auto;
 }
 
-/* While the menu is open, keep background HUD elements hidden so they never bleed through over menu text or links;
+/* While the menu is open, hide background HUD elements so they never bleed through or composite behind menu text;
    on the Settings preview page, keep only the crosshair and vignette visible so view/comfort changes show live. */
 body:has(#menu:not(.hidden):not(.previewing)) #hud {
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 
 body:has(#menu.previewing:not(.hidden)) :is(#hud-top, #hud-left, #hotbar, #toasts, .key-prompt) {
-  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
-/* While settings show, the dim and blur go so changes show on the game behind (the panel stays where it is). */
+/* While settings show, the dim goes so changes show on the game behind (the panel stays where it is). */
 #menu.previewing {
   background: none;
-  backdrop-filter: none;
 }
 
 /* Narrow windows: the side column becomes a header above the page. */

@@ -158,6 +158,7 @@ export class QualityPanel {
 function changed(from: Rung, to: Rung): string {
   const parts: string[] = [];
   if (from.glow !== to.glow || from.shadows !== to.shadows) parts.push(to.glow ? 'glow and sun shadows are on' : 'glow and sun shadows are off');
+  if (to.grass !== undefined && from.grass !== to.grass) parts.push(`grass is ${['off', 'low', 'full'][to.grass]}`);
   if (from.scale !== to.scale) parts.push(`the picture is ${to.scale}% sharp`);
   return parts.join(' and ') || 'nothing changed';
 }

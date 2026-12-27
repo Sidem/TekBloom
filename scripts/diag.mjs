@@ -129,7 +129,7 @@ function verdicts({ file, clean, usual, slow, causes, gpu, events }) {
   }
   if (REFERENCE.mathMs && speed.before?.mathMs > REFERENCE.mathMs * 2) said.push(`The processor is ${f1(speed.before.mathMs / REFERENCE.mathMs)} times slower than the development machine.`);
   if (REFERENCE.copyMs && speed.before?.copyMs > REFERENCE.copyMs * 2.5) said.push(`Memory copies are ${f1(speed.before.copyMs / REFERENCE.copyMs)} times slower than on the development machine.`);
-  if (machine.battery && !machine.battery.charging) said.push(`On battery (${machine.battery.percent}%): laptops and browsers slow down then. Ask for a recording while plugged in.`);
+  if (machine.battery && typeof machine.battery.percent === 'number' && !machine.battery.charging) said.push(`On battery (${machine.battery.percent}%): laptops and browsers slow down then. Ask for a recording while plugged in.`);
   const loads = events.filter((e) => e.kind === 'processor load' && ['serious', 'critical'].includes(e.state));
   if (loads.length) said.push(`The whole computer's processor was under ${loads.at(-1).state} load at times: ask what else was running.`);
   if (events.some((e) => e.kind === 'graphics lost')) said.push('The browser lost the graphics card during play: a driver crash or too little graphics memory.');

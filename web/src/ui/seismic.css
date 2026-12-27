@@ -193,8 +193,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(8, 11, 18, 0.78);
-  backdrop-filter: blur(2px);
+  background: rgba(8, 11, 18, 0.84);
   color: #fca5a5;
   font: 600 14px var(--font);
   text-align: center;

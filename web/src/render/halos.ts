@@ -67,6 +67,22 @@ void main() {
   o_color = vec4(v_colour.rgb * glow * v_colour.a * u_level * fade * open, 1.0);
 }`;
 
+const fragFast = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 v_corner;
+in vec4 v_colour;
+in float v_dist;
+uniform float u_level;
+uniform vec2 u_fog;
+out vec4 o_color;
+void main() {
+  float r2 = dot(v_corner, v_corner);
+  if (r2 > 1.0) discard;
+  float glow = exp(-r2 * 4.5) * (1.0 - r2) + exp(-r2 * 26.0) * 0.6;
+  float fade = 1.0 - smoothstep(u_fog.x, u_fog.y, v_dist);
+  o_color = vec4(v_colour.rgb * glow * v_colour.a * u_level * fade, 1.0);
+}`;
+
 /** How strong halos are by day and at night. */
 const DAY_LEVEL = 0.22;
 const NIGHT_LEVEL = 0.85;
@@ -74,6 +90,8 @@ const NIGHT_LEVEL = 0.85;
 export class HaloPipeline {
   private readonly prog: WebGLProgram;
   private readonly u;
+  private readonly fastProg: WebGLProgram;
+  private readonly fastU;
   private readonly vao: WebGLVertexArrayObject;
   private readonly instances: WebGLBuffer;
   private strideFloats = 0;
@@ -81,6 +99,8 @@ export class HaloPipeline {
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.prog = createProgram(gl, vert, frag);
     this.u = uniforms(gl, this.prog, ['u_view', 'u_proj', 'u_depth', 'u_level', 'u_fog'] as const);
+    this.fastProg = createProgram(gl, vert, fragFast);
+    this.fastU = uniforms(gl, this.fastProg, ['u_view', 'u_proj', 'u_level', 'u_fog'] as const);
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()!);
@@ -95,9 +115,9 @@ export class HaloPipeline {
     gl.bindVertexArray(null);
   }
 
-  /** Draws `count` halos of `floats` floats each from `halos` (a view into wasm memory) over the scene whose resolved
-   *  depth is `depthTex`. Returns the draw calls made. */
-  draw(depthTex: WebGLTexture, view: Float32Array, proj: Float32Array, sky: Sky, fog: [number, number], halos: Float32Array, count: number, floats: number): number {
+  /** Draws `count` halos of `floats` floats each from `halos`. When `depthTex` is provided, uses soft depth-fade
+   *  occlusion; when null (no depth resolve needed), uses hardware depth test so lamps don't force an MSAA depth blit. */
+  draw(depthTex: WebGLTexture | null, view: Float32Array, proj: Float32Array, sky: Sky, fog: [number, number], halos: Float32Array, count: number, floats: number): number {
     if (count === 0) return 0;
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
@@ -108,21 +128,33 @@ export class HaloPipeline {
       gl.vertexAttribPointer(1, 4, gl.FLOAT, false, floats * 4, 0);
       gl.vertexAttribPointer(2, 4, gl.FLOAT, false, floats * 4, 16);
     }
-    gl.useProgram(this.prog);
-    gl.uniformMatrix4fv(this.u.u_view, false, view);
-    gl.uniformMatrix4fv(this.u.u_proj, false, proj);
-    gl.activeTexture(gl.TEXTURE0 + DEPTH_UNIT);
-    gl.bindTexture(gl.TEXTURE_2D, depthTex);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(this.u.u_depth, DEPTH_UNIT);
-    gl.uniform1f(this.u.u_level, DAY_LEVEL + (NIGHT_LEVEL - DAY_LEVEL) * (1 - sky.day));
-    gl.uniform2f(this.u.u_fog, fog[0], fog[1]);
+    const level = DAY_LEVEL + (NIGHT_LEVEL - DAY_LEVEL) * (1 - sky.day);
+    if (depthTex) {
+      gl.useProgram(this.prog);
+      gl.uniformMatrix4fv(this.u.u_view, false, view);
+      gl.uniformMatrix4fv(this.u.u_proj, false, proj);
+      gl.activeTexture(gl.TEXTURE0 + DEPTH_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, depthTex);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(this.u.u_depth, DEPTH_UNIT);
+      gl.uniform1f(this.u.u_level, level);
+      gl.uniform2f(this.u.u_fog, fog[0], fog[1]);
+      gl.disable(gl.DEPTH_TEST);
+    } else {
+      gl.useProgram(this.fastProg);
+      gl.uniformMatrix4fv(this.fastU.u_view, false, view);
+      gl.uniformMatrix4fv(this.fastU.u_proj, false, proj);
+      gl.uniform1f(this.fastU.u_level, level);
+      gl.uniform2f(this.fastU.u_fog, fog[0], fog[1]);
+      gl.enable(gl.DEPTH_TEST);
+    }
+    gl.depthMask(false);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); // alpha says what blooms (post-glsl.ts): keep it
-    gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     gl.bindVertexArray(null);
+    gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
     gl.disable(gl.BLEND);

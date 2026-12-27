@@ -29,9 +29,13 @@ interface Targets {
   levels: Level[];
 }
 
+/** Colour format + MSAA choices cached per renderbuffer format (`samples.get(fmt)` holds supported counts descending). */
+const HIGH_RES_PIXELS = 2_200_000;
+
 export class PostPass {
   private readonly hdr: number;
-  private readonly samples = new Map<number, number>();
+  private readonly hdrRgb: number;
+  private readonly samples = new Map<number, Int32Array>();
   private readonly down;
   private readonly up;
   private readonly composite;
@@ -43,10 +47,13 @@ export class PostPass {
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     // Float colour targets need this (every desktop GPU has it); without it the picture is 8-bit and can't bloom past white.
-    this.hdr = gl.getExtension('EXT_color_buffer_float') ? gl.RGBA16F : gl.RGBA8;
-    for (const format of [this.hdr, gl.RGBA8]) {
-      const most = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) as Int32Array | null;
-      this.samples.set(format, Math.min(4, most && most.length > 0 ? most[0] : 0));
+    const hasFloat = !!gl.getExtension('EXT_color_buffer_float');
+    this.hdr = hasFloat ? gl.RGBA16F : gl.RGBA8;
+    // Half-bandwidth 32-bit float target for linear-light without bloom (no alpha bloom mask needed).
+    this.hdrRgb = hasFloat ? gl.R11F_G11F_B10F : gl.RGBA8;
+    for (const format of [this.hdr, this.hdrRgb, gl.RGBA8]) {
+      const list = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) as Int32Array | null;
+      this.samples.set(format, list ?? new Int32Array(0));
     }
     const prog = (frag: string, names: readonly string[]) => {
       const p = createProgram(gl, FULL_VERT, frag);
@@ -58,10 +65,20 @@ export class PostPass {
     this.vao = gl.createVertexArray()!; // the full-screen triangle comes from gl_VertexID
   }
 
-  /** Binds the scene's target, `w` × `h`, multisampled if `msaa`, in float if `hdr`; the caller sets the
-   *  viewport and clears. */
-  begin(w: number, h: number, msaa: boolean, hdr: boolean): void {
-    const format = hdr ? this.hdr : this.gl.RGBA8, samples = msaa ? this.samples.get(format)! : 0;
+  /** Picks a supported MSAA count up to `cap`: 2× on HiDPI/float targets (half the resolve bandwidth), 4× otherwise. */
+  private sampleCount(format: number, cap: number): number {
+    const list = this.samples.get(format);
+    if (!list || list.length === 0) return 0;
+    for (let i = 0; i < list.length; i++) if (list[i] <= cap) return list[i];
+    return Math.min(4, list[list.length - 1]);
+  }
+
+  /** Binds the scene's target, `w` × `h`, multisampled if `msaa`, in float if `hdr` (`needAlpha` for bloom mask);
+   *  the caller sets the viewport and clears. */
+  begin(w: number, h: number, msaa: boolean, hdr: boolean, needAlpha = hdr): void {
+    const format = hdr ? (needAlpha ? this.hdr : this.hdrRgb) : this.gl.RGBA8;
+    const cap = hdr || w * h > HIGH_RES_PIXELS ? 2 : 4;
+    const samples = msaa ? this.sampleCount(format, cap) : 0;
     const t = this.targets;
     if (!t || t.w !== w || t.h !== h || t.format !== format || t.samples !== samples) {
       this.release();

@@ -32,7 +32,7 @@ use super::lab::Lab;
 use super::laser::LOSS_DIVISOR;
 use super::miner::Miner;
 use super::pipes::{Part, Pipework};
-use super::pole::{dist2, hang_cable, linked, nearest_of, Pole};
+use super::pole::{dist2, hang_cable, linked, Pole};
 use super::power_mix::{Mix, SOURCES};
 use super::process::{run_hydro, run_rectenna, run_renewables, Kinds, Processor};
 use super::quarry::Quarry;
@@ -116,12 +116,22 @@ impl Power {
         let n = poles.len();
         let mut parent: Vec<u32> = (0..n as u32).collect();
         let mut wires = hooked.pairs.clone();
-        for i in 0..n {
-            for j in i + 1..n {
-                if (poles[i].is_cable() || poles[j].is_cable()) && linked(&poles[i], &poles[j]) {
-                    wires.push((i as u32, j as u32));
+        // Most factories have few or no cables: collect them once so non-cable poles never pay O(P²) / O(M·P).
+        let cables: Vec<usize> = poles.iter().enumerate().filter_map(|(i, p)| p.is_cable().then_some(i)).collect();
+        if !cables.is_empty() {
+            let mut cable_wires = Vec::new();
+            for &ci in &cables {
+                for j in 0..n {
+                    if j == ci || (j < ci && poles[j].is_cable()) {
+                        continue;
+                    }
+                    if linked(&poles[ci], &poles[j]) {
+                        cable_wires.push((ci.min(j) as u32, ci.max(j) as u32));
+                    }
                 }
             }
+            cable_wires.sort_unstable();
+            wires.extend(cable_wires);
         }
         for &(i, j) in &wires {
             if poles[i as usize].is_conducting() && poles[j as usize].is_conducting() {
@@ -134,7 +144,21 @@ impl Power {
         let wired = |pos: IVec3| {
             hooked.by_target.get(&pos).copied().filter(|&p| live(&pos) && poles[p as usize].is_conducting())
         };
-        let hang = |pos: IVec3| wired(pos).or_else(|| nearest_of(poles, pos, true).filter(|_| live(&pos)));
+        let nearest_cable = |pos: IVec3| -> Option<u32> {
+            if cables.is_empty() {
+                return None;
+            }
+            let mut best: Option<(i32, u32)> = None;
+            for &i in &cables {
+                let p = &poles[i];
+                let d = dist2(p.pos, pos);
+                if d <= p.stats().reach * p.stats().reach && best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, i as u32));
+                }
+            }
+            best.map(|b| b.1)
+        };
+        let hang = |pos: IVec3| wired(pos).or_else(|| nearest_cable(pos).filter(|_| live(&pos)));
         let belt_pole: Vec<Option<u32>> =
             belts.iter().map(|b| b.shape.is_power().then(|| hang(b.pos)).flatten()).collect();
         let bp = belt_bridges(belts, routers, &belt_pole);
@@ -147,7 +171,7 @@ impl Power {
         let process_pole: Vec<Option<u32>> = processors
             .iter()
             .map(|p| match takes_pole(p) && live(&p.pos) {
-                true => wired(p.pos).or_else(|| hang_cable(poles, &p.cells())),
+                true => wired(p.pos).or_else(|| if cables.is_empty() { None } else { hang_cable(poles, &p.cells()) }),
                 false => None,
             })
             .collect();

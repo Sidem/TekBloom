@@ -99,9 +99,8 @@
 .gr-hud-chip {
   padding: 4px 9px;
   border-radius: 7px;
-  background: rgba(10, 14, 21, 0.84);
+  background: rgba(10, 14, 21, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(4px);
   font: 600 11px var(--mono);
   color: #e5e7eb;
   white-space: nowrap;

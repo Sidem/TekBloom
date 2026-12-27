@@ -61,7 +61,7 @@ impl World {
             for nb in streaming::chunks_around(p, 1) {
                 if self.chunks.contains_key(&nb) {
                     self.dirty.insert(nb);
-                    if remesh_now {
+                    if remesh_now && nb == c {
                         self.remesh(nb);
                     }
                 }

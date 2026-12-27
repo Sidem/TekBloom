@@ -297,6 +297,8 @@ async function main(): Promise<void> {
   // ---- frame loop
   let last = performance.now();
   let lastFrame = last;
+  let lastRender = -Infinity;
+  let lastCanvasSize = '';
   let lastSlot = game.selected_slot();
   let wasReady = false;
 
@@ -451,84 +453,62 @@ async function main(): Promise<void> {
       wasReady = ready;
     }
 
-    views.frame();
-    scope.update();
-    const hasTarget = game.has_target();
-    signFaces.update();
-    const eye: [number, number, number] = [game.eye_x(), game.eye_y(), game.eye_z()];
-    // Poll grass cells before taking zero-copy views into wasm.memory.buffer, since `grass_cells()` can grow wasm memory.
-    renderer.pollGrass(eye, now);
-    diag.log.lap(STAGE.scenery);
-    renderer.render({
-      eye,
-      yaw: game.camera_yaw(),
-      pitch: game.camera_pitch(),
-      target: hasTarget ? [game.target_x(), game.target_y(), game.target_z()] : null,
-      targetFit: !hasTarget ? [] : Array.from(game.target_fit()),
-      targetCorners: !hasTarget ? [] : Array.from(game.target_corners()),
-      selectedItem: Array.from(game.selected_item_box()),
-      mineProgress: game.mine_progress(),
-      time: game.sun_time(),
-      days: game.day_number() - 1 + game.time_of_day(),
-      weather: weatherNow(now),
-      wind,
-      seasonFoliage, seasonGround,
-      lineCells: game.line_cells(),
-      quarryBoxes: quarryPanel.quarryBox() ?? game.placement_box(),
-      cracks: game.quarry_cracks(),
-      chopMark: game.chop_mark_at(),
-      underwater: game.eye_in_water(),
-      satellites: game.sky_satellites(),
-      // Zero-copy views into `wasm.memory.buffer` come last so no earlier wasm allocation in this frame can detach them.
-      ...boxViews(game, wasm.memory, instanceFloats),
-      held: new Float32Array(wasm.memory.buffer, game.held_light_ptr(), game.held_light_count() * 4),
-      halos: new Float32Array(wasm.memory.buffer, game.halo_ptr(), game.halo_count() * game.halo_floats()),
-      haloCount: game.halo_count(),
-      haloFloats: game.halo_floats(),
-      fire: new Float32Array(wasm.memory.buffer, game.fire_ptr(), game.fire_count() * game.fire_floats()),
-      fireCount: game.fire_count(),
-      fireFloats: game.fire_floats(),
-      smoke: new Uint32Array(wasm.memory.buffer, game.smoke_ptr(), game.smoke_count() * game.smoke_floats()),
-      smokeCount: game.smoke_count(),
-      smokeFloats: game.smoke_floats(),
-      smokePhase: game.smoke_phase(),
-      renderTime: game.render_time(),
-    });
-    diag.log.lap(STAGE.draw);
-    recorder?.onGameFrame(now);
-    vignette.update(dt, game.camera_yaw(), game.camera_pitch(), game.eye_x(), game.eye_y(), game.eye_z());
-    xray.update();
-    rest.update();
-    hunger.update();
-    const labels = new Float32Array(wasm.memory.buffer, game.label_ptr(), game.label_count() * 4);
-    nameTags.update(labels, game.label_count(), renderer, (id) => coop?.name(id));
-
-    frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
-    qualityPanel.update(now, frameMs, ready && !menu.isOpen && !panelOpen() && !document.hidden);
-    hud.update(now, { frames, frameMs, workMs: stream.ms, ...renderer.stats });
-    speedrunOverlay.update();
-    if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) {
-      speedrunPanel.refresh();
-      recorderPanel.refresh();
+    const inPanel = panelOpen(), hideHud = menu.isOpen && !menu.previewing;
+    const canvasSize = `${canvas.clientWidth}x${canvas.clientHeight}`;
+    const renderGap = !ready || menu.previewing || (!menu.isOpen && !inPanel) || canvasSize !== lastCanvasSize ? 0 : menu.isOpen ? 250 : 67;
+    if (now - lastRender >= renderGap) {
+      lastRender = now; lastCanvasSize = canvasSize;
+      views.frame(); scope.update(); signFaces.update();
+      const hasTarget = game.has_target();
+      const eye: [number, number, number] = [game.eye_x(), game.eye_y(), game.eye_z()];
+      // Poll grass cells before taking zero-copy views into wasm.memory.buffer, since `grass_cells()` can grow wasm memory.
+      renderer.pollGrass(eye, now);
+      diag.log.lap(STAGE.scenery);
+      renderer.render({
+        eye, yaw: game.camera_yaw(), pitch: game.camera_pitch(),
+        target: hasTarget ? [game.target_x(), game.target_y(), game.target_z()] : null,
+        targetFit: !hasTarget ? [] : Array.from(game.target_fit()),
+        targetCorners: !hasTarget ? [] : Array.from(game.target_corners()),
+        selectedItem: Array.from(game.selected_item_box()), mineProgress: game.mine_progress(),
+        time: game.sun_time(), days: game.day_number() - 1 + game.time_of_day(),
+        weather: weatherNow(now), wind, seasonFoliage, seasonGround,
+        lineCells: game.line_cells(), quarryBoxes: quarryPanel.quarryBox() ?? game.placement_box(),
+        cracks: game.quarry_cracks(), chopMark: game.chop_mark_at(),
+        underwater: game.eye_in_water(), satellites: game.sky_satellites(),
+        // Zero-copy views into `wasm.memory.buffer` come last so no earlier wasm allocation in this frame can detach them.
+        ...boxViews(game, wasm.memory, instanceFloats),
+        held: new Float32Array(wasm.memory.buffer, game.held_light_ptr(), game.held_light_count() * 4),
+        halos: new Float32Array(wasm.memory.buffer, game.halo_ptr(), game.halo_count() * game.halo_floats()),
+        haloCount: game.halo_count(), haloFloats: game.halo_floats(),
+        fire: new Float32Array(wasm.memory.buffer, game.fire_ptr(), game.fire_count() * game.fire_floats()),
+        fireCount: game.fire_count(), fireFloats: game.fire_floats(),
+        smoke: new Uint32Array(wasm.memory.buffer, game.smoke_ptr(), game.smoke_count() * game.smoke_floats()),
+        smokeCount: game.smoke_count(), smokeFloats: game.smoke_floats(), smokePhase: game.smoke_phase(),
+        renderTime: game.render_time(),
+      });
+      diag.log.lap(STAGE.draw);
+      recorder?.onGameFrame(now);
+    } else {
+      diag.log.lap(STAGE.scenery); diag.log.lap(STAGE.draw);
     }
-    inventory.update(); // and the machine panel shown in it
-    logicPanel.update();
-    benchPanel.update();
-    graderPanel.update();
-    quarryPanel.update();
-    research.update(now);
-    codex.update();
-    analytics.update(now);
-    hints.update();
-    questHud.update();
-    questJournal.update();
-    void library.sync();
-    todo.update();
-    planCard.update(now);
-    craftQueue.update();
-    prospect.update();
+    frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
+    qualityPanel.update(now, frameMs, ready && !menu.isOpen && !inPanel && !document.hidden);
+    if (!hideHud) {
+      vignette.update(dt, game.camera_yaw(), game.camera_pitch(), game.eye_x(), game.eye_y(), game.eye_z());
+      xray.update(); rest.update(); hunger.update();
+      const labels = new Float32Array(wasm.memory.buffer, game.label_ptr(), game.label_count() * 4);
+      nameTags.update(labels, game.label_count(), renderer, (id) => coop?.name(id));
+      hud.update(now, { frames, frameMs, workMs: stream.ms, ...renderer.stats });
+      speedrunOverlay.update(); hints.update(); questHud.update(); todo.update();
+      planCard.update(now); craftQueue.update(); prospect.update();
+    }
+    if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) {
+      speedrunPanel.refresh(); recorderPanel.refresh();
+    }
+    inventory.update(); logicPanel.update(); benchPanel.update(); graderPanel.update(); quarryPanel.update();
+    research.update(now); codex.update(); analytics.update(now); questJournal.update(); void library.sync();
     diag.log.lap(STAGE.interface);
-    minimap.update(now);
+    if (!hideHud && !worldMap.isOpen) minimap.update(now);
     worldMap.update(now);
     diag.log.lap(STAGE.maps);
     playerList.update(coop, input.held('Tab'), now);

@@ -28,7 +28,7 @@ type Location = WebGLUniformLocation | null;
 interface MaterialUniforms { mat: Location; tier: Location; status: Location; dye: Location; sent: number }
 type Uniforms = { u_mesh: Location; u_round: Location; u_offset: Location };
 type Vec3 = readonly [number, number, number];
-interface Batch { vao: WebGLVertexArrayObject; instances: WebGLBuffer }
+interface Batch { vao: WebGLVertexArrayObject; instances: WebGLBuffer; cap: number }
 /** `source` waits for the first far view of a complex mesh, which turns it into `far`. */
 interface Geometry {
   buffer: WebGLBuffer; index: WebGLBuffer; verts: number;
@@ -168,13 +168,18 @@ export class HybridMeshes {
       gl.vertexAttribDivisor(loc, 1);
     }
     gl.bindVertexArray(null);
-    return { vao, instances };
+    return { vao, instances, cap: 0 };
   }
 
   private upload(batch: Batch, records: MeshRecords, usage: number): void {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
-    gl.bufferData(gl.ARRAY_BUFFER, records.words, usage, 0, records.length);
+    if (usage === gl.STATIC_DRAW && records.length <= batch.cap) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, records.words, 0, records.length);
+    } else {
+      gl.bufferData(gl.ARRAY_BUFFER, records.words, usage, 0, records.length);
+      batch.cap = records.length;
+    }
   }
 
   upsert(key: number, origin: Vec3, bounds: ArrayLike<number>, records: Float32Array, count: number): void {
