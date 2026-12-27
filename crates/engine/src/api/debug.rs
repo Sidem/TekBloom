@@ -180,6 +180,10 @@ impl Game {
     /// Fast-forwards `seconds` of game time (rounded to whole ticks) and discards the sounds it makes.
     /// Does not inflate recorded real-time play seconds (`play_ticks`).
     pub fn skip_time(&mut self, seconds: f64) {
+        // A jump ahead (the console, tests, scenes) means it: the first evening does not wait for a torch then.
+        if seconds > 1.0 {
+            self.sim.first_day = Default::default();
+        }
         let pending = std::mem::take(&mut self.sounds);
         let saved_play = self.play_ticks;
         self.run_ticks((seconds.max(0.0) * TICK_RATE as f64).round() as u32);

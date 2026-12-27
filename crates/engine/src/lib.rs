@@ -69,8 +69,10 @@ mod ghost_build;
 mod ghost_mode;
 mod ghost_models;
 mod ghosts;
+mod glance;
 mod grab;
 mod grass_sweep;
+mod guide_target;
 mod halos;
 mod hand_waste;
 mod held_light;
@@ -102,6 +104,7 @@ mod mode;
 mod need_lesson;
 mod net;
 mod net_preview;
+mod night_path;
 mod noise;
 mod offhand;
 mod opening;
@@ -157,6 +160,7 @@ mod tools;
 mod town_preview;
 mod townsfolk;
 mod train_tools;
+mod tutorial;
 mod up;
 mod upgrade_aim;
 mod upgrade_lesson;
@@ -216,6 +220,8 @@ pub struct Game {
     accumulator: f64,
     /// Real-time gameplay ticks played in this world (excludes extra accelerated sleep ticks; `save.rs`, `api/save.rs`).
     play_ticks: u64,
+    /// When each milestone was reached on that clock: (its index, `play_ticks`), in the order reached (saved from 131).
+    milestone_play: Vec<(u8, u64)>,
     /// The console's time speed (`frame.rs`, `set_time_speed`): extra ticks run silently each frame.
     fast: frame::FastTime,
     /// Lying down and this machine's rest pace (`rest/hands.rs`).
@@ -256,6 +262,7 @@ pub struct Game {
     mine_hold: Option<block::MineKind>,
     /// The grown tree's trunk under the crosshair, by the block aimed at (`interaction/chop.rs`).
     chop: Option<(IVec3, crate::sim::Trunk)>,
+    chop_hits: interaction::ChopHits,
     mine_cooldown: f32,
     using: bool,
     /// This press of the use button has done its one thing (`spend_use`): it counts as up until it is released.
@@ -318,6 +325,9 @@ pub struct Game {
     packed: box_pack::Packed,
     /// This frame's halos round light-giving blocks (`halos.rs`), `halos::HALO_FLOATS` each.
     halos: Vec<f32>,
+    /// The lights along the way to bed, and the camera showing places (`night_path.rs`, `glance.rs`).
+    night_path: night_path::NightPath,
+    glance: glance::Glance,
     /// Smoke stream history tracker and this frame's packed GPU emitters (`factory/smoke.rs`).
     smoke: factory::smoke::SmokeTrack,
     /// This frame's fire emitters and active flamethrower jets (`fire_view.rs`).
@@ -352,6 +362,8 @@ pub struct Game {
     copper_patch: std::cell::OnceCell<Option<IVec3>>,
     /// Currently tracked or pinned quest on the HUD (`api/quests.rs`), so map & build-menu highlights match; never saved.
     tracked_quest: Option<usize>,
+    /// The panel the host shows over the world (`guide_target.rs`); never saved.
+    open_panel: Option<guide_target::OpenPanel>,
     /// Which town buildings stand complete (`town_preview.rs`); never saved.
     standing: town_preview::Standing,
     /// The map pins of the file this world was read from (`save/notes.rs`), for the host to take over.
@@ -417,6 +429,7 @@ impl Game {
             spawn,
             accumulator: 0.0,
             play_ticks: 0,
+            milestone_play: Vec::new(),
             fast: frame::FastTime::default(),
             rest_hands: Default::default(),
             forecast_memo: Default::default(),
@@ -439,6 +452,7 @@ impl Game {
             mine_progress: 0.0,
             mine_hold: None,
             chop: None,
+            chop_hits: Default::default(),
             mine_cooldown: 0.0,
             using: false,
             use_spent: false,
@@ -476,6 +490,8 @@ impl Game {
             instances: Vec::new(),
             packed: box_pack::Packed::default(),
             halos: Vec::new(),
+            night_path: Default::default(),
+            glance: Default::default(),
             smoke: factory::smoke::SmokeTrack::default(),
             fire_view: fire_view::FireView::default(),
             fruit_view: Default::default(),
@@ -493,6 +509,7 @@ impl Game {
             need: need_lesson::NeedWatch::default(),
             copper_patch: Default::default(),
             tracked_quest: None,
+            open_panel: None,
             standing: Default::default(),
             file_pins: Vec::new(),
             orbit_fx: orbit_fx::OrbitFx::default(),
@@ -519,54 +536,6 @@ impl Game {
 }
 
 impl Game {
-    /// Advances the game by one tick of exactly [`TICK`] seconds: every body, the local player's hands,
-    /// loose items, the grass sweep (`grass_sweep.rs`), then the core (a co-op client only through the tick the host
-    /// confirmed), then what
-    /// co-op peers see of the bodies and items (`net_tick`).
-    fn run_tick(&mut self) {
-        self.prev_eye = self.body().eye();
-        let feet = self.body().pos;
-        self.step_navigation();
-        self.update_jetpack();
-        self.update_drone_hands();
-        self.hold_rest();
-        self.step_bodies();
-        let step_dy = std::mem::take(&mut self.body_mut().step_delta);
-        if step_dy.abs() > 1e-9 {
-            self.prev_eye.y += step_dy;
-            self.step_glide.add(step_dy);
-        }
-        self.update_movement_sounds(feet);
-        self.update_target();
-        self.update_mining(TICK as f32);
-        self.update_placing(TICK as f32);
-        self.update_left_hand(TICK as f32);
-        self.update_building();
-        self.update_gather();
-        self.step_blade();
-        self.step_rod();
-        self.body_mut().gesture = u8::from(self.mining) | (u8::from(self.using) << 1);
-
-        self.step_items();
-        self.sweep_grass();
-        self.sweep_ice();
-        if self.role.may_step(self.sim.tick) {
-            self.step_core();
-            self.play_ticks += 1;
-        }
-        self.net_tick();
-    }
-
-    /// One core tick (`Sim::step` applies its actions), the host's frame for it, then its events and the analytics.
-    fn step_core(&mut self) {
-        self.sim.step();
-        self.role.end_tick(&mut self.sim);
-        self.handle_sim_events();
-        self.analytics.record(&self.sim.factory);
-        self.watch_stalls();
-        self.watch_needs();
-    }
-
     /// Queues an action by the local player for the coming tick.
     fn act(&mut self, action: Action) {
         self.act_as(self.local, action);

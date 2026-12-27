@@ -131,10 +131,14 @@ function withStorage(initial, fn) {
 }
 
 test('the settings keep valid values and drop bad ones', () => {
-  withStorage({ 'opencraft.quality': '{"scale":75,"radius":7,"antialias":false,"softBlocks":false}' }, () => {
-    assert.deepEqual(new QualityStore().settings, { ...DEFAULTS, scale: 75, antialias: false, softBlocks: false });
+  withStorage({ 'opencraft.quality': '{"scale":75,"radius":7,"antialias":false,"softBlocks":true,"rev":1}' }, () => {
+    assert.deepEqual(new QualityStore().settings, { ...DEFAULTS, scale: 75, antialias: false, softBlocks: true });
   });
-  withStorage({ 'opencraft.quality': '{"softBlocks":"no"}' }, () => {
+  // An "on" stored while that was the default was nobody's choice.
+  withStorage({ 'opencraft.quality': '{"softBlocks":true}' }, () => {
+    assert.equal(new QualityStore().settings.softBlocks, false);
+  });
+  withStorage({ 'opencraft.quality': '{"softBlocks":"no","rev":1}' }, () => {
     assert.deepEqual(new QualityStore().settings, DEFAULTS);
   });
   withStorage({ 'opencraft.quality': 'not json' }, () => assert.deepEqual(new QualityStore().settings, DEFAULTS));

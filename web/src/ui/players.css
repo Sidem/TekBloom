@@ -19,13 +19,14 @@
 }
 
 .coop-notices {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  max-width: min(340px, calc(50vw - 180px));
+  flex-shrink: 0;
   display: grid;
   gap: 6px;
   justify-items: start;
+}
+
+.coop-notices:empty {
+  display: none;
 }
 
 .coop-notice {

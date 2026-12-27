@@ -1,0 +1,53 @@
+/* What is truly missing: the icons on a build-menu tile (craft-missing.ts), and on its card (craft-info.ts) the parts made
+   on the way and the "Still needed" line. */
+
+.craft-tile .craft-missing {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  display: flex;
+  gap: 2px;
+}
+
+.craft-tile .craft-missing canvas {
+  width: 18px;
+  height: 18px;
+  padding: 1px;
+  border-radius: 5px;
+  background: rgba(20, 8, 8, 0.85);
+  border: 1px solid #e05a4f;
+}
+
+.craft-info .craft-from {
+  width: 18px;
+  height: 18px;
+  margin: 0 2px;
+  vertical-align: -4px;
+}
+
+.craft-info .craft-input.make .craft-have {
+  color: #8fd0ff;
+}
+
+.craft-needed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 13px;
+}
+
+.craft-needed-head {
+  color: #ff8f80;
+  font-weight: 700;
+}
+
+.craft-needed-chip {
+  padding: 1px 7px 2px 3px;
+  border-radius: 7px;
+  border: 1px solid rgba(224, 90, 79, 0.6);
+  background: rgba(224, 90, 79, 0.16);
+}

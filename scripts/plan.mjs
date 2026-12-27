@@ -16,6 +16,7 @@ const VALID_TASK_STATUS = new Set(['next', 'queued', 'in_progress', 'paused', 'p
 const VALID_DECISION_STATUS = new Set(['active', 'superseded']);
 const VALID_QUESTION_STATUS = new Set(['open', 'resolved']);
 const TRACK_LABELS = {
+  beginner: 'Beginner Experience (Next)',
   food: 'Food & Farming (Next)',
   living: 'Living World & Feel',
   sea: 'Sea & Ships',

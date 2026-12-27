@@ -12,15 +12,19 @@ use std::fmt::Write;
 use wasm_bindgen::prelude::*;
 
 use crate::block::{self, COPPER_ORE};
-use crate::daytime::sun_time;
+use crate::daytime::{is_dark, sun_time};
 use crate::factory::DIRS;
 use crate::math::IVec3;
 use crate::prospect::READING_SCAN;
 use crate::quests::{
-    evaluate_quest, quest_completed_live, quest_goal_for, EvalContext, CHAPTERS, QUESTS, TORCH_QUEST_ID,
+    evaluate_quest, quest_completed_live, quest_goal_for, EvalContext, BED_QUEST_ID, CHAPTERS, QUESTS, TORCH_QUEST_ID,
 };
+use crate::sim::FirstDay;
 use crate::worldgen::compass;
 use crate::Game;
+
+/// The quests of a new world's first night, in order.
+const FIRST_NIGHT: [usize; 2] = [TORCH_QUEST_ID, BED_QUEST_ID];
 
 #[wasm_bindgen]
 impl Game {
@@ -61,11 +65,17 @@ impl Game {
         (0..QUESTS.len() as u32).filter(|&i| self.quest_is_done(i)).count() as u32
     }
 
-    /// First incomplete main quest index (`-1` when all main quests are done). Never silently overrides with a side
-    /// quest so pinning or tracking a main destination stays consistent across dusk.
+    /// First incomplete main quest index (`-1` when all main quests are done). From the first torch or grid to the first
+    /// morning of a new world the first night comes first (`FIRST_NIGHT`); after that those are side quests, which never
+    /// silently override the main line, so a tracked destination stays the same across dusk.
     pub fn quest_recommended(&self) -> i32 {
+        if self.sim.first_day == FirstDay::Fair {
+            if let Some(id) = FIRST_NIGHT.into_iter().find(|&i| !self.quest_is_done(i as u32)) {
+                return id as i32;
+            }
+        }
         (0..QUESTS.len() as u32)
-            .filter(|&i| i as usize != TORCH_QUEST_ID)
+            .filter(|&i| !FIRST_NIGHT.contains(&(i as usize)))
             .find(|&i| !self.quest_is_done(i))
             .map_or(-1, |i| i as i32)
     }
@@ -73,10 +83,10 @@ impl Game {
     /// Optional side quest to offer as a non-intrusive banner (`TORCH_QUEST_ID` on first dusk/night OR first descent
     /// underground when torches are still unlearned, else `-1`).
     pub fn quest_side_offer(&self) -> i32 {
-        if self.is_creative() || self.quest_is_done(TORCH_QUEST_ID as u32) {
+        if self.is_creative() || self.sim.first_day == FirstDay::Fair || self.quest_is_done(TORCH_QUEST_ID as u32) {
             return -1;
         }
-        let s = sun_time(self.sim.tick);
+        let s = sun_time(self.sim.cal());
         if s >= 0.65 || s < 0.25 || self.is_underground() {
             return TORCH_QUEST_ID as i32;
         }
@@ -232,6 +242,8 @@ impl Game {
             player_pos: self.body().pos.floor(),
             selected_pole: self.selected_pole(),
             copper_patch: self.starter_copper_patch(),
+            dark: is_dark(self.sim.cal()),
+            lying: self.sim.rest.of(self.local).is_some(),
             stock: Default::default(),
         }
     }

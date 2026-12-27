@@ -70,7 +70,7 @@ impl Sim {
         let id = self.world.block_anywhere_or_generate(pos);
         let def = block::def(id);
         // A grown tree is felled whole, never a block at a time (`sim/felling.rs`).
-        if id == AIR || def.break_time < 0.0 || block::is_tree_wood(id) {
+        if id == AIR || def.break_time < 0.0 || block::is_tree_wood(id) || self.yard_keeps(pos) {
             return None;
         }
         // A rope comes up as a whole strand (`action/rope.rs`).

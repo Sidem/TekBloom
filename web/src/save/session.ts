@@ -199,6 +199,7 @@ export function message(err: unknown): string {
 
 /** A world that was never saved starts from its seed, in the mode it was made with (normal: with the opening scene). */
 function freshGame(meta: WorldMeta, viewRadius: number): Game {
+  if (meta.tutorial) return Game.new_tutorial(viewRadius);
   return meta.creative ? Game.new_creative(meta.seed, viewRadius) : Game.new_normal(meta.seed, viewRadius);
 }
 

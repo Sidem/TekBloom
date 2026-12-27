@@ -126,6 +126,7 @@ fn farm_scale_channel_preview_grader_soil_pad_and_optional_stove_sensor() {
 /// 4. Silo storage vs enclosed heated greenhouse, 5. Distributed 1p/4p kitchen with personal drone fetch.
 #[test]
 fn farm_scale_five_district_fixtures_and_silo_winter_accounting() {
+    let _eat = crate::food::tests::eating();
     // --- Case 1: Temperate harbour city, crops only (Wheat + Potatoes + Soybeans over 36-day year) ---
     let climate = Climate::of(0, 0);
     let harb_stage1_day_kcal: u64 = food_need(HARBOUR, 1, |_| true).iter().sum::<u64>() * 20;

@@ -156,6 +156,8 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         g.sim.quests.write_state(&mut tail_w);
         g.sim.factory.dispatch.write_state(&mut tail_w);
         g.sim.pickup.write_state(&mut tail_w);
+        tail_w.u64(g.sim.held);
+        tail_w.u8(g.sim.first_day as u8);
         let mut core_w = ByteWriter::default();
         g.sim.write_state(&mut core_w);
         let core_at = v3.windows(core_w.bytes.len()).position(|b| b == core_w.bytes.as_slice()).expect("core bytes");
@@ -248,8 +250,10 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     v2.extend_from_slice(&[0u8; 4 * 6]); // 4 extra empty output slots (12 total)
     v2.extend_from_slice(&v3[out_end..magic_at]);
     v2.extend_from_slice(&w_v2.bytes);
-    // Save 123 appended `play_ticks` (8 bytes) after loose items; save 92 ended right after loose items.
-    v2.extend_from_slice(&v3[magic_at + w_v3.bytes.len()..v3.len() - 8]);
+    // Save 123 appended `play_ticks` (8 bytes) after loose items and 131 the milestones on that clock; save 92 ended right
+    // after loose items.
+    let timed = 8 + 4 + 9 * g.sim.milestones.reached_count() as usize;
+    v2.extend_from_slice(&v3[magic_at + w_v3.bytes.len()..v3.len() - timed]);
     v2.drain(28..32); // save 130 added the `extras` generator layer to the header
 
     let loaded = Game::from_save(&v2, 3).expect("legacy v2 grader save loads cleanly");

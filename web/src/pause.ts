@@ -40,7 +40,8 @@ export function wirePause(parts: PauseParts): () => void {
   const showWorldInfo = () => {
     const range = viewRadius() === DEFAULT_RADIUS ? '' : ` · render distance ${viewRadius()}`;
     const time = `Day ${game.day_number()}, ${clock(game.time_of_day())}`;
-    menu.world(meta.name, `${time} · seed ${meta.seed}${terrain}${range}`);
+    const seed = meta.tutorial ? '' : ` · seed ${meta.seed}`;
+    menu.world(meta.name, `${time}${seed}${terrain}${range}`);
   };
   showWorldInfo();
   menu.opened(opened.restored);

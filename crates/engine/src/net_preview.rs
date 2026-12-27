@@ -50,7 +50,7 @@ impl Game {
         }
         let at = cells[0].0;
         let ground = self.sim.fish.ground_at(self.sim.world.generator(), at.x, at.z)?;
-        let stock = self.sim.fish.stock_kg(&ground, (self.sim.tick / DAY_TICKS) as u32);
+        let stock = self.sim.fish.stock_kg(&ground, (self.sim.cal() / DAY_TICKS) as u32);
         let mut card = ground_card(&ground, stock);
         card.yields = vec![day_catch(&ground, stock)];
         card.detail.clear();
@@ -61,7 +61,7 @@ impl Game {
     pub(crate) fn platform_card(&self, pos: IVec3) -> Option<String> {
         let (at, state, tone) = self.sim.factory.platform_at(pos)?;
         let ground = self.sim.fish.ground_at(self.sim.world.generator(), at.x, at.z)?;
-        let stock = self.sim.fish.stock_kg(&ground, (self.sim.tick / DAY_TICKS) as u32);
+        let stock = self.sim.fish.stock_kg(&ground, (self.sim.cal() / DAY_TICKS) as u32);
         let mut card = ground_card(&ground, stock);
         (card.state, card.tone) = (state.to_string(), tone);
         card.yields = vec![day_catch(&ground, stock)];

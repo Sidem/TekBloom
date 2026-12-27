@@ -27,6 +27,7 @@ export class EmptyHandSlot {
 
   constructor(private readonly game: Game) {
     this.root.append(h('span', 'key', '0'), handSvg());
+    this.root.dataset.guide = `hotbar:${game.hotbar_size()}`;
     this.root.title = 'Empty hands (0, scroll past 9, or press active slot number again)';
   }
 

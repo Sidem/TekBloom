@@ -17,7 +17,7 @@ pub mod achievements;
 pub mod data;
 mod puzzles;
 
-pub use achievements::ACHIEVEMENTS;
+pub use achievements::{shown_achievements, ACHIEVEMENTS};
 pub use data::{element_info, ELEMENTS, FORMS};
 pub use puzzles::Puzzles;
 

@@ -68,7 +68,7 @@ export class HomePanel {
       const { title, body } = tipParts(g.opening_text(step));
       const p = h('p', 'home-body');
       richText(p, body);
-      return [h('div', 'home-title', title || 'Getting started'), p];
+      return [h('div', 'home-title', title || g.opening_head()), p];
     }
     const qid = this.parts.trackedQuest ? this.parts.trackedQuest() : g.quest_recommended();
     if (!g.is_creative() && qid >= 0) {
@@ -95,7 +95,7 @@ export class HomePanel {
     const { title, body } = tipParts(text);
     const p = h('p', 'home-body');
     richText(p, body);
-    return [h('div', 'home-title', lesson ? g.lesson_head() : title || (food >= 0 ? 'Home & food' : 'Next tip')), p];
+    return [h('div', 'home-title', lesson ? g.lesson_head() : title || (food >= 0 ? 'Home' : 'Next tip')), p];
   }
 
   private research(): HTMLElement {

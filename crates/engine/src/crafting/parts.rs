@@ -5,7 +5,9 @@
 use crate::inventory::Inventory;
 use crate::item::ItemId;
 use crate::recipes::content::content;
+use crate::recipes::RECIPES;
 use crate::research::Research;
+use crate::settlements::gear_cost;
 
 use super::planner::Planner;
 
@@ -46,6 +48,52 @@ pub fn parts_for(
         p.need(item, n, 0);
     }
     Parts { fetch, short: p.short.unwrap_or_default() }
+}
+
+/// How one input of a recipe stands: in the pack, made on the way from what is in the pack, or not to be had.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InputState {
+    InPack = 0,
+    Makeable = 1,
+    Missing = 2,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Input {
+    pub item: ItemId,
+    pub need: u32,
+    pub state: InputState,
+    /// What a makeable input is made from (the first thing its crafts take from the pack).
+    pub from: ItemId,
+}
+
+/// The inputs of one craft of `recipe` and what is truly missing for it, in things no hand recipe makes: with ingots but
+/// no stone, plates and rods are makeable and only the stone is short.
+pub fn inputs_for(inv: &Inventory, research: &Research, half: bool, recipe: u16) -> (Vec<Input>, Vec<(ItemId, u32)>) {
+    let Some(r) = RECIPES.get(recipe as usize) else { return (Vec::new(), Vec::new()) };
+    let mut p = Planner::new(inv, research, half, None);
+    p.short = Some(Vec::new());
+    let mut inputs = Vec::new();
+    for (item, need) in gear_cost(r, half) {
+        let (short, steps, used) = (total(p.short.as_deref()), p.steps.len(), p.used.clone());
+        p.need(item, need, 1);
+        let state = if total(p.short.as_deref()) > short {
+            InputState::Missing
+        } else if p.steps.len() > steps {
+            InputState::Makeable
+        } else {
+            InputState::InPack
+        };
+        let grew = |u: &&(ItemId, u32)| {
+            crate::wood::kinds(item).all(|k| k != u.0) && used.iter().find(|w| w.0 == u.0).map_or(0, |w| w.1) < u.1
+        };
+        inputs.push(Input { item, need, state, from: p.used.iter().find(grew).map_or(ItemId::NONE, |u| u.0) });
+    }
+    (inputs, p.short.unwrap_or_default())
+}
+
+fn total(short: Option<&[(ItemId, u32)]>) -> u32 {
+    short.unwrap_or_default().iter().map(|s| s.1).sum()
 }
 
 /// What making `list` from scratch takes out of the ground, the trees and the wells, most first.

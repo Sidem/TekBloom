@@ -6,7 +6,7 @@
 //! To add state: append its write at the end of `write_state` and its read, behind a new `SAVE_VERSION`, at the end
 //! of `read_state`.
 
-use super::{Away, BlockTimers, Felling, Fire, PlayerCore, Sim, WaterQueue};
+use super::{first_day::FirstDay, Away, BlockTimers, Felling, Fire, PlayerCore, Sim, WaterQueue};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::codex::Codex;
 use crate::crafting::CraftQueue;
@@ -88,6 +88,11 @@ impl Sim {
         self.quests.write_state(w);
         self.factory.dispatch.write_state(w);
         self.pickup.write_state(w);
+        w.u64(self.held);
+        w.u8(self.first_day as u8);
+        if let Some(t) = &self.tutorial {
+            t.write_state(w); // the mode says whether it is there
+        }
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -215,10 +220,21 @@ impl Sim {
             grants
         };
         self.quests = if r.version >= 126 { crate::quests::Quests::read_state(r)? } else { Default::default() };
+        if r.version < 131 {
+            // The first night was long ago there.
+            self.quests.mark(crate::quests::BED_QUEST_ID);
+        }
         if r.version >= 127 {
             self.factory.dispatch = crate::factory::dispatch::Dispatch::read_state(r)?;
             self.pickup = crate::pickup::PickupFilter::read_state(r)?;
         }
+        (self.held, self.first_day) =
+            if r.version >= 131 { (r.u64()?, FirstDay::from_byte(r.u8()?)?) } else { Default::default() };
+        if self.held > self.tick {
+            return None;
+        }
+        self.tutorial =
+            if self.mode == Mode::Tutorial { Some(crate::tutorial::Tutorial::read_state(r)?) } else { None };
         if r.version < 128 {
             self.factory.pair_old_passes(&mut self.world);
         }

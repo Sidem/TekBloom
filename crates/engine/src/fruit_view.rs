@@ -49,12 +49,12 @@ impl Game {
         let world = &self.sim.world;
         let seed = world.generator().seed();
         let hut = crate::opening::hut_tree(self.sim.opening);
-        tree_crop(&self.sim.fruit, |p| world.block_anywhere(p).unwrap_or(AIR), pos, self.sim.tick, seed, hut)
+        tree_crop(&self.sim.fruit, |p| world.block_anywhere(p).unwrap_or(AIR), pos, self.sim.cal(), seed, hut)
     }
 
     /// Appends this frame's fruit to the box instances.
     pub(crate) fn write_fruit_instances(&mut self, eye: Vec3) {
-        let tick = self.sim.tick;
+        let tick = self.sim.cal();
         let early = daytime::year(tick) == 0 && self.sim.opening.is_some_and(|o| o.hut.is_some());
         if daytime::season(tick) != Season::Autumn && !(early && daytime::season(tick) != Season::Winter) {
             self.fruit_view.trees.clear();

@@ -67,6 +67,8 @@ pub(crate) struct Power {
     pub side_grid: Vec<u32>,
     /// Active laser links as the poles of their emitter and receiver (laser.rs).
     pub beam_poles: Vec<(u32, u32)>,
+    /// How far the sun is behind the tick this tick (`Factory::held`).
+    pub held: u64,
     /// The accent colour (`grid_colour::PALETTE` index) of each grid.
     pub grid_colour: Vec<u8>,
     /// Pole pairs that are wired together (lower index first).
@@ -187,6 +189,7 @@ impl Power {
         }
         Power {
             grid_colour: super::grid_colour::assign(&pole_grid),
+            held: 0,
             pole_grid,
             pole_side,
             side_grid,
@@ -244,7 +247,7 @@ impl Power {
             self.demand[self.pole_grid[from as usize] as usize] += received / LOSS_DIVISOR;
         }
         // The sun and the accumulators come before any fuel is burned.
-        run_renewables(self, processors, kinds, tick);
+        run_renewables(self, processors, kinds, tick - self.held);
         run_hydro(self, processors, &kinds.hydro);
         run_rectenna(self, processors, &kinds.rectenna);
         // Then the fuelled sources, in the world's dispatch order (`dispatch.rs`).

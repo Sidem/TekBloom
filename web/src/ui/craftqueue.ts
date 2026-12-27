@@ -2,11 +2,12 @@
 // in it one chip per step still to run, in running order: the parts first (planks, plates), what was asked
 // for last (the box), each with the amount still to come and, on the step being worked on, a progress bar.
 // Only the first few orders are drawn, the rest as a count. Finished steps drop off the front. The ✕ on a group cancels the order and returns its materials and the
-// parts already made. The engine owns the queue (`craft_queue`, `craft_steps`); this only draws it. Call
+// parts already made. The first time something is made, craft-flow.ts shows it big instead. The engine owns the queue (`craft_queue`, `craft_steps`); this only draws it. Call
 // `update` every frame: it rebuilds the groups when the queue changes and otherwise moves the bar.
 
 import './craftqueue.css';
 import type { Game } from '../wasm/engine.js';
+import { CraftFlow } from './craft-flow';
 import { button, h } from './dom';
 
 const ICON_PX = 64;
@@ -18,11 +19,14 @@ export class CraftQueueView {
   /** The progress bar of the step being worked on in each order (only the first order's moves). */
   private bars: HTMLElement[] = [];
   private shape = '';
+  private clear = '0px';
+  private readonly flow: CraftFlow;
 
   constructor(
     private readonly game: Game,
     private readonly icon: (item: number) => HTMLCanvasElement,
   ) {
+    this.flow = new CraftFlow(game, icon);
     this.el.setAttribute('aria-label', 'Crafting queue');
     document.body.append(this.el);
   }
@@ -38,14 +42,27 @@ export class CraftQueueView {
       for (let i = 0; i < s.length; i += 3) shape += `${s[i]}:${s[i + 1]},`;
       shape += '|';
     }
+    const big = this.flow.update(steps[0], orders - 1);
+    this.el.classList.toggle('hidden', big || orders === 0);
+    // The opening's card stands above whichever of the two shows (hint-stage.css).
+    const clear = big ? '96px' : orders > 0 ? '32px' : '0px';
+    if (clear !== this.clear) document.body.style.setProperty('--craft-clear', (this.clear = clear));
     if (shape !== this.shape) this.rebuild(steps, shape);
+    if (!big && orders > 0) this.place();
     this.bars.forEach((bar, o) => (bar.style.width = `${steps[o][2] / 10}%`));
+  }
+
+  /** In the foot of the inventory screen while that shows (it covers no slot there), else above the hotbar. */
+  private place(): void {
+    const foot = document.querySelector<HTMLElement>('.inv-backdrop:not(.hidden) .sc')?.getBoundingClientRect();
+    const docked = foot !== undefined && foot.height > 0;
+    const middle = docked ? window.innerHeight - foot.top - foot.height / 2 : 0;
+    this.el.style.bottom = docked ? `${Math.max(4, middle - this.el.offsetHeight / 2)}px` : '';
   }
 
   private rebuild(steps: Uint32Array[], shape: string): void {
     this.shape = shape;
     this.bars = [];
-    this.el.classList.toggle('hidden', steps.length === 0);
     const g = this.game;
     const groups = steps.slice(0, MAX_SHOWN).map((s, order) => {
       const group = h('div', 'craftq-order');

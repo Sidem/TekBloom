@@ -30,7 +30,7 @@ export class MealSlot {
   /** Redraws what changed. `always`: show it even while hunger is paused (the inventory screen). */
   update(always: boolean): void {
     const [sat, max, resItem, resCount, autoOn, draining, lowWarn, projMin] = this.game.hunger_state();
-    const show = !this.game.is_creative() && (always || draining === 1 || resCount > 0);
+    const show = this.game.players_eat() && !this.game.is_creative() && (always || draining === 1 || resCount > 0);
     this.root.classList.toggle('hidden', !show);
     if (!show) return;
     const item = resCount > 0 ? resItem : 0;

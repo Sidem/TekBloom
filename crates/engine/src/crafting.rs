@@ -92,6 +92,13 @@ impl Order {
         self.steps.last().map_or(0, |s| s.times * RECIPES[s.recipe as usize].count)
     }
 
+    /// The materials it holds, those of the craft in progress too.
+    pub fn materials(&self) -> Vec<Stack> {
+        let mut all = self.held.clone();
+        self.taken.iter().for_each(|s| add_to_pool(&mut all, s.item, s.count));
+        all
+    }
+
     /// How far the craft in progress is at `speed`, in thousandths (0 before it starts).
     pub fn step_permille(&self, speed: u32) -> u32 {
         let each = self.steps.first().map_or(1, |s| craft_ticks(&RECIPES[s.recipe as usize], speed));
@@ -350,10 +357,10 @@ impl Sim {
         if self.players.iter().flatten().all(|c| c.crafts.orders.is_empty()) {
             return;
         }
-        let draining = self.hunger_draining();
+        let bonus = self.hands_get_bonus() && (!crate::food::players_eat() || self.hunger_draining());
         for (i, core) in self.players.iter_mut().enumerate() {
             if let Some(core) = core.as_mut().filter(|c| !c.crafts.orders.is_empty()) {
-                let fed = if draining && core.hunger.satiety > 0 { crate::food::FED_HAND_BONUS_PERMILLE } else { 0 };
+                let fed = if bonus { crate::food::hand_bonus(core.hunger.satiety) } else { 0 };
                 let speed = player_bonus(&self.factory.research, &core.inventory, Stat::Crafting) + fed;
                 core.crafts.tick(&mut core.inventory, PlayerId(i as u8), speed, &mut self.events);
             }

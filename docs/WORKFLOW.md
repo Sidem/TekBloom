@@ -11,7 +11,8 @@ Rules live in `CLAUDE.md`; tasks and decisions in `plan/` (`node scripts/plan.mj
 | `npm run plan` | Print the development plan overview (`node scripts/plan.mjs status`). Also supports `next`, `brief <ID>`, `map [area]`, `decisions`, `questions`, `art`, `done <ID>`, `check`. |
 | `npm run hub` | Start the local live-reloading roadmap & decision dashboard on <http://localhost:5180/>. |
 | `npm run check` | Everything before a commit: format, clippy with warnings as errors, tests, typecheck (web and `signal/`), size budgets, module headers/layers, plan integrity. Quiet output: one line per step, details only for failures. Needs `web/src/wasm` (`npm run build:wasm`). |
-| `npm run dev` | Dev server (Vite) plus a Rust watcher. Any `.rs` change rebuilds the wasm and reloads the page. |
+| `npm run dev` | Dev server (Vite) plus a Rust watcher. Any `.rs` change rebuilds the wasm and reloads the page. `npm run dev -- --host` opens it to the local network. |
+| `npm run play` | A finished build of the current files on the same port, for play-testing: nothing is watched, so no edit reloads the page. Takes `-- --host` too; run it again for newer changes. |
 | `npm run build:wasm` | Build the engine only (release). |
 | `npm run typecheck` | TypeScript check. |
 | `npm run build` | Wasm, typecheck, and the Vite production bundle into `dist/`. |

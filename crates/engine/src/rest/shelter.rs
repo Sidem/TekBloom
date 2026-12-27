@@ -219,7 +219,7 @@ pub fn refill_reserve_from_box(sim: &mut Sim, player: PlayerId, bed: IVec3, box_
 /// Ticks from `now` until `target` occurs (capped at one full game day for Dawn/Noon, or earliest active field
 /// `ripe_tick` for `NextHarvest`). Returns `None` if `WakeTarget::None` or no ripening field exists.
 pub fn ticks_until_wake(sim: &Sim, target: WakeTarget) -> Option<u64> {
-    let now = sim.tick;
+    let now = sim.cal();
     match target {
         WakeTarget::None => None,
         WakeTarget::Dawn => {
@@ -335,7 +335,7 @@ pub fn nearest_food_hint(sim: &Sim, player: PlayerId, from: IVec3) -> String {
     if let Some(hut) = sim.opening.and_then(|o| o.hut) {
         let get = |p| sim.world.block_anywhere(p).unwrap_or(block::AIR);
         let seed = sim.world.generator().seed();
-        let tree = crate::food::fruit::tree_crop(&sim.fruit, get, hut.tree, sim.tick, seed, Some(hut.tree));
+        let tree = crate::food::fruit::tree_crop(&sim.fruit, get, hut.tree, sim.cal(), seed, Some(hut.tree));
         if tree.is_some_and(|t| t.crop.hanging + t.crop.ground > 0) {
             let d = dist(hut.tree);
             if best.as_ref().is_none_or(|b| d < b.0) {

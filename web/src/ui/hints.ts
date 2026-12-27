@@ -5,7 +5,7 @@
 // Tip text is drawn to be skimmed: a lead-in before the first colon becomes the title, `*words*` are
 // highlighted and `[keys]` drawn as key caps (tip-text.ts).
 // A new world's opening scene comes first (`opening_step`, `opening.rs`): its tips replace the list until it
-// is done, a floating prompt points at what to do (`key-prompt.ts`), the card cheers briefly each time one of
+// is done, on a stage in the middle of the screen that stays above open panels (`hint-stage.css`), a floating prompt points at what to do (`key-prompt.ts`), the card cheers briefly each time one of
 // its steps is done, and `onLineRuns` fires when its line starts again.
 // Hand mining is taught as it happens (`hand_waste.rs`): each ore block broken by hand flashes what was kept and
 // lost under the crosshair, and after a few a warning card with the totals jumps ahead of every tip (the opening's
@@ -20,6 +20,7 @@
 // main tip take turns (`tip-turns.ts`). A main tip can point somewhere too (`hint_marker`: Go electric's copper patch).
 
 import './hints.css';
+import './hint-stage.css';
 import type { Game } from '../wasm/engine.js';
 import type { Renderer } from '../render/renderer';
 import { button, h } from './dom';
@@ -70,9 +71,14 @@ export class Hints {
   /** True when the compact Quest HUD is showing an active quest, so main tips step back to avoid conflicting cards. */
   isQuestActive: () => boolean = () => false;
 
+  /** Where the opening's card stands; every other tip is in the HUD's left column. */
+  private readonly stage = h('div', 'hint-stage');
+  private readonly corner = document.getElementById('hud-left')!;
   private readonly notice = h('div', 'waste-notice hidden');
   private noticeTimer = 0;
   private readonly creative: boolean;
+  /** In the tutorial world the tips are the whole point: H does not turn them off. */
+  private readonly tutorial: boolean;
   /** Ore blocks broken by hand as last seen, when the latest was, and the count the warning is snoozed until. */
   private mined = 0;
   private minedAt = -Infinity;
@@ -86,16 +92,18 @@ export class Hints {
   ) {
     this.skipped = loadSkipped();
     this.creative = game.is_creative();
+    this.tutorial = game.is_tutorial();
     this.ghostPanel = new GhostPanel(game);
     document.getElementById('hud')!.append(this.notice);
     this.notice.addEventListener('animationend', () => this.hideNotice());
     const head = h('div', 'hint-head');
     const key = h('span', 'hint-key');
-    richText(key, '[H] skip');
+    if (!this.tutorial) richText(key, '[H] skip');
     head.append(this.counter, key);
     this.el.append(head, this.text);
     this.el.addEventListener('animationend', () => this.el.classList.remove('hint-cheer'));
-    document.getElementById('hud-left')!.append(this.el);
+    this.corner.append(this.el);
+    document.body.append(this.stage);
     this.again = button('secondary-btn hidden', 'Show tips again', () => {
       this.skipped.clear();
       saveSkipped(this.skipped);
@@ -104,9 +112,14 @@ export class Hints {
     document.getElementById('menu-tips')?.append(this.again);
   }
 
+  /** Whether the player turned the opening's tips off (H), and with them the ring round what to press. */
+  get openingSkipped(): boolean {
+    return !this.tutorial && this.skipped.has(OPENING);
+  }
+
   /** Skips the tip on screen for good. */
   skip(): void {
-    if (this.shown === -1) return;
+    if (this.shown === -1 || (this.tutorial && this.shown === OPENING)) return;
     if (this.shown === WASTE) {
       this.snoozed = this.mined + SNOOZE_BLOCKS;
       this.update();
@@ -137,7 +150,7 @@ export class Hints {
     const g = this.game;
     this.ghostPanel.update();
     this.again.classList.toggle('hidden', this.skipped.size === 0);
-    const step = this.skipped.has(OPENING) ? 0 : g.opening_step();
+    const step = this.openingSkipped ? 0 : g.opening_step();
     const main = this.shown >= 0 && this.shown === g.hint_progress(); // the main tip, not a skipped one or a side tip
     const marker =
       step > 0
@@ -147,7 +160,7 @@ export class Hints {
           : main || this.isQuestActive()
             ? g.hint_marker()
             : [];
-    this.prompt.update(marker, this.renderer);
+    this.prompt.update([...marker, ...g.chop_prompt()], this.renderer);
     const running = step > 0 && g.opening_runs();
     if (running && this.running === false) this.onLineRuns();
     this.running = running;
@@ -165,7 +178,7 @@ export class Hints {
     }
     if (step > 0) {
       const text = g.opening_text(step);
-      if (this.shown !== OPENING || step !== this.openingStep) this.show(OPENING, 'Getting started', text);
+      if (this.shown !== OPENING || step !== this.openingStep) this.show(OPENING, g.opening_head(), text);
       else if (text !== this.openingText) this.draw(text);
       this.openingStep = step;
       this.openingText = text;
@@ -184,7 +197,7 @@ export class Hints {
       if (this.shown !== RESCUE) this.show(RESCUE, 'Climbing out', rescue);
       return;
     }
-    // While the compact Quest HUD owns the primary next action, keep `#hud-left` clean: show optional Home & food
+    // While the compact Quest HUD owns the primary next action, keep `#hud-left` clean: show optional Home
     // lessons only when standing near the starter hut, and suppress conflicting main tips (e.g. Tip 5 of 34).
     const questActive = this.isQuestActive();
     const open = questActive ? [] : [...g.hint_side()].filter((i) => !this.skipped.has(i));
@@ -206,7 +219,7 @@ export class Hints {
     const turn = this.turns.pick(open, performance.now());
     if (turn >= FOOD_BASE) {
       const ftext = g.food_lesson_text(turn - FOOD_BASE, foodMask);
-      if (turn !== this.shown) this.show(turn, 'Home & food', ftext);
+      if (turn !== this.shown) this.show(turn, 'Home', ftext);
       else if (ftext !== this.tipText) this.draw(ftext);
       this.tipText = ftext;
       return;
@@ -260,8 +273,10 @@ export class Hints {
 
   private show(tip: number, head: string, text: string): void {
     // The card the player just finished (an opening step, a stalled machine mended) is followed by a cheer.
-    const stepDone = (this.shown === OPENING || this.shown === LESSON) && tip !== WASTE && !this.skipped.has(OPENING);
+    const stepDone = (this.shown === OPENING || this.shown === LESSON) && tip !== WASTE && !this.openingSkipped;
     this.shown = tip;
+    const place = tip === OPENING ? this.stage : this.corner;
+    if (this.el.parentElement !== place) place.append(this.el);
     this.el.classList.toggle('hidden', tip === -1);
     if (tip === -1) return;
     this.counter.textContent = head;

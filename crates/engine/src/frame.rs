@@ -109,6 +109,17 @@ impl Game {
                 self.target_lifter = None;
             }
         }
+        if self.third_person.showing_portrait {
+            // The held portrait view has the camera.
+        } else if let Some((pos, yaw, pitch)) = self.glance_camera(self.render_eye, dt) {
+            self.third_person.feet = Some(feet);
+            self.third_person.showing_portrait = true;
+            (self.render_eye, self.strategy.render_yaw, self.strategy.render_pitch) = (pos, yaw, pitch);
+            self.target = None;
+            self.target_item = None;
+            self.target_car = None;
+            self.target_lifter = None;
+        }
         self.track_selected_item();
         self.update_scope(dt, self.render_eye);
         let (eye, time) = (self.render_eye, (self.sim.tick as f64 + alpha) * TICK);
@@ -192,6 +203,7 @@ impl Game {
         self.write_strategy_fog(eye);
         self.write_halos(eye);
         self.append_fire_halos();
+        self.write_night_path(eye, time, dt);
         let xray_ranges = self.pack_boxes(factory_from..factory_to);
         self.write_xray(xray_ranges, eye, &cone);
         self.minimap.atlas.refresh_some(&self.sim.world);
@@ -199,6 +211,54 @@ impl Game {
 }
 
 impl Game {
+    /// Advances the game by one tick of exactly [`TICK`] seconds: every body, the local player's hands,
+    /// loose items, the grass sweep (`grass_sweep.rs`), then the core (a co-op client only through the tick the host
+    /// confirmed), then what co-op peers see of the bodies and items (`net_tick`).
+    pub(crate) fn run_tick(&mut self) {
+        self.prev_eye = self.body().eye();
+        let feet = self.body().pos;
+        self.step_navigation();
+        self.update_jetpack();
+        self.update_drone_hands();
+        self.hold_rest();
+        self.step_bodies();
+        let step_dy = std::mem::take(&mut self.body_mut().step_delta);
+        if step_dy.abs() > 1e-9 {
+            self.prev_eye.y += step_dy;
+            self.step_glide.add(step_dy);
+        }
+        self.update_movement_sounds(feet);
+        self.update_target();
+        self.update_mining(TICK as f32);
+        self.update_placing(TICK as f32);
+        self.update_left_hand(TICK as f32);
+        self.update_building();
+        self.update_gather();
+        self.step_blade();
+        self.step_rod();
+        self.body_mut().gesture = u8::from(self.mining) | (u8::from(self.using) << 1);
+
+        self.step_items();
+        self.sweep_grass();
+        self.sweep_ice();
+        if self.role.may_step(self.sim.tick) {
+            self.step_core();
+            self.play_ticks += 1;
+            self.time_milestones();
+        }
+        self.net_tick();
+    }
+
+    /// One core tick (`Sim::step` applies its actions), the host's frame for it, then its events and the analytics.
+    pub(crate) fn step_core(&mut self) {
+        self.sim.step();
+        self.role.end_tick(&mut self.sim);
+        self.handle_sim_events();
+        self.analytics.record(&self.sim.factory);
+        self.watch_stalls();
+        self.watch_needs();
+    }
+
     /// How many times as fast the world runs here: the console's speed, or while every player rests the rest speed
     /// (`rest/`). A co-op client never runs ahead: it follows the host's frames (`catch_up`).
     pub(crate) fn world_speed(&self) -> u32 {

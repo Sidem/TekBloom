@@ -7,6 +7,7 @@ import { exportWorld, importWorld } from '../save/export';
 import { message, type Session, switchTo } from '../save/session';
 import { newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
 import { button, h } from './dom';
+import { tutorialWorld } from './tutorial-link';
 
 export class WorldsPanel {
   readonly el = h('section', 'worlds');
@@ -33,6 +34,7 @@ export class WorldsPanel {
         this.form.classList.remove('hidden');
         this.nameInput.focus();
       }),
+      button('secondary-btn', 'Tutorial', () => this.run(async () => this.open(await tutorialWorld(this.store)))),
       button('secondary-btn', 'Import', () => this.file.click()),
     );
     this.nameInput.placeholder = 'Name';
@@ -130,8 +132,8 @@ export class WorldsPanel {
 /** "creative · seed 1337 · 12 min played · 25 Sep 2026, 14:03" (the time it was last saved or opened). */
 function describe(w: WorldMeta): string {
   const when = new Date(w.updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  const mode = w.creative ? 'creative · ' : '';
-  return `${mode}seed ${w.seed} · ${w.slot === null ? 'new' : `${duration(w.playTime)} played`} · ${when}`;
+  const what = w.tutorial ? 'tutorial' : `${w.creative ? 'creative · ' : ''}seed ${w.seed}`;
+  return `${what} · ${w.slot === null ? 'new' : `${duration(w.playTime)} played`} · ${when}`;
 }
 
 function duration(seconds: number): string {

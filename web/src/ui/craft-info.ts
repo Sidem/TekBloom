@@ -1,6 +1,6 @@
 // The build menu's info card (crafting.ts): what hovering or focusing a tile shows beside it. A hand recipe's card
-// has the building's facts (craft-card.ts), description, materials with have/need (a missing one says where it comes
-// from: item-guide.ts), the time it takes and what to do next; a guide tile's card (an item no hand recipe makes)
+// has the building's facts (craft-card.ts), description, materials with have/need (in the pack, made on the
+// way from what is there, or missing), what is truly still needed and where it comes from (item-guide.ts), the time it takes and what to do next; a guide tile's card (an item no hand recipe makes)
 // lists the ways to get it. To show another fact about a recipe: add it to `show`.
 
 import './craft-info.css';
@@ -11,6 +11,8 @@ import { sourceHint, waySummary } from './item-guide';
 import { takeApartNote } from './take-apart';
 
 const ICON_PX = 64;
+/** The look of an input by its state (`recipe_input_states`): in the pack, made on the way, missing. */
+const INPUT_STATES = ['here', 'make', 'short'];
 /** Shift-clicking a tile makes up to this many at once. */
 export const BULK_CRAFT = 5;
 
@@ -77,15 +79,28 @@ export class CraftInfo {
       return;
     }
     const inputs = h('div', 'craft-inputs');
-    const flat = g.recipe_inputs(t.id);
-    for (let k = 0; k + 1 < flat.length; k += 2) {
-      const item = flat[k], need = flat[k + 1], have = g.item_total(item);
-      const row = h('div', have < need ? 'craft-input short' : 'craft-input');
+    const flat = g.recipe_input_states(t.id);
+    for (let k = 0; k + 3 < flat.length; k += 4) {
+      const item = flat[k], need = flat[k + 1], state = flat[k + 2], from = flat[k + 3];
+      const row = h('div', `craft-input ${INPUT_STATES[state]}`);
       const name = h('span', '', g.item_name(item));
-      // What is missing says where it comes from, so the card alone answers the next question.
-      if (have < need) name.append(h('span', 'craft-source', ` · ${sourceHint(g, item)}`));
-      row.append(this.canvas(item, 'craft-input-icon'), name, h('span', 'craft-have', `${have}/${need}`));
+      // A part made on the way shows what it comes from; only what no craft makes from the pack is red.
+      if (from > 0) name.append(h('span', 'craft-source', ' from '), this.canvas(from, 'craft-from'), h('span', 'craft-source', g.item_name(from)));
+      row.append(this.canvas(item, 'craft-input-icon'), name, h('span', 'craft-have', `${g.item_total(item)}/${need}`));
       inputs.append(row);
+    }
+    // The shortfall in raw things, each with where it comes from, so the card alone answers the next question.
+    const short = g.recipe_short(t.id);
+    if (short.length > 0) {
+      const line = h('div', 'craft-needed');
+      line.append(h('span', 'craft-needed-head', 'Still needed'));
+      for (let k = 0; k + 1 < short.length; k += 2) {
+        const chip = h('span', 'craft-needed-chip');
+        chip.append(this.canvas(short[k], 'craft-from'), `${short[k + 1]} ${g.item_name(short[k])}`);
+        chip.append(h('span', 'craft-source', ` · ${sourceHint(g, short[k])}`));
+        line.append(chip);
+      }
+      inputs.append(line);
     }
     const parts = g.recipe_part_crafts(t.id);
     const time = h('p', 'craft-time', `Takes ${g.recipe_tenths(t.id) / 10} s by hand`);

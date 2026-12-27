@@ -1,11 +1,13 @@
 // Live compact HUD Quest Tracker (`ui/quest-hud.css`): sits in `#hud-left` as the single primary guidance card after
-// the opening, showing one clear next action, optional contextual hint, destination bearing, compact material chips
+// the opening: the chapter as a small log (`quest-steps.ts`: done, open, next) with the open quest's one clear next action, optional contextual hint, destination bearing, compact material chips
 // (full multi-stage breakdown lives in Shift+H), and an optional non-intrusive side-quest offer strip.
 // Keeps the engine (`set_tracked_quest`), map destination, and Home resume card synced to the same quest.
 
 import './quest-hud.css';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
+import { QuestSteps } from './quest-steps';
+import { QuestToast } from './quest-toast';
 import { parseChapterMeta, parseQuestSnapshot, pipelineSegments, type QuestChapter } from './quest-model';
 import { richText } from './tip-text';
 
@@ -23,7 +25,6 @@ export class QuestHud {
   readonly el = h('section', 'qh-card hidden');
   private readonly head = h('div', 'qh-head');
   private readonly chBadge = h('span', 'qh-ch');
-  private readonly countBadge = h('span', 'qh-total');
   private readonly keyHint = h('span', 'qh-key');
   private readonly hero = h('div', 'qh-hero');
   private readonly actionEl = h('div', 'qh-action');
@@ -31,7 +32,8 @@ export class QuestHud {
   private readonly chipsEl = h('div', 'qh-chips hidden');
   private readonly objectives = h('div', 'qh-objs hidden');
   private readonly sideBar = h('div', 'qh-side hidden');
-  private readonly toast = h('div', 'qh-toast hidden');
+  private readonly steps: QuestSteps;
+  private readonly toast = new QuestToast(() => this.onOpenJournal(Math.max(0, this.shownId)));
 
   private readonly chapters: QuestChapter[] = [];
   private readonly sideChapter: number;
@@ -45,7 +47,6 @@ export class QuestHud {
   private lastTracked = -2;
   private version = -1;
   private completedSeen: Set<number> | null = null;
-  private toastTimer = 0;
 
   constructor(
     private readonly game: Game,
@@ -64,11 +65,13 @@ export class QuestHud {
     this.pinnedId = loadNumber(KEY_PIN_PREFIX + this.worldKey);
     this.savedPinId = loadNumber(KEY_PREV_PREFIX + this.worldKey);
 
+    this.steps = new QuestSteps(game, (item, cls) => this.makeIcon(item, cls));
     richText(this.keyHint, '[Shift+H]');
     const right = h('span', 'qh-head-r');
-    right.append(this.countBadge, this.keyHint);
+    right.append(this.steps.dots, this.keyHint);
     this.head.append(this.chBadge, right);
-    this.el.append(this.head, this.hero, this.actionEl, this.contextEl, this.chipsEl, this.objectives, this.sideBar);
+    this.el.append(this.head, this.steps.before, this.hero, this.actionEl, this.contextEl, this.chipsEl, this.objectives);
+    this.el.append(this.steps.after, this.sideBar);
     this.el.title = 'Click or press Shift+H for the full Quest Journal & materials breakdown';
     this.el.addEventListener('click', (e) => {
       if ((e.target as HTMLElement | null)?.closest('button')) return;
@@ -76,12 +79,6 @@ export class QuestHud {
     });
     this.el.addEventListener('animationend', () => this.el.classList.remove('qh-cheer', 'qh-enter'));
     document.getElementById('hud-left')!.append(this.el);
-
-    this.toast.addEventListener('click', () => {
-      this.toast.classList.add('hidden');
-      this.onOpenJournal(this.shownId >= 0 ? this.shownId : 0);
-    });
-    document.getElementById('hud')!.append(this.toast);
 
     // Sync initial tracked quest into engine immediately so Home resume & minimap agree on frame 0.
     this.syncTracked(this.pickTrackedId());
@@ -215,9 +212,8 @@ export class QuestHud {
     }
 
     const pinTag = this.pinnedId === snap.id ? ' · Pinned' : '';
-    const chLabel = snap.chapter === this.sideChapter ? 'Side Quest' : ch.title;
-    this.chBadge.textContent = `${chLabel}${pinTag}`;
-    this.countBadge.textContent = `${doneNow.size}/${this.totalQuests}`;
+    this.chBadge.textContent = `${ch.title}${pinTag}`;
+    this.steps.update(snap.id, doneNow);
 
     // Compact hero: icon + title + destination bearing
     const ico = this.makeIcon(snap.icon, 'qh-ico');
@@ -330,15 +326,7 @@ export class QuestHud {
     void this.el.offsetWidth;
     this.el.classList.add('qh-cheer');
 
-    const ico = this.makeIcon(snap.icon, 'qh-toast-ico');
-    const body = h('div', 'qh-toast-body');
-    body.append(h('div', 'qh-toast-kicker', 'Quest Complete ✓'), h('div', 'qh-toast-title', snap.title));
-    this.toast.replaceChildren(ico, body);
-    this.toast.classList.remove('hidden', 'qh-toast-show');
-    void this.toast.offsetWidth;
-    this.toast.classList.add('qh-toast-show');
-    window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toast.classList.add('hidden'), 4200);
+    this.toast.show(this.makeIcon(snap.icon, ''), snap.title);
   }
 }
 

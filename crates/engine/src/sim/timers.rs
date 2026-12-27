@@ -222,7 +222,7 @@ impl Sim {
         self.street_cell_changed(pos, old);
         self.check_ice(pos);
         self.water_changed(pos, old);
-        self.farms.block_changed(&mut self.world, pos, self.tick);
+        self.farms.block_changed(&mut self.world, pos, self.tick - self.held);
         self.stock.block_changed(&mut self.world, pos);
         crate::rest::validate_homes(self);
     }
@@ -449,7 +449,7 @@ impl Sim {
         let ticks = ((min - u.ln() * half_life / std::f64::consts::LN_2) * TICK_RATE as f64) as u64;
         let due = match kind {
             TimerKind::GrassGrow | TimerKind::SodGrow | TimerKind::SaplingGrow => {
-                growth_due(self.world.generator(), &self.atmosphere, pos, self.tick, ticks)
+                growth_due(self.world.generator(), &self.atmosphere, pos, self.cal(), ticks) + self.held
             }
             TimerKind::LeafDecay | TimerKind::GrassDie | TimerKind::IceMelt | TimerKind::PuddleEvap => {
                 self.tick + ticks

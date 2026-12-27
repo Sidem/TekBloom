@@ -1,0 +1,63 @@
+/* The opening's card (hints.ts) on its stage: larger than a tip and in the middle, above the hotbar and any crafts on
+   show, and above the inventory screen while that is open. Once the opening is over the card goes back to its corner. */
+
+.hint-stage {
+  position: fixed;
+  left: 50%;
+  bottom: calc(150px + var(--craft-clear, 0px));
+  z-index: 13;
+  width: min(560px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.hint-stage:empty,
+#menu:not(.hidden) ~ .hint-stage {
+  display: none;
+}
+
+.hint-stage .hint {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 20px 16px;
+  background: rgba(14, 16, 22, 0.93);
+  border-width: 2px;
+  border-left-width: 6px;
+  font-size: 18px;
+}
+
+.hint-stage .hint-title {
+  font-size: 22px;
+}
+
+/* Over the inventory: a wide, low card at the top, with the screen moved down to make room. */
+.guide-docked .hint-stage {
+  top: 10px;
+  bottom: auto;
+  width: min(860px, calc(100vw - 24px));
+}
+
+.guide-docked .hint-stage .hint {
+  padding: 8px 18px 10px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.guide-docked .hint-stage .hint-head {
+  margin-bottom: 0;
+}
+
+.guide-docked .hint-stage .hint-title {
+  margin-bottom: 0;
+  font-size: 19px;
+}
+
+.guide-docked:has(.hint-stage .hint:not(.hidden)) .inv-backdrop {
+  padding-top: 118px;
+}
+
+/* The opening has no gear to wear yet: its rows make way, so the hotbar shows without scrolling. */
+.guide-docked:has(.hint-stage .hint:not(.hidden)) .inv-gear-row,
+.guide-docked:has(.hint-stage .hint:not(.hidden)) h3:has(+ .inv-gear-row) {
+  display: none;
+}

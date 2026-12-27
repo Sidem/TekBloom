@@ -17,6 +17,7 @@ import './craft-nav.css';
 import type { Game } from '../wasm/engine.js';
 import { Families } from './craft-family';
 import { BULK_CRAFT, CraftInfo } from './craft-info';
+import { showMissing } from './craft-missing';
 import { hasWord, nameScore, relatedWords } from './craft-terms';
 import { h } from './dom';
 import { ItemGuide, wayWords } from './item-guide';
@@ -96,8 +97,8 @@ export class BuildMenu {
   private hovered: Tile | null = null;
   /** The search's best match (Enter opens it), if its name answers the search. */
   private best: Tile | null = null;
-  /** The category of the recipe the tips ask for (`guide_craft`), whose tab glows with its tile; -1 for none. */
-  private goalGroup = -1;
+  /** The categories of the recipes the tips ask for (`guide_craft`), each with its first: their tabs glow too. */
+  private readonly goals = new Map<number, number>();
 
   constructor(
     private readonly game: Game,
@@ -122,7 +123,7 @@ export class BuildMenu {
     head.append(h('h3', '', 'Build'));
 
     for (let g = 0; g < game.recipe_group_count(); g++) this.groupNames.push(game.recipe_group_name(g));
-    for (let r = 0; r < game.recipe_count(); r++) this.tiles.push(this.makeTile(r));
+    for (let r = 0; r < game.recipe_count(); r++) if (!game.recipe_hidden(r)) this.tiles.push(this.makeTile(r));
     const byHand = new Set(this.tiles.map((t) => t.item));
     this.groupNames.push(ELSEWHERE);
     for (const item of game.guide_items()) if (!byHand.has(item)) this.tiles.push(this.makeGuideTile(item));
@@ -150,14 +151,14 @@ export class BuildMenu {
   /** Recomputes which recipes can be crafted; call when the inventory changed. */
   update(): void {
     const g = this.game;
-    const goal = g.guide_craft();
-    this.goalGroup = -1;
+    const goals = g.guide_craft();
+    this.goals.clear();
     for (const t of this.tiles) {
       if (t.state === 'guide') continue;
       t.state = g.recipe_locked_by(t.id) !== -1 ? 'locked' : g.craftable_times(t.id) > 0 ? 'ready' : 'short';
       t.root.dataset.state = t.state;
-      t.root.classList.toggle('craft-goal', t.item === goal);
-      if (t.item === goal) this.goalGroup = t.group;
+      t.root.classList.toggle('craft-goal', goals.includes(t.item));
+      if (goals.includes(t.item) && !this.goals.has(t.group)) this.goals.set(t.group, t.item);
     }
     this.applyFilter();
     if (this.hovered) this.showInfo(this.hovered);
@@ -236,6 +237,7 @@ export class BuildMenu {
   private tileRoot(item: number): HTMLButtonElement {
     const root = h('button', 'craft-tile');
     root.type = 'button';
+    root.dataset.guide = `recipe:${item}`;
     const canvas = h('canvas', 'craft-icon');
     canvas.width = canvas.height = ICON_PX;
     canvas.getContext('2d')!.drawImage(this.icon(item), 0, 0);
@@ -361,7 +363,9 @@ export class BuildMenu {
       const b = h('button', 'craft-tab', this.sectionName(page.section));
       b.type = 'button';
       b.dataset.section = String(page.section);
-      b.classList.toggle('craft-goal', page.section === this.goalGroup);
+      const goal = this.goals.get(page.section);
+      b.classList.toggle('craft-goal', goal !== undefined);
+      if (goal !== undefined) b.dataset.guide = `recipe:${goal}`; // the ring takes the tile once its page shows
       b.addEventListener('click', () => this.pager.go(index));
       buttons.push(b);
     });
@@ -395,6 +399,7 @@ export class BuildMenu {
       this.shown = tiles;
       this.grid.replaceChildren(...tiles.map((t) => t.root));
     }
+    for (const t of tiles) showMissing(this.game, t, this.icon);
     this.families.sync(tiles);
   }
 

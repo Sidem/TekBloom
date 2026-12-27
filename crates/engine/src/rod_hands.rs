@@ -174,7 +174,7 @@ impl Game {
             let ground = water.filter(|_| self.fish_mapped()).and_then(|w| self.sim.fish.ground_at(gen, w.x, w.z));
             match ground {
                 Some(g) => {
-                    let stock = self.sim.fish.stock_kg(&g, (self.sim.tick / DAY_TICKS) as u32);
+                    let stock = self.sim.fish.stock_kg(&g, (self.sim.cal() / DAY_TICKS) as u32);
                     let card = ground_card(&g, stock).render(self.body().input.crouch);
                     format!("Fishing ground\n{card}\n{keys}")
                 }

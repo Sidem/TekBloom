@@ -14,6 +14,17 @@
   max-width: calc(100vw - 24px);
 }
 
+/* An open inventory or machine blurs what lies behind it, so news comes in front of it, sharp: the HUD goes above the
+   screen with nothing but its popups showing (`guide-docked`: guide-ring.ts). */
+.guide-docked #hud {
+  z-index: 11;
+  visibility: hidden;
+}
+
+.guide-docked :is(.cxt-stack, #toasts, .qh-toast, .coop-notices) {
+  visibility: visible;
+}
+
 /* The left edge is one column too: the X-ray goggles pill, helpers' status (hover pack, jetpack, drone) and scanner
    card at the top, the onboarding tip at the bottom (margin-top: auto). Where the screen is short the card shrinks
    (clipped) instead of running under the tip. */

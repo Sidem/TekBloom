@@ -38,7 +38,7 @@ pub(super) struct WireAim {
 
 impl Game {
     /// Wiring is done with a pole (or long-distance pole) in hand or nothing in hand.
-    pub(super) fn wiring_hand(&self) -> bool {
+    pub(crate) fn wiring_hand(&self) -> bool {
         self.inventory().selected_stack().is_empty() || self.held_pole_tier().is_some() || self.holds_long_pole()
     }
 

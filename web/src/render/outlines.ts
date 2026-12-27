@@ -9,6 +9,7 @@
 // called from `Overlays.draw` in the order it should layer.
 
 import type { FrameInfo } from './renderer';
+import { ChopTarget } from './chop-target';
 import { boxEdges, cubeVertices } from './geometry';
 import { createProgram, uniforms, type Uniforms } from './gl';
 
@@ -20,12 +21,14 @@ type Overlaid = Pick<
 const SELECT_PAD = 0.02;
 
 export class Overlays {
+  private readonly chop: ChopTarget;
   private readonly line: LineProgram;
   private readonly crack: CrackProgram;
   private readonly cubeVao: WebGLVertexArrayObject;
   private readonly lineVao: WebGLVertexArrayObject;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
+    this.chop = new ChopTarget(gl);
     const lineProg = createProgram(gl, lineVert, lineFrag);
     const crackProg = createProgram(gl, crackVert, crackFrag);
     const lineNames = ['u_viewProj', 'u_offset', 'u_scale', 'u_color', 'u_bend', 'u_lift'] as const;
@@ -98,7 +101,7 @@ export class Overlays {
       endOverlay(gl);
       drawCalls++;
     }
-    drawCalls += drawChopMark(gl, this.line, this.lineVao, viewProj, f.chopMark, eye);
+    drawCalls += this.chop.draw(viewProj, f.chopMark, eye);
     drawCalls += drawLineCells(gl, this.line, this.lineVao, viewProj, f.lineCells, eye);
     drawCalls += drawFills(gl, this.line, this.cubeVao, viewProj, f.quarryBoxes, eye);
     drawCalls += drawBoxes(gl, this.line, this.lineVao, viewProj, f.quarryBoxes, eye);
@@ -130,21 +133,6 @@ function drawSoftTarget(gl: WebGL2RenderingContext, line: LineProgram, corners: 
   gl.drawArrays(gl.LINES, 0, 24);
   gl.uniform3fv(line.u.u_bend, NO_BEND);
   gl.uniform1f(line.u.u_lift, 0);
-  return 2;
-}
-
-/** The felling mark (engine `chop_mark_at`: x, y, z or empty): two nested bright outlines, seen through the trunk. */
-function drawChopMark(gl: WebGL2RenderingContext, line: LineProgram, edges: WebGLVertexArrayObject, viewProj: Float32Array,
-  mark: ArrayLike<number>, eye: Eye): number {
-  if (mark.length !== 3) return 0;
-  beginOverlay(gl, line, edges, viewProj);
-  for (const [size, r, g, b] of [[0.4, 1, 0.12, 0.08], [0.24, 1, 0.9, 0.2]]) {
-    gl.uniform4f(line.u.u_color, r, g, b, 1);
-    gl.uniform3f(line.u.u_scale, size, size, size);
-    gl.uniform3f(line.u.u_offset, mark[0] - eye[0] - size / 2, mark[1] - eye[1] - size / 2, mark[2] - eye[2] - size / 2);
-    gl.drawArrays(gl.LINES, 0, 24);
-  }
-  endOverlay(gl);
   return 2;
 }
 

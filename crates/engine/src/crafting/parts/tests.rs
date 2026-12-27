@@ -45,3 +45,32 @@ fn raw_materials_are_what_comes_out_of_the_ground() {
     assert!(raw.windows(2).all(|w| w[0].1 >= w[1].1), "most first");
     assert!(raw_for(&[]).is_empty());
 }
+
+/// The playtest's case (`CRAFT-NEED`): ingots in the pack but no stone. Plates and rods are made on the way; only the
+/// stone is missing. An empty pack is short of ingots, not of plates.
+#[test]
+fn only_what_cannot_be_made_counts_as_missing() {
+    use crate::block::{COAL_MINER, GENERATOR, STONE};
+    use crate::item::{IRON_INGOT, IRON_PLATE, IRON_ROD};
+    let research = Research::default();
+    let row = |id| RECIPES.iter().position(|r| r.output == ItemId::block(id)).unwrap() as u16;
+    let mut inv = Inventory::default();
+    inv.add(IRON_INGOT, 20);
+    let state = |inv: &Inventory, item| {
+        inputs_for(inv, &research, false, row(COAL_MINER)).0.into_iter().find(|i| i.item == item).unwrap()
+    };
+    for part in [IRON_PLATE, IRON_ROD] {
+        assert_eq!((state(&inv, part).state, state(&inv, part).from), (InputState::Makeable, IRON_INGOT));
+    }
+    assert_eq!(state(&inv, STONE.into()).state, InputState::Missing);
+    assert_eq!(inputs_for(&inv, &research, false, row(COAL_MINER)).1, [(STONE.into(), 8)]);
+
+    inv.add(STONE.into(), 8);
+    assert_eq!(state(&inv, STONE.into()).state, InputState::InPack);
+    assert!(inputs_for(&inv, &research, false, row(COAL_MINER)).1.is_empty());
+
+    // Parts of parts: an empty pack is short of raw things only, never of a part a hand recipe makes.
+    let (inputs, short) = inputs_for(&Inventory::default(), &research, false, row(GENERATOR));
+    assert!(inputs.iter().all(|i| i.state == InputState::Missing));
+    assert!(!short.is_empty() && short.iter().all(|s| !RECIPES.iter().any(|r| r.output == s.0)), "{short:?}");
+}

@@ -1,4 +1,4 @@
-//! Static chapter and quest metadata (`CHAPTERS`, `QUESTS`) for the 18 early-game quests (`quests/`).
+//! Static chapter and quest metadata (`CHAPTERS`, `QUESTS`) for the early-game quests (`quests/`).
 //!
 //! Owns: human-facing quest titles, subtitles, guidance blurbs, chapter assignments, icons, and next-step item chips.
 //! Invariants: `QUESTS` is append-only once released (saved `Quests::done` bits index it, max 56). Every blurb has
@@ -6,8 +6,8 @@
 //! To extend: append a `QuestDef` here and add its live evaluation arm in `quests/eval.rs`.
 
 use crate::block::{
-    BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, COPPER_ORE, FILTER, GENERATOR, IRON_ORE, LAB, LIFT, LOG, MERGER, MINER,
-    MINER_MK2, POLE, QUARRY, SMELTER, SPLITTER, STORAGE, TORCH,
+    BED, BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, COPPER_ORE, FILTER, GENERATOR, IRON_ORE, LAB, LIFT, LOG, MERGER,
+    MINER, MINER_MK2, POLE, QUARRY, SMELTER, SPLITTER, STORAGE, TORCH,
 };
 use crate::item::{
     ItemId, COPPER_INGOT, COPPER_WIRE, GEAR, GREEN_KIT, GREEN_PACK, IRON_INGOT, IRON_PLATE, IRON_ROD, RED_PACK,
@@ -26,6 +26,8 @@ pub const FIRST_GRID_GATHER_ID: usize = 2;
 pub const FIRST_GRID_CRAFT_ID: usize = 3;
 /// Index of the "Light the Night" torch side quest in `QUESTS`.
 pub const TORCH_QUEST_ID: usize = 17;
+/// Index of the first night's bed quest in `QUESTS`.
+pub const BED_QUEST_ID: usize = 18;
 
 pub const CHAPTERS: &[ChapterInfo] = &[
     ChapterInfo { title: "Opening", subtitle: "Repair the line & fire up fuel miners", accent: "#4ade80" },
@@ -49,7 +51,7 @@ pub const CHAPTERS: &[ChapterInfo] = &[
         subtitle: "Survey underground & quarry to rich veins",
         accent: "#34d399",
     },
-    ChapterInfo { title: "Side Quests", subtitle: "Handy survival & lighting tips", accent: "#c084fc" },
+    ChapterInfo { title: "First Night", subtitle: "A torch, a bed and a fast morning", accent: "#c084fc" },
 ];
 
 pub struct QuestDef {
@@ -231,7 +233,7 @@ pub const QUESTS: &[QuestDef] = &[
                 its ore out.",
         unlocks: &[b(MINER), b(LIFT), SCANNER_MK2],
     },
-    // --- Chapter 5: Side Quests (17..) ---
+    // --- Chapter 5: First Night (17..): the main line on a new world's first evening, side quests after it ---
     QuestDef {
         chapter: 5,
         icon: b(TORCH),
@@ -241,5 +243,14 @@ pub const QUESTS: &[QuestDef] = &[
                 [Right-click] blocks or walls to light up your camp, and press [J] while holding a torch to carry \
                 it in your *left hand* while building.",
         unlocks: &[b(TORCH), STICK, b(LOG)],
+    },
+    QuestDef {
+        chapter: 5,
+        icon: b(BED),
+        title: "Sleep Until Morning",
+        subtitle: "Follow the lights to the bed in the hut and let the night fly past",
+        blurb: "There is a *bed* in the hut beside your first belt line. [Right-click] it once it is dark, then *look up*: \
+                the night runs by in seconds. Beds work anywhere, so build one wherever you settle.",
+        unlocks: &[b(BED)],
     },
 ];

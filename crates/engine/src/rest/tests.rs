@@ -79,9 +79,12 @@ fn the_world_waits_for_everyone_and_runs_at_the_slowest_pace() {
     sim.apply(B, Action::Rest(Lying { at: at + IVec3::new(2, 0, 0), pace: 5 }));
     assert_eq!(sim.rest_speed(), 5, "the slower machine sets the speed");
     sim.apply(B, Action::Rest(Lying { at: at + IVec3::new(2, 0, 0), pace: 200 }));
+    assert_eq!(sim.rest_speed(), 8, "the slower of the two");
+    sim.apply(A, Action::Rest(Lying { at, pace: 200 }));
     assert_eq!(sim.rest_speed(), u32::from(MAX_SPEED), "a pace is clamped");
     sim.apply(A, Action::Rest(Lying { at, pace: 1 }));
-    assert_eq!(sim.rest_speed(), u32::from(MIN_SPEED), "never slower than the least rest gives");
+    assert_eq!(sim.rest_speed(), 1, "A lies down but doesn't look up yet");
+    sim.apply(A, Action::Rest(Lying { at, pace: 4 }));
     sim.apply(B, Action::Rest(Lying { at, pace: 0 }));
     assert_eq!(sim.rest_speed(), 1, "B got up");
 
@@ -129,7 +132,7 @@ fn lying_solo() -> Game {
     assert!(g.sim.put_bed(A, at, 0));
     let (spot, _) = g.sim.bed_lie_pose(at).unwrap();
     g.rest_hands.lying = Some((at, spot, g.sim.tick));
-    g.act(Action::Rest(Lying { at, pace: 8 }));
+    g.act(Action::Rest(Lying { at, pace: 1 }));
     g.update(1.0 / 60.0);
     g
 }
@@ -137,6 +140,12 @@ fn lying_solo() -> Game {
 #[test]
 fn lying_down_runs_a_solo_world_faster_keeps_real_play_time_and_moving_gets_up() {
     let mut g = lying_solo();
+    let frames = |g: &mut Game, n| (0..n).for_each(|_| g.update(1.0 / 60.0));
+    frames(&mut g, 30);
+    assert_eq!((g.world_speed(), g.rest_state()[6]), (1, 0), "lying down alone leaves the night as it is");
+    g.body_mut().pitch = 1.0;
+    frames(&mut g, 30);
+    assert_eq!(g.rest_state()[6..], [1, 1], "looking up starts it");
     let speed = g.world_speed();
     assert!((u32::from(MIN_SPEED)..=u32::from(MAX_SPEED)).contains(&speed), "speed {speed}");
     assert!(g.local_lying_eye(g.body().pos).is_some(), "lying lowers the 1st-person eye onto the pillow");
@@ -155,6 +164,14 @@ fn lying_down_runs_a_solo_world_faster_keeps_real_play_time_and_moving_gets_up()
 
     let spot = g.rest_hands.lying.unwrap().1;
     assert_eq!(g.body().pos, spot, "the body stays on the bed");
+
+    // Looking down eases back to the night's own speed, looking up starts it again.
+    g.body_mut().pitch = 0.0;
+    frames(&mut g, 10);
+    assert_eq!((g.world_speed(), g.rest_state()[0]), (1, 1), "still in bed");
+    g.body_mut().pitch = 1.0;
+    frames(&mut g, 10);
+    assert!(g.world_speed() > 1);
 
     g.set_move(1.0, 0.0, false, false, false);
     for _ in 0..3 {
@@ -190,7 +207,7 @@ fn sleeping_wakes_automatically_at_sunrise() {
 #[test]
 fn the_pace_follows_what_a_tick_costs_here() {
     let mut g = Game::new(SEED, 2);
-    for (ms, pace) in [(0.2, 8), (1.0, 6), (1.4, 4), (5.0, 4)] {
+    for (ms, pace) in [(0.05, 60), (0.3, 30), (1.0, 9), (5.0, 4)] {
         g.rest_hands.cost = ms;
         assert_eq!(g.pace(), pace, "{ms} ms a tick");
     }
@@ -267,6 +284,7 @@ fn co_op_rest_runs_both_peers_faster_in_step() {
 /// at every supported rest speed (`MIN_SPEED..=MAX_SPEED`).
 #[test]
 fn home_rest_shelter_refill_safety_stop_and_wake_targets() {
+    let _eat = crate::food::tests::eating();
     use crate::block::{AIR, PLANKS, STORAGE};
     use crate::daytime::{DAY_TICKS, START};
     use crate::item::PACKED_MEAL;

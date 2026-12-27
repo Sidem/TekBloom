@@ -63,121 +63,6 @@ pub enum Progress {
 /// `Progress` by its saved byte (Mining came last, in version 67).
 const PROGRESS_BYTES: [Progress; 4] = [Progress::Start, Progress::Fixed, Progress::Over, Progress::Mining];
 
-/// What the opening asks of the player now.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Step {
-    /// Break the loose belt.
-    Pick,
-    /// Walk over the dropped belt.
-    Collect,
-    /// Put it in the gap.
-    Place,
-    /// Turn it (R) until it runs the way the line does.
-    Rotate,
-    /// Take the ingots from the box at the end.
-    Take,
-    /// Craft a coal miner.
-    Craft,
-    /// Set it against the starter coal patch.
-    PlaceCoal,
-    /// Give the coal miner on coal its first fuel.
-    FuelCoal,
-    /// Set the second against the starter iron patch.
-    PlaceIron,
-    /// Give the coal miner on iron fuel.
-    FuelIron,
-    Done,
-    /// Craft the second coal miner, the first standing on coal.
-    CraftIron,
-    /// Give the lit coal miner on coal a box beside it (or a belt away) to fill.
-    BoxCoal,
-    /// Placed the belt somewhere other than the gap: pick it back up and put it in the blue outline.
-    Misplaced,
-}
-
-/// The steps by number for the host (`api/opening.rs`): 0 is done. Append only.
-pub const STEPS: [Step; 14] = [
-    Step::Done,
-    Step::Pick,
-    Step::Collect,
-    Step::Place,
-    Step::Rotate,
-    Step::Take,
-    Step::Craft,
-    Step::PlaceCoal,
-    Step::FuelCoal,
-    Step::PlaceIron,
-    Step::FuelIron,
-    Step::CraftIron,
-    Step::BoxCoal,
-    Step::Misplaced,
-];
-
-/// What a floating prompt over the scene shows (`Opening::marker`; drawn by `web/src/ui/key-prompt.ts`).
-pub const PROMPT_HOLD_LEFT: u8 = 1;
-pub const PROMPT_RIGHT_CLICK: u8 = 2;
-pub const PROMPT_KEY_R: u8 = 3;
-pub const PROMPT_OPEN: u8 = 4;
-/// 5 is the stall lesson's (`stall_lesson.rs`).
-pub const PROMPT_COAL: u8 = 6;
-pub const PROMPT_IRON: u8 = 7;
-/// The copper patch while the Go electric tip shows (`first_steps.rs`).
-pub const PROMPT_COPPER: u8 = 8;
-
-impl Step {
-    /// The HUD tip for this step (empty when done). `*words*` are highlighted and `[keys]` drawn as keys
-    /// (`web/src/ui/hints.ts`).
-    pub fn text(self) -> &'static str {
-        match self {
-            Step::Pick => "*The line has stopped:* a belt came loose. Hold [Left mouse] on it to pick it up.",
-            Step::Collect => "*Got it loose.* Walk over the belt to pick it up.",
-            Step::Place => "*Put it back:* select the belt and [Right-click] the gap outlined in blue.",
-            Step::Rotate => {
-                "*Wrong way round!* A belt runs the way you face. Look at it and press [R] to turn it until its \
-                 arrows point to the furnace."
-            }
-            Step::Take => {
-                "*It runs again!* Ingots collect in the box at the end, where stone and coal wait too: [Right-click] \
-                 it and press *Take all*."
-            }
-            Step::Craft => {
-                "*Build a Burner Miner:* press [E], open the glowing *Production* tab and click *Burner Miner* \
-                 (runs on fuel · mines any ore; iron parts queue up automatically). You have enough for two."
-            }
-            Step::PlaceCoal => {
-                "*Coal first:* walk to the coal patch (dark speckled rock) where the marker floats ([M] shows it on \
-                 the map), select the Burner Miner and [Right-click] a coal block to set it against it."
-            }
-            Step::BoxCoal => {
-                "*Catch the coal:* a Burner Miner keeps what it digs until it is full, then stops. Give it a *storage \
-                 box* to fill: take the box at the start of the line, its work done (hold [Left mouse] on it), then \
-                 [Right-click] the ground right beside the miner, where the outline shows."
-            }
-            Step::CraftIron => {
-                "*Another Burner Miner, for iron:* press [E] and craft a second *Burner Miner* in the *Production* tab \
-                 (take the rest of the ingots from the furnace's box if you need more). Your first one digs coal; \
-                 this one will dig iron."
-            }
-            Step::FuelCoal => {
-                "*Light it:* [Right-click] the Burner Miner and press *Start with 1 coal*. On coal it keeps its \
-                 own fire going, so keep the rest for your second miner."
-            }
-            Step::PlaceIron => {
-                "*Now iron:* walk to the iron patch (rock speckled rusty brown) where the marker floats ([M] shows it \
-                 on the map) and [Right-click] an iron ore block with your second Burner Miner."
-            }
-            Step::FuelIron => {
-                "*Fuel it:* [Right-click] it and give it coal. It digs iron, not coal, so keep it fed from the box \
-                 beside your coal miner (set a box or belt beside this one too once you want more than one stack)."
-            }
-            Step::Misplaced => {
-                "*Missed the gap:* hold [Left mouse] on the belt you placed to pick it back up, then [Right-click] \
-                 the gap outlined in blue."
-            }
-            Step::Done => "",
-        }
-    }
-}
 /// How far the slab and the cleared ground reach: `r` from..=to, `d` from..=to.
 const PAD_R: (i32, i32) = (-6, 5);
 const PAD_D: (i32, i32) = (1, 7);
@@ -248,7 +133,7 @@ impl Opening {
             Step::PlaceCoal | Step::FuelCoal | Step::PlaceIron | Step::FuelIron | Step::BoxCoal => {
                 self.mining_marker(step, f)
             }
-            Step::Collect | Step::Craft | Step::CraftIron | Step::Done => None,
+            Step::Collect | Step::Craft | Step::CraftIron | Step::Select | Step::StartKit | Step::Done => None,
         }
     }
 
@@ -398,6 +283,8 @@ impl Sim {
             self.starter_grants.grant_on_entry(id_key, &mut core.inventory, &mut core.hunger, &mut self.codex);
             core.inventory.selected = crate::inventory::NO_SLOT;
         }
+        // The first evening waits for a torch or a grid (`sim/first_day.rs`).
+        self.first_day = crate::sim::FirstDay::Waiting;
         // Building it is not news: no sounds or drops on the first tick.
         self.events.clear();
         self.opening = Some(Opening {
@@ -429,7 +316,12 @@ fn roughness(gen: &WorldGen, k: usize, ground: i32) -> i32 {
 
 mod hut;
 mod miners;
+mod steps;
 pub use hut::{hut_tree, HutSite};
 pub(crate) use miners::{box_spot, on as miners_on};
+pub use steps::{
+    Panel, Step, PROMPT_BED, PROMPT_COAL, PROMPT_COPPER, PROMPT_DRAG, PROMPT_HOLD_LEFT, PROMPT_IRON, PROMPT_KEY_R,
+    PROMPT_OPEN, PROMPT_RIGHT_CLICK, PROMPT_WIRE, STEPS,
+};
 #[cfg(test)]
 mod tests;

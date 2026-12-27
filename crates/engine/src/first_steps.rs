@@ -2,10 +2,10 @@
 //! opening or active/pinned quest sends the player to), which recipe the build menu makes glow, and the copper patch
 //! while the Go electric tip shows. Presentation: lives on `Game`, reads the core, never saved.
 //!
-//! Invariants: the opening takes priority until `Step::Done`; after the opening, the active or pinned quest drives
+//! Invariants: the opening's scene takes priority until `Step::Done`; after the opening, the active or pinned quest drives
 //! `guide_goal` and `guide_craft_item` so HUD, map destination, and build menu always agree.
 
-use crate::block::{BlockId, COAL_MINER, COAL_ORE, COPPER_ORE, IRON_ORE};
+use crate::block::{BlockId, COAL_MINER, COAL_ORE, COPPER_ORE, IRON_ORE, SMELTER, STORAGE};
 use crate::hints::GO_ELECTRIC;
 use crate::item::ItemId;
 use crate::math::IVec3;
@@ -17,8 +17,11 @@ use crate::Game;
 impl Game {
     /// The destination the guide sends the player to now: its cell and marker block/ore.
     pub(crate) fn guide_goal(&self) -> Option<(IVec3, BlockId)> {
+        if self.is_tutorial() {
+            return None; // its prompts and outlines point the way
+        }
         let o = self.sim.opening;
-        match self.opening_now() {
+        match self.scene_step() {
             Step::PlaceCoal => o.and_then(|o| o.coal).map(|p| (p, COAL_ORE)),
             Step::PlaceIron => o.and_then(|o| o.iron).map(|p| (p, IRON_ORE)),
             Step::Done => {
@@ -40,10 +43,20 @@ impl Game {
         }
     }
 
-    /// The item the build menu makes glow (its tab and tile): Burner Miner during opening, then the next craftable
-    /// item for the active/pinned quest (Coal Generator, Power Pole, Miner Mk1, Lab, Scanner, Quarry, Torch).
-    pub(crate) fn guide_craft_item(&self) -> Option<ItemId> {
-        match self.opening_now() {
+    /// The items the build menu makes glow (tab and tile): Burner Miner during opening, either of the starter furnace
+    /// and boxes right after it, then the next craftable item for the active/pinned quest (Coal Generator, Power Pole, Miner Mk1, Lab, Scanner, Quarry, Torch).
+    pub(crate) fn guide_craft_items(&self) -> Vec<ItemId> {
+        if self.is_tutorial() {
+            return self.tutorial_craft().into_iter().collect();
+        }
+        if self.opening_now() == Step::StartKit {
+            return vec![SMELTER.into(), STORAGE.into()];
+        }
+        self.guide_craft_item().into_iter().collect()
+    }
+
+    fn guide_craft_item(&self) -> Option<ItemId> {
+        match self.scene_step() {
             Step::Craft | Step::CraftIron => {
                 (self.inventory().count(COAL_MINER.into()) == 0).then_some(COAL_MINER.into())
             }
@@ -67,7 +80,7 @@ impl Game {
     pub(crate) fn copper_goal(&self) -> Option<IVec3> {
         let f = &self.sim.factory;
         let wanted = !self.is_creative()
-            && self.opening_now() == Step::Done
+            && self.scene_step() == Step::Done
             && self.hint_progress() as usize == GO_ELECTRIC
             && miners_on(f, COPPER_ORE).is_none()
             && f.electric_miners() == 0;

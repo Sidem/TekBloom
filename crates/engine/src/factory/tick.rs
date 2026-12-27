@@ -50,12 +50,14 @@ impl Factory {
             manual_off,
             dispatch,
             sun,
+            held,
             ..
         } = self;
         orbit.now = tick;
         let kinds: &process::Kinds = kinds;
         let unlocked = research.machine_recipes_unlocked();
         process::sense_sources(processors, kinds, world, (orbit, sun), tick);
+        power.held = *held;
         power.balance(
             generators,
             miners,

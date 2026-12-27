@@ -10,6 +10,8 @@
 //! - A young cherry tree in front of the hut, bearing from the first day (`food/fruit.rs`).
 //! - 2×2 ripe starter potato bed in open sun (4 potatoes per cell on hand harvest, one-time warm head start on
 //!   first replanting).
+//!
+//! The stove and the potato bed are left out while players do not eat (`food::players_eat`); their places stay recorded.
 
 use crate::block::{self, CHERRY_SAPLING, COPPER_ORE, DIRT, GRASS, LOG, PLANKS, STONE_BRICKS, STORAGE, STOVE};
 use crate::bytes::{ByteReader, ByteWriter};
@@ -157,10 +159,13 @@ impl Sim {
         self.put_block(PlayerId(0), chest, STORAGE.into(), k as u8, chest - IVec3::new(0, 1, 0));
 
         let stove = at(3, 5, 1);
-        let stove_dir = dir_u_pos;
-        self.put_block(PlayerId(0), stove, STOVE.into(), stove_dir, stove - IVec3::new(0, 1, 0));
-        self.factory.set_recipe(stove, Some(COOK_POTATO_ROW));
-        self.factory.insert(stove, LOG.into(), STARTER_STOVE_FUEL);
+        let eat = crate::food::players_eat();
+        if eat {
+            let stove_dir = dir_u_pos;
+            self.put_block(PlayerId(0), stove, STOVE.into(), stove_dir, stove - IVec3::new(0, 1, 0));
+            self.factory.set_recipe(stove, Some(COOK_POTATO_ROW));
+            self.factory.insert(stove, LOG.into(), STARTER_STOVE_FUEL);
+        }
 
         // Outdoor sunny garden apron (d = 9..=10, open sky): 2×2 ripe starter potatoes. A young cherry tree out front.
         let tree = at(TREE_AT.0, TREE_AT.1, 1);
@@ -170,7 +175,9 @@ impl Sim {
         let min_x = garden_cells.iter().map(|c| c.x).min().unwrap_or(0);
         let min_z = garden_cells.iter().map(|c| c.z).min().unwrap_or(0);
         let garden = IVec3::new(min_x, ground, min_z);
-        self.farms.place_starter_bed(&mut self.world, garden, 2, 2, self.tick);
+        if eat {
+            self.farms.place_starter_bed(&mut self.world, garden, 2, 2, self.tick - self.held);
+        }
 
         HutSite { bunk, stove, roof_gap, tree, garden }
     }

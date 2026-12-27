@@ -79,7 +79,9 @@ pub mod notes;
 /// 130 = the header records a fifth generator layer, `extras` (gas, clay and kaolin), after `deposits` (older saves read
 /// it as their `deposits`), and older towns look over their buildings again and lay the floors that stayed bare ground
 /// (`settlements/state.rs`).
-pub const SAVE_VERSION: u32 = 130;
+/// 131 = how long the first day waited and how far it got end the core (`sim/first_day.rs`; older worlds have none), in a
+/// tutorial world followed by where its yard lies and the lessons done (`tutorial.rs`, `Mode::Tutorial`), and when each milestone was reached on the play clock follows `play_ticks` (older saves keep their world ticks).
+pub const SAVE_VERSION: u32 = 131;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.
@@ -113,6 +115,11 @@ impl Game {
         }
         self.items.write_state(&mut w);
         w.u64(self.play_ticks);
+        w.count(self.milestone_play.len());
+        for &(i, at) in &self.milestone_play {
+            w.u8(i);
+            w.u64(at);
+        }
         w.bytes
     }
 
@@ -190,6 +197,12 @@ fn read_game(r: &mut ByteReader, seed: u32, layers: Layers, view_radius: u32) ->
     }
     g.items = Items::read_state(r)?;
     g.play_ticks = if r.version >= 123 { r.u64()? } else { g.sim.tick };
+    g.milestone_play = if r.version >= 131 {
+        (0..r.count()?).map(|_| Some((r.u8()?, r.u64()?))).collect::<Option<Vec<_>>>()?
+    } else {
+        let reached = |i: usize| g.sim.milestones.tick_of(i).map(|t| (i as u8, t));
+        (0..crate::milestones::MILESTONES.len()).filter_map(reached).collect()
+    };
     // The local player must exist in the core and as a body, and nothing may follow but the player's notes.
     let local_body = g.bodies.get(g.local.0 as usize).is_some_and(Option::is_some);
     if !local_body || g.sim.player(g.local).is_none() || !notes::read(r, &mut g) {

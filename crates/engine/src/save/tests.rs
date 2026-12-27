@@ -232,6 +232,10 @@ fn a_version_76_save_still_loads_and_saves_with_only_the_head_slot_and_the_new_t
         + 13
         // Save 130: the fifth generator layer in the header (+4).
         + 4
+        // Save 131: the first day (+9) and the milestones on the play clock (+4, 9 each).
+        + 9
+        + 4
+        + 9 * g.sim.milestones.reached_count() as usize
         + g.sim.factory.count(crate::factory::Kind::Belt);
     assert_eq!(saved.len(), V76_SAVE.len() + (2 + 864) * players - 31 + added + leds + codex_bytes);
     let back = Game::load(&saved, 2).expect("the new format loads");
@@ -409,6 +413,13 @@ fn version_127_underpass_pieces_migrate_to_pairs_and_refunds() {
     // Construct an exact v127 fixture by stripping each empty belt's appended partner coordinate.
     let mut bytes = g.save_bytes();
     bytes[4..8].copy_from_slice(&127u32.to_le_bytes());
+    // Save 131 ends the core with the first day (9 bytes) and the file with the milestones on the play clock.
+    bytes.truncate(bytes.len() - 4 - 9 * g.sim.milestones.reached_count() as usize);
+    let mut core = ByteWriter::default();
+    g.sim.write_state(&mut core);
+    let core_at = bytes.windows(core.bytes.len()).position(|b| b == core.bytes).expect("the core's bytes");
+    let core_end = core_at + core.bytes.len();
+    bytes.drain(core_end - 9..core_end);
     bytes.drain(28..32); // the fifth generator layer (save 130)
     for pos in [entry, exit, lone] {
         let mut record = ByteWriter::default();

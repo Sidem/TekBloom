@@ -132,6 +132,7 @@ export class Hud {
     const bar = $<HTMLDivElement>('hotbar');
     for (let i = 0; i < game.hotbar_size(); i++) {
       const root = Object.assign(document.createElement('div'), { className: 'slot' });
+      root.dataset.guide = `hotbar:${i}`;
       const key = Object.assign(document.createElement('span'), { className: 'key', textContent: String(i + 1) });
       const icon = document.createElement('canvas');
       icon.width = icon.height = ICON_PX;

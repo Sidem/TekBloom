@@ -182,12 +182,12 @@ impl Game {
 
     /// The clock's time of day (daytime.rs): 0 midnight, 0.5 noon; sunrise and sunset move with the season.
     pub fn time_of_day(&self) -> f64 {
-        daytime::time_of_day(self.sim.tick)
+        daytime::time_of_day(self.sim.cal())
     }
 
     /// The sun's place in its day, for the sky: 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset in every season.
     pub fn sun_time(&self) -> f64 {
-        daytime::sun_time(self.sim.tick)
+        self.tour_sun(daytime::sun_time(self.sim.cal()))
     }
 
     /// Seconds in one day (the console turns "time noon" into a number of seconds to skip).

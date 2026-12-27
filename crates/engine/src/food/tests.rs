@@ -13,6 +13,26 @@ const PROTEIN: usize = 2;
 /// Food-machine outputs that are not eaten: what goes back to the farm.
 const NOT_FOOD: [ItemId; 4] = [BRAN, WHEY, BONE_MEAL, FISHMEAL];
 
+thread_local! {
+    /// Set while a test of the eating rules runs (`eating`), on its own thread only.
+    pub(crate) static EATING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(crate) struct Eating;
+
+impl Drop for Eating {
+    fn drop(&mut self) {
+        EATING.set(false);
+    }
+}
+
+/// Turns the players' hunger, meals and food tips on until the guard drops: they are off in the game (`PLAYER_FOOD`).
+#[must_use]
+pub(crate) fn eating() -> Eating {
+    EATING.set(true);
+    Eating
+}
+
 #[test]
 fn every_food_has_one_sane_row_and_every_food_machine_output_is_sorted() {
     for (i, f) in FOODS.iter().enumerate() {
@@ -470,6 +490,7 @@ fn camp_stove_hand_matches_belt_protects_reserved_food_and_stops_cleanly_when_fu
 /// ready-to-eat stack from the cursor or a shift-click, gives it back to an empty cursor and refuses anything else.
 #[test]
 fn retuned_potato_food_and_the_meal_slot_clicks() {
+    let _eat = crate::food::tests::eating();
     use crate::action::Action;
     use crate::food::hunger::MEAL_SLOT_CLICK;
     use crate::item::PACKED_MEAL;
@@ -522,6 +543,7 @@ fn retuned_potato_food_and_the_meal_slot_clicks() {
 /// Creative/away/opening pauses, two players sharing a stove, late join, full inventory, and save 1 tick before auto-eat.
 #[test]
 fn hunger_satiety_auto_eat_parity_and_persistence() {
+    let _eat = crate::food::tests::eating();
     use crate::action::Action;
     use crate::block::STOVE;
     use crate::item::{MIXED_MEAL, PACKED_MEAL};
@@ -600,8 +622,11 @@ fn hunger_satiety_auto_eat_parity_and_persistence() {
         s.put_bed(P0, bed, 0);
         (s, bed)
     };
-    let (mut normal, _) = setup();
-    let (mut accel, bed) = setup();
+    let (mut normal, bed) = setup();
+    let (mut accel, _) = setup();
+    // Both sleep (the world remembers a night slept through), one at the pace of the clock.
+    normal.apply(P0, Action::Rest(crate::rest::Lying { at: bed, pace: 1 }));
+    assert_eq!(normal.rest_speed(), 1);
     accel.apply(P0, Action::Rest(crate::rest::Lying { at: bed, pace: 8 }));
     assert_eq!(accel.rest_speed(), 8);
     // Run 72,005 ticks: normal 1 tick/iter, accelerated in 8-tick bursts.
@@ -684,4 +709,40 @@ fn hunger_satiety_auto_eat_parity_and_persistence() {
     assert_eq!(sim.factory.processor_at(at, STOVE).out.count(PACKED_MEAL), 4);
     sim.apply(P0, Action::TakeContents { pos: at });
     assert_eq!(sim.player(P0).unwrap().inventory.count(PACKED_MEAL), 4);
+}
+
+/// What ships (`PLAYER_FOOD` off, D-088): no hunger, meals, stove or potato bed for the player, and everyone works with
+/// a fed player's hands.
+#[test]
+fn players_do_not_eat_in_the_shipped_game() {
+    assert!(!players_eat());
+    let mut g = crate::Game::new_normal(2024, 2);
+    let hut = g.sim.opening.unwrap().hut.unwrap();
+    assert_eq!(g.sim.world.block_anywhere_or_generate(hut.stove), crate::block::AIR);
+    assert!(g.sim.farms.field_at(hut.garden).is_none());
+    let hunger = |g: &crate::Game| g.sim.player(crate::sim::PlayerId(0)).unwrap().hunger;
+    let before = hunger(&g);
+    assert!(before.reserve.is_empty(), "no starter meal");
+    g.sim.opening.as_mut().unwrap().progress = crate::opening::Progress::Over;
+    g.run_ticks(120);
+    assert_eq!(hunger(&g).satiety, before.satiety);
+    assert_eq!(
+        (g.sim.fed_hand_bonus(crate::sim::PlayerId(0)), g.pending_starter_count()),
+        (FED_HAND_BONUS_PERMILLE, 0)
+    );
+
+    // A meal from an older world stays a plain item: a shift-click never hides it in the meal slot nobody sees.
+    g.give(crate::item::PACKED_MEAL.0, 3);
+    g.run_ticks(1);
+    let slot = g.inventory().slots.iter().position(|s| s.item == crate::item::PACKED_MEAL).unwrap();
+    g.act(crate::action::Action::ClickSlot { slot: slot as u16, shift: true });
+    g.run_ticks(1);
+    assert_eq!(g.inventory().count(crate::item::PACKED_MEAL), 3);
+    assert!(!g.is_player_food(crate::item::PACKED_MEAL.0));
+
+    let stove = crate::recipes::RECIPES.iter().position(|r| r.output == crate::item::STOVE_ITEM).unwrap();
+    assert!(g.recipe_hidden(stove as u32) && !g.recipe_hidden(0));
+    assert!(!g.guide_items().contains(&crate::item::PACKED_MEAL.0));
+    let cooking = crate::codex::ACHIEVEMENTS.last().unwrap();
+    assert_eq!(cooking.icon, crate::item::MIXED_MEAL, "the hidden row is the one about cooking");
 }

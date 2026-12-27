@@ -32,8 +32,8 @@ fn a_save_from_before_the_lessons_counts_every_stall_lesson_as_taught() {
     // Save 57 ended before the lessons taught (4 bytes), ..., empty farms (9, save 107+120), empty stock (8, save 111)
     // no fished grounds or lines in the water (8, save 113), no signal wires and no solved puzzle (24, save 115),
     // no sensor at work (1, save 117), empty forage (4, save 120), default starter grants (10, save 120), quests (8, save 126), and
-    // the dispatch order and pickup filter (13, save 127).
-    let mut old = ByteReader::new(&before[..before.len() - 173]);
+    // the dispatch order and pickup filter (13, save 127), and the first day (9, save 131).
+    let mut old = ByteReader::new(&before[..before.len() - 182]);
     old.version = 57;
     let mut back = Sim::new(7, 2);
     back.read_state(&mut old).expect("a save 57 loads");

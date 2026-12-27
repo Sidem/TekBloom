@@ -11,6 +11,7 @@ fn at_go_electric(seed: u32) -> Game {
     let mut g = Game::new_normal(seed, 2);
     g.sim.opening.as_mut().unwrap().progress = Progress::Over;
     g.sim.hints_reached = GO_ELECTRIC as u8;
+    g.sim.quests.done |= crate::quests::FLAG_KIT_CRAFTED;
     g
 }
 
@@ -24,7 +25,7 @@ fn go_electric_sends_the_player_to_the_copper_patch_until_a_miner_digs_it() {
     let text = g.hint_text(GO_ELECTRIC as u32);
     assert!(text.contains("Burner Miner") && text.contains("It lies about"), "names the miner and the way: {text}");
     assert_eq!(g.hint_marker().get(3), Some(&(PROMPT_COPPER as f32)), "the Copper prompt floats over it");
-    assert_eq!(g.guide_craft(), COAL_MINER as i32, "none held: the build menu points at one");
+    assert_eq!(g.guide_craft(), [COAL_MINER], "none held: the build menu points at one");
 
     // The maps flag it, in the world map's marks.
     g.minimap_redraw();
@@ -35,7 +36,7 @@ fn go_electric_sends_the_player_to_the_copper_patch_until_a_miner_digs_it() {
     // A coal miner set on it ends the guide.
     g.give(COAL_MINER, 1);
     g.run_ticks(1);
-    assert_eq!(g.guide_craft(), -1, "one held: nothing to craft");
+    assert!(g.guide_craft().is_empty(), "one held: nothing to craft");
     assert_eq!(g.sim.world.block_anywhere_or_generate(patch + IVec3::new(0, 1, 0)), AIR, "room on top");
     let slot = g.inventory().slots.iter().position(|s| s.item == COAL_MINER.into()).unwrap() as u8;
     g.act(Action::PlaceBlock { pos: patch + IVec3::new(0, 1, 0), slot, facing: 0, against: patch });
@@ -61,5 +62,5 @@ fn the_copper_guide_waits_for_its_tip_and_skips_creative_worlds() {
     let mut g = Game::new_creative(2024, 2);
     g.sim.hints_reached = GO_ELECTRIC as u8;
     assert_eq!(g.copper_goal(), None);
-    assert_eq!(g.guide_craft(), -1);
+    assert!(g.guide_craft().is_empty());
 }

@@ -8,6 +8,8 @@
 // blueprint library, which belongs to no world (blueprint-store.ts), under `[LIBRARY, blueprint id]`. To store more per
 // world: a field on `WorldMeta` if it is small, else another slot.
 
+import { randomId } from './id';
+
 // The game's old name, kept on purpose: renaming the database (or the `opencraft.*` settings keys) would orphan every
 // player's worlds and settings (D-077).
 const DB_NAME = 'opencraft';
@@ -38,11 +40,23 @@ export interface WorldMeta {
   /** A creative world (the engine's `is_creative`; the save is the authority, this starts a never-saved
    * world in the right mode and labels it in the list). Missing in older records: a normal world. */
   creative?: boolean;
+  /** The tutorial world (the engine's `is_tutorial`): always the same yard, so its seed means nothing. */
+  tutorial?: boolean;
+  /** Which yard a tutorial world was built with (`TUTORIAL_EDITION`). */
+  edition?: number;
 }
+
+/** Raise it when the tutorial's lessons change (engine `tutorial/lessons.rs`): an unfinished older yard doesn't fit them. */
+export const TUTORIAL_EDITION = 2;
 
 /** A new, never-saved world. */
 export function newWorld(name: string, seed: number, creative = false): WorldMeta {
-  return { id: crypto.randomUUID(), name, seed, updated: Date.now(), playTime: 0, slot: null, creative };
+  return { id: randomId(), name, seed, updated: Date.now(), playTime: 0, slot: null, creative };
+}
+
+/** A new tutorial world. */
+export function newTutorial(): WorldMeta {
+  return { ...newWorld('Tutorial', 0), tutorial: true, edition: TUTORIAL_EDITION };
 }
 
 export class WorldStore {

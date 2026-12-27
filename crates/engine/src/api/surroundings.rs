@@ -28,7 +28,8 @@ impl Game {
     /// Nearby planted farmland cells around the camera for GPU-instanced 3D crops (`surroundings/crops.rs`):
     /// origin `(ox, oy, oz)` as `i32` bits, then 2 `u32` words per planted cell (0 remeshes while growing).
     pub fn crop_cells(&mut self) -> Vec<u32> {
-        surroundings::crops::crop_cells(&mut self.sim.world, &self.sim.farms, self.sim.tick, self.render_eye)
+        let cal = self.sim.cal();
+        surroundings::crops::crop_cells(&mut self.sim.world, &self.sim.farms, cal, self.render_eye)
     }
 
     /// Nearby livestock around the camera as drawn this frame (`animal_view.rs`), `animal_floats()` each, for
@@ -40,7 +41,8 @@ impl Game {
     /// The people of nearby towns as drawn this frame (`townsfolk/`), `townsfolk_floats()` each, for
     /// `web/src/render/townsfolk.ts`. Call once per frame, like `visible_animals`.
     pub fn visible_townsfolk(&mut self) -> Vec<f32> {
-        self.townsfolk.pack(&mut self.sim, self.render_eye, self.render_time)
+        let time = self.render_time - self.sim.held as f64 * crate::TICK;
+        self.townsfolk.pack(&mut self.sim, self.render_eye, time)
     }
 
     /// Floats per person in `visible_townsfolk`.

@@ -10,7 +10,7 @@
 use std::cell::OnceCell;
 
 use crate::block::{
-    BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LIFT, LOG, MINER, PLANKS, POLE,
+    BED, BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LIFT, LOG, MINER, PLANKS, POLE,
     QUARRY, SMELTER, SPLITTER, STONE, STORAGE, TORCH,
 };
 use crate::codex::Codex;
@@ -32,7 +32,7 @@ use super::guide::quest_guidance;
 pub use super::guide::{guide_craft_for_quest, quest_goal_for};
 use super::{
     eval_pipeline, ObjectiveSnap, PartSpec, PipeEval, PipelineSnap, PipelineSpec, QuestSnap, Quests, TargetSpec,
-    FLAG_TORCH_OFFHAND, FLAG_TORCH_PLACED,
+    FLAG_SLEPT, FLAG_TORCH_OFFHAND, FLAG_TORCH_PLACED,
 };
 
 /// Read-only world and player context passed to quest evaluation.
@@ -47,6 +47,9 @@ pub struct EvalContext<'a> {
     pub player_pos: IVec3,
     pub selected_pole: Option<IVec3>,
     pub copper_patch: Option<IVec3>,
+    /// It is dark outside, and the player is in bed.
+    pub dark: bool,
+    pub lying: bool,
     /// The factory's stock, counted on first use; start with `Default::default()`.
     pub stock: OnceCell<Stock>,
 }
@@ -465,6 +468,16 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>, bars: bool) -> (Vec<PipelineSnap>
                     ),
                     flag("Place a Torch on a block or wall ([Right-click])", placed, b(TORCH)),
                     flag("Hold a Torch in your left hand ([J]) for light", offhand, b(TORCH)),
+                ],
+            )
+        }
+        18 => {
+            let slept = quests.has_flag(FLAG_SLEPT);
+            (
+                vec![],
+                vec![
+                    flag("Lie down in the bed ([Right-click])", slept || ctx.lying, b(BED)),
+                    flag("Look up until it is morning", slept, b(BED)),
                 ],
             )
         }

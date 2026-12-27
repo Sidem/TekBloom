@@ -128,10 +128,11 @@ fn box_beside_the_coal_miner(g: &mut Game, seed: u32) -> IVec3 {
     let o = g.sim.opening.unwrap();
     assert_eq!(step(g), Step::BoxCoal, "seed {seed}: a lit miner with nowhere to put its coal");
     assert_eq!(g.opening_prompt(), Some((o.source, PROMPT_HOLD_LEFT)), "seed {seed}: take the line's first box");
-    g.act(Action::BreakBlock { pos: o.source });
-    g.run_ticks(1);
+    assert!(!g.opening_marker().is_empty(), "seed {seed}: the box to fetch shows from the patch");
+    // A box of their own does as well, while the line's still stands.
     g.give(STORAGE, 1);
     g.run_ticks(1);
+    assert!(g.opening_text(g.opening_step()).contains("in hand"), "seed {seed}");
     let (ground, kind) = g.opening_prompt().expect("a spot beside the miner");
     assert_eq!(kind, PROMPT_RIGHT_CLICK, "seed {seed}");
     let at = ground + IVec3::new(0, 1, 0);
@@ -159,7 +160,7 @@ fn play_the_guide(seed: u32) -> (i32, i32) {
     g.run_ticks(1);
     assert_eq!(g.sim.opening.unwrap().progress, Progress::Mining);
     assert_eq!(step(&g), Step::Craft);
-    assert_eq!(g.guide_craft(), block::COAL_MINER as i32, "seed {seed}: the build menu points at the coal miner");
+    assert_eq!(g.guide_craft(), [block::COAL_MINER], "seed {seed}: the build menu points at the coal miner");
     assert_eq!(g.inventory().count(block::STONE.into()), 16, "seed {seed}: stone came with the ingots");
 
     let recipe = crate::recipes::RECIPES.iter().position(|r| r.output == block::COAL_MINER.into()).unwrap();
@@ -169,7 +170,7 @@ fn play_the_guide(seed: u32) -> (i32, i32) {
     assert_eq!(g.inventory().count(block::MINER.into()), 0);
 
     assert_eq!(step(&g), Step::PlaceCoal);
-    assert_eq!(g.guide_craft(), -1, "seed {seed}: held, so nothing glows");
+    assert!(g.guide_craft().is_empty(), "seed {seed}: held, so nothing glows");
     assert_eq!(g.sim.opening.unwrap().marker(Step::PlaceCoal, &g.sim.factory), Some((coal, PROMPT_COAL)));
     assert_eq!(g.guide_goal(), Some((coal, COAL_ORE)), "seed {seed}: the maps flag the coal patch");
     place_on(&mut g, coal);
@@ -202,6 +203,30 @@ fn play_the_guide(seed: u32) -> (i32, i32) {
 }
 
 #[test]
+fn too_few_ingots_lead_back_to_the_box() {
+    let mut g = Game::new_normal(1337, 2);
+    let o = g.sim.opening.unwrap();
+    mend(&mut g, &o);
+    g.run_ticks(60);
+    g.sim.opening.as_mut().unwrap().progress = Progress::Mining;
+    let slots = g.sim.factory.box_slots_mut(o.out).unwrap();
+    slots.iter_mut().for_each(|s| *s = Default::default());
+    crate::inventory::add_to_slots(slots, crate::item::IRON_INGOT, 12);
+    assert_eq!(step(&g), Step::Craft);
+    assert_eq!(g.opening_prompt(), Some((o.out, PROMPT_OPEN)), "the ingots, not a miner nobody can pay for");
+    g.set_open_panel("build", 0, 0, 0);
+    assert!(g.guide_target().is_empty(), "no ring on it either");
+    assert!(g.opening_text(g.opening_step()).contains("Not enough iron"));
+    g.set_open_panel("box", o.out.x, o.out.y, o.out.z);
+    assert_eq!(g.guide_target(), "take-all:0");
+    g.set_open_panel("build", 0, 0, 0);
+    g.give(crate::item::IRON_INGOT.0, 40);
+    g.give(crate::block::STONE, 40);
+    g.run_ticks(1);
+    assert!(g.guide_target().starts_with("recipe:"), "{}", g.guide_target());
+}
+
+#[test]
 fn the_guide_takes_the_miners_in_any_order() {
     let mut g = Game::new_normal(2024, 2);
     let o = g.sim.opening.unwrap();
@@ -224,7 +249,7 @@ fn the_guide_takes_the_miners_in_any_order() {
     box_beside_the_coal_miner(&mut g, 2024);
     assert_eq!(step(&g), Step::CraftIron, "the one on iron was taken back and lies on the ground");
     assert!(Step::CraftIron.text().contains("Another Burner Miner"), "not the first craft's words again");
-    assert_eq!(g.guide_craft(), block::COAL_MINER as i32);
+    assert_eq!(g.guide_craft(), [block::COAL_MINER]);
     g.give(block::COAL_MINER, 1);
     g.run_ticks(1);
     assert_eq!(step(&g), Step::PlaceIron, "picked up: asked to set it again");
@@ -362,6 +387,7 @@ fn the_player_starts_looking_at_the_gap_within_reach() {
 /// hut, the garden and the roof gap, and 4 ripe potato cells.
 #[test]
 fn home_start_hut_sweep_1000_seeds_and_first_yield() {
+    let _eat = crate::food::tests::eating();
     use crate::block::{CHERRY_BLOSSOM, CHERRY_LOG, FARMLAND, LOG, STOVE};
     use crate::farm::{CropId, FieldStatus};
     use crate::item::{CHERRIES, PACKED_MEAL, POTATO};
@@ -506,6 +532,7 @@ fn home_start_hut_sweep_1000_seeds_and_first_yield() {
 /// reconnect deduplication, and a full-inventory claimable grant in a built-up v15 save.
 #[test]
 fn home_start_warm_bed_multiplayer_grants_and_v15_migration() {
+    let _eat = crate::food::tests::eating();
     use crate::block::{DIRT, STOVE};
     use crate::farm::{thermal::STARTER_WARM_TICKS, FieldStatus};
     use crate::item::{PACKED_MEAL, POTATO, STOVE_ITEM};

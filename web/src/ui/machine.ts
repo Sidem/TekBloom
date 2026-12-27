@@ -98,6 +98,10 @@ export class MachinePanel implements Beside {
     return this.shown;
   }
 
+  get machineAt(): [number, number, number] {
+    return this.pos;
+  }
+
   /** Opens the inventory screen with the panel of the machine at a position (does nothing if it has none). */
   open(x: number, y: number, z: number): void {
     const data = this.game.machine_panel(x, y, z);
@@ -230,6 +234,7 @@ export class MachinePanel implements Beside {
         const one = button('secondary-btn mp-insert mp-insert-one', '', () =>
           g.insert_into_machine_count(...this.pos, item, 1),
         );
+        one.dataset.guide = `put-in:${item}`;
         one.dataset.item = String(item);
         one.dataset.count = '1';
         one.title = 'This miner fuels itself from the coal it digs — 1 is enough to start';
@@ -237,6 +242,7 @@ export class MachinePanel implements Beside {
         buttons.push(one);
       }
       const b = button('secondary-btn mp-insert', '', () => g.insert_into_machine(...this.pos, item));
+      if (!selfFuels || n === 1) b.dataset.guide = `put-in:${item}`;
       b.dataset.item = String(item);
       b.dataset.count = String(n);
       b.append(this.iconCanvas(item, 'mp-chip-icon'), `${g.item_name(item)} ×${n}`);

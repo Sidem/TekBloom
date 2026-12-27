@@ -34,6 +34,7 @@ mod hold;
 mod tests;
 mod till;
 
+pub(crate) use chop::ChopHits;
 pub(crate) use till::TillHold;
 
 impl Game {
@@ -268,7 +269,7 @@ impl Game {
             self.dig_timer = DIG_SOUND_INTERVAL;
             self.play(sound::DIG, def.sound, center, 1.0);
         }
-        if def.break_time < 0.0 || self.leaf_held(hit.block, hit.id) {
+        if def.break_time < 0.0 || self.leaf_held(hit.block, hit.id) || self.sim.yard_keeps(hit.block) {
             return;
         }
         // A crouched swing with a Mk3+ belt takes more blocks and as much longer as the root of their count.

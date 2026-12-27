@@ -2,7 +2,7 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::codex::{element_info, ACHIEVEMENTS, ELEMENTS, FORMS};
+use crate::codex::{element_info, shown_achievements, ACHIEVEMENTS, ELEMENTS, FORMS};
 use crate::Game;
 
 #[wasm_bindgen]
@@ -18,7 +18,7 @@ impl Game {
             self.sim.codex.discovered_elements() as u32,
             ELEMENTS.len() as u32,
             self.sim.codex.unlocked_count() as u32,
-            ACHIEVEMENTS.len() as u32,
+            shown_achievements() as u32,
         ]
     }
 
@@ -57,7 +57,7 @@ impl Game {
 
     /// Total number of achievements.
     pub fn codex_achievement_count(&self) -> u32 {
-        ACHIEVEMENTS.len() as u32
+        shown_achievements() as u32
     }
 
     /// One achievement as `"title\ndesc\nicon_id\nprogress\ntarget\ndone_0_or_1"`.

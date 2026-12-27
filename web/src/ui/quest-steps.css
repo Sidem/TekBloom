@@ -1,0 +1,77 @@
+/* The quest card's log (ui/quest-steps.ts): a dot per step of the chapter in the card's head, the last finished step above
+   the open one and the next ones, dim, below it. The card is quest-hud.css. */
+
+.qs-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.qs-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.qs-dots i.qs-done {
+  background: #4ade80;
+}
+
+.qs-dots i.qs-now {
+  width: 16px;
+  border-radius: 4px;
+  background: var(--qh-accent, var(--accent));
+}
+
+.qs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.qs-list:empty {
+  display: none;
+}
+
+.qs-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.qs-row-done {
+  opacity: 0.9;
+}
+
+.qs-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  filter: grayscale(0.6);
+}
+
+.qs-tick {
+  width: 16px;
+  text-align: center;
+  font-weight: 900;
+  color: #4ade80;
+}
+
+.qs-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qs-more {
+  margin-left: auto;
+  color: #4ade80;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

@@ -216,6 +216,11 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
     },
 ];
 
+/// How many achievements the player sees: the last row, about cooking, waits until players eat (`food::players_eat`).
+pub fn shown_achievements() -> usize {
+    ACHIEVEMENTS.len() - usize::from(!crate::food::players_eat())
+}
+
 impl Codex {
     /// Progress `(current, target)` of achievement `index`.
     pub fn achievement_progress(&self, index: usize) -> (u32, u32) {
@@ -260,7 +265,7 @@ impl Codex {
     /// Bitmask of unlocked achievements (bit `i` = `ACHIEVEMENTS[i]`), used by the HUD to toast new unlocks.
     pub fn unlocked_mask(&self) -> u32 {
         let mut mask = 0u32;
-        for i in 0..ACHIEVEMENTS.len().min(32) {
+        for i in 0..shown_achievements().min(32) {
             if self.achievement_done(i) {
                 mask |= 1 << i;
             }

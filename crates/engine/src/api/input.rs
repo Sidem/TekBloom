@@ -20,11 +20,20 @@ impl Game {
     }
 
     pub fn set_move(&mut self, forward: f64, strafe: f64, jump: bool, sprint: bool, crouch: bool) {
-        self.body_mut().input = PlayerInput { forward, strafe, jump, sprint, crouch };
+        // While the camera shows a place (`glance.rs`) the body waits, and the jump key brings the view back.
+        let away = self.view_away();
+        if away && jump {
+            self.skip_glance();
+        }
+        self.body_mut().input =
+            if away { PlayerInput::default() } else { PlayerInput { forward, strafe, jump, sprint, crouch } };
     }
 
     /// Mouse look, in radians.
     pub fn look(&mut self, d_yaw: f64, d_pitch: f64) {
+        if self.view_away() {
+            return;
+        }
         let body = self.body_mut();
         body.yaw = (body.yaw + d_yaw).rem_euclid(std::f64::consts::TAU);
         body.pitch = (body.pitch - d_pitch).clamp(-1.55, 1.55);
@@ -110,6 +119,9 @@ impl Game {
     }
 
     fn rotate_block_reason(&self, pos: crate::math::IVec3) -> Option<&'static str> {
+        if self.sim.yard_keeps(pos) {
+            return Some("Part of the lesson: it stays as it is");
+        }
         let plan = self.sim.factory.rotate_plan(pos)?;
         for &c in &plan.added_cells {
             if !self.sim.world.get_block(c).is_some_and(|b| crate::factory::cell_free_for(plan.block, b))
@@ -177,6 +189,7 @@ impl Game {
 
     /// The mining button, told each frame. Pressing it also selects the belt item under the crosshair (`item_select.rs`).
     pub fn set_mining(&mut self, on: bool) {
+        let on = on && !self.click_skips_glance();
         if on && !self.mining {
             self.release_mine_hold();
             if !self.scope_active() {
@@ -186,10 +199,19 @@ impl Game {
         self.mining = on;
     }
 
+    /// A click while the camera shows a place only brings the view back.
+    fn click_skips_glance(&mut self) -> bool {
+        let away = self.view_away();
+        if away {
+            self.skip_glance();
+        }
+        away
+    }
+
     /// Hold to place blocks: places immediately, then repeats while held.
     pub fn set_using(&mut self, on: bool) {
         self.use_spent &= on;
-        let on = on && !self.use_spent;
+        let on = on && !self.use_spent && !self.click_skips_glance();
         if on && !self.using {
             self.use_cooldown = 0.0;
             self.refuse_cooldown = 0.0;

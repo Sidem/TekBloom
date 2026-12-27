@@ -1,0 +1,18 @@
+/* The button under Play into and out of the tutorial world (ui/tutorial-link.ts). */
+
+.tutorial-link {
+  width: 100%;
+  padding: 10px;
+  font-size: 14px;
+}
+
+#menu.in-tutorial .main-only,
+#menu:not(.in-tutorial) .tutorial-only {
+  display: none;
+}
+
+.tutorial-link.tutorial-new {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(250, 149, 73, 0.16);
+}

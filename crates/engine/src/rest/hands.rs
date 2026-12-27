@@ -3,8 +3,10 @@
 //!   or jumping gets them up. While lying, the body is held still on the bed.
 //! - This machine's pace: how many times as fast it can run the world and stay smooth, from what core ticks really cost
 //!   here (`note_tick_cost`, timed round the ticks of each frame in `frame.rs`). `pace` = `REST_FRAME_MS` / ms per tick,
-//!   clamped to `MIN_SPEED..=MAX_SPEED`. Lying down sends it, and it is sent again when it changes (at most once a
-//!   `PACE_SECONDS`), so the core's `rest_speed` is always the slowest machine's.
+//!   clamped to `MIN_SPEED..=MAX_SPEED`.
+//! - Looking up is what starts the fast night (Q-21): lying down asks for pace 1, looking up past `LOOK_UP` for this
+//!   machine's, doubling every `RAMP_SECONDS`, and looking down again for 1. It is sent when it changes (else at most
+//!   once a `PACE_SECONDS`), so the core's `rest_speed` is always the slowest machine's, and 1 until everyone looks up.
 //! - `rest_state` for the HUD cue (`web/src/ui/rest-cue.ts`).
 //!
 //! The clock is the browser's `performance.now()` (Node's in scripts; `Instant` in native tests). It only ever feeds the
@@ -18,9 +20,18 @@ use crate::block::{self, BED};
 use crate::math::{IVec3, Vec3};
 use crate::Game;
 
-/// Milliseconds of core ticks this machine may spend per 1/60 s of real time while resting (the engine's share of a
-/// 60 Hz frame is ideally under 8 ms, `scripts/bench-flight.mjs`; drawing and the HUD need the rest).
-const REST_FRAME_MS: f64 = 6.0;
+/// Milliseconds of core ticks this machine may spend per 1/60 s of real time while resting (drawing and the HUD need the
+/// rest of the 16; nothing asks for quick answers in bed, so it is more than a frame's usual share).
+const REST_FRAME_MS: f64 = 9.0;
+/// Looking up at least this far (radians) starts the fast night; it ends below `LOOK_DOWN`, so it doesn't flicker.
+const LOOK_UP: f64 = 0.7;
+const LOOK_DOWN: f64 = 0.45;
+/// Where the eyes rest on lying down: clearly below `LOOK_UP`, so looking up is the player's own doing.
+const LYING_PITCH: f64 = 0.1;
+/// Seconds between the doublings of the pace after looking up.
+const RAMP_SECONDS: f64 = 0.25;
+/// Seconds the view takes to come back level after waking.
+const LEVEL_SECONDS: f64 = 1.2;
 /// How quickly the tick cost follows new frames (an exponential average).
 const COST_EASE: f64 = 0.05;
 /// Seconds between pace updates while lying.
@@ -37,6 +48,11 @@ pub(crate) struct RestHands {
     pub(super) cost: f64,
     /// Seconds until the pace may be sent again.
     wait: f64,
+    /// Whether the player looks up at the sky, and the most the pace may be yet.
+    pub(super) gazing: bool,
+    pub(super) ramp: u8,
+    /// Seconds left of bringing the view back level after waking.
+    level: f64,
 }
 
 impl RestHands {
@@ -48,15 +64,17 @@ impl RestHands {
 #[wasm_bindgen]
 impl Game {
     /// The rest cue: [local player lying (0/1), players lying, players, world speed, could lie here (0/1), this machine's
-    /// pace].
+    /// pace, the local player looking up (0/1), players looking up].
     pub fn rest_state(&self) -> Vec<u32> {
         let ids = (0..self.sim.players.len()).filter(|&i| self.sim.players[i].is_some());
-        let (lying, players) = ids.fold((0, 0), |(l, n), i| {
-            (l + u32::from(self.sim.rest.of(crate::sim::PlayerId(i as u8)).is_some()), n + 1)
+        let (lying, players, up) = ids.fold((0, 0, 0), |(l, n, up), i| {
+            let rest = self.sim.rest.of(crate::sim::PlayerId(i as u8));
+            (l + u32::from(rest.is_some()), n + 1, up + u32::from(rest.is_some_and(|r| r.pace > 1)))
         });
         let here = self.sim.rest.of(self.local).is_some() || self.rest_hands.lying.is_some();
         let can = u32::from(self.rest_spot().is_some());
-        vec![u32::from(here), lying, players, self.world_speed(), can, u32::from(self.pace())]
+        let gazing = u32::from(here && self.rest_hands.gazing);
+        vec![u32::from(here), lying, players, self.world_speed(), can, u32::from(self.pace()), gazing, up]
     }
 }
 
@@ -77,9 +95,10 @@ impl Game {
         if let Some((_, yaw)) = self.sim.bed_lie_pose(at) {
             let body = self.body_mut();
             body.yaw = yaw;
-            body.pitch = 0.28;
+            body.pitch = LYING_PITCH;
         }
-        self.act(Action::Rest(Lying { at, pace: self.pace() }));
+        (self.rest_hands.gazing, self.rest_hands.ramp) = (false, 1);
+        self.act(Action::Rest(Lying { at, pace: 1 }));
         true
     }
 
@@ -91,7 +110,7 @@ impl Game {
 
     /// Where the use button would lie down (only while it is dark): the aimed bed, or an empty hand in a town house.
     fn rest_spot(&self) -> Option<(IVec3, Vec3)> {
-        if !crate::daytime::is_dark(self.sim.tick) {
+        if !crate::daytime::is_dark(self.sim.cal()) {
             return None;
         }
         if let Some(hit) = self.target.filter(|h| h.id == BED) {
@@ -116,6 +135,7 @@ impl Game {
             self.get_up();
         } else if answered && self.sim.rest.of(self.local).is_none() {
             self.rest_hands.lying = None;
+            self.rest_hands.level = LEVEL_SECONDS;
         } else {
             let body = self.body_mut();
             (body.pos, body.vel) = (spot, Vec3::ZERO);
@@ -128,7 +148,26 @@ impl Game {
         }
     }
 
-    /// Once a frame: `ms` spent running `ticks` core ticks. While lying, sends this machine's pace when it changed.
+    /// Whether the player looks up at the sky, and how far the pace may have grown since.
+    fn watch_sky(&mut self) {
+        let pitch = self.body().pitch;
+        let h = &mut self.rest_hands;
+        let up = if h.gazing { pitch > LOOK_DOWN } else { pitch > LOOK_UP };
+        if up != h.gazing {
+            (h.gazing, h.ramp, h.wait) = (up, 1, 0.0);
+        }
+    }
+
+    /// The pace to ask for now: 1 until the player looks up, then growing to what this machine holds.
+    fn asked_pace(&self) -> u8 {
+        if self.rest_hands.gazing {
+            self.pace().min(self.rest_hands.ramp.max(MIN_SPEED))
+        } else {
+            1
+        }
+    }
+
+    /// Once a frame: `ms` spent running `ticks` core ticks. While lying, sends the pace asked for when it changed.
     pub(crate) fn note_tick_cost(&mut self, ms: f64, ticks: u64, dt: f64) {
         let h = &mut self.rest_hands;
         if ticks > 0 {
@@ -136,11 +175,20 @@ impl Game {
             h.cost = if h.cost == 0.0 { per_tick } else { h.cost + (per_tick - h.cost) * COST_EASE };
         }
         h.wait = (h.wait - dt).max(0.0);
-        let Some((at, ..)) = h.lying else { return };
-        let (pace, sent) = (self.pace(), self.sim.rest.of(self.local).map(|l| l.pace));
+        if h.level > 0.0 {
+            h.level -= dt;
+            let pitch = self.body().pitch;
+            self.body_mut().pitch = pitch - pitch.max(0.0) * (dt * 4.0).min(1.0);
+        }
+        let Some((at, ..)) = self.rest_hands.lying else { return };
+        self.watch_sky();
+        let (pace, sent) = (self.asked_pace(), self.sim.rest.of(self.local).map(|l| l.pace));
         if self.rest_hands.wait == 0.0 && sent.is_some_and(|s| s != pace) {
-            self.rest_hands.wait = PACE_SECONDS;
+            let growing = self.rest_hands.gazing && self.pace() > pace;
+            self.rest_hands.wait = if growing { RAMP_SECONDS } else { PACE_SECONDS };
             self.act(Action::Rest(Lying { at, pace }));
+        } else if self.rest_hands.wait == 0.0 && self.rest_hands.gazing {
+            self.rest_hands.ramp = pace.saturating_mul(2).min(MAX_SPEED);
         }
     }
 

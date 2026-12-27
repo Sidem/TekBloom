@@ -52,10 +52,10 @@ impl Game {
         let mut memo = self.forecast_memo.0.borrow_mut();
         let outlook = match memo.as_mut() {
             Some(o) if span(o.pos) == span(p) => o,
-            _ => memo.insert(Outlook::new(air, p, self.sim.tick)),
+            _ => memo.insert(Outlook::new(air, p, self.sim.cal())),
         };
         let now = Reading::at(air, gen, p.x, p.y, p.z);
-        outlook.days(gen, now, self.sim.tick, days.min(MAX_FORECAST_DAYS))
+        outlook.days(gen, now, self.sim.cal(), days.min(MAX_FORECAST_DAYS))
     }
     /// Tick of the atmosphere's last step (changes every 10 in-game minutes; host polls this before `cloud_field`).
     pub fn cloud_field_tick(&self) -> f64 {
@@ -81,7 +81,7 @@ impl Game {
     /// 4 snow), the air run ahead and read every in-game hour for up to `MAX_AHEAD_DAYS`; -1 when it does not. For the
     /// console's `weather wait`.
     pub fn weather_ahead(&self, want: u32) -> f64 {
-        let (p, now) = (self.weather_spot(), self.sim.tick);
+        let (p, now) = (self.weather_spot(), self.sim.cal());
         let (mut ahead, gen) = (Ahead::new(&self.sim.atmosphere, now), self.sim.world.generator());
         for _ in 0..MAX_AHEAD_DAYS * 24 {
             let r = ahead.hour(gen, p);

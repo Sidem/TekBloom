@@ -205,7 +205,7 @@ impl Sim {
     /// none hangs.
     fn shake_fruit(&mut self, player: PlayerId, trunk: &Trunk, tree: &FruitTree, at: Vec3) -> bool {
         let early = crate::opening::hut_tree(self.opening) == Some(trunk.foot);
-        if !self.fruit.shake(tree, trunk.foot, self.tick, self.world.generator().seed(), early) {
+        if !self.fruit.shake(tree, trunk.foot, self.tick - self.held, self.world.generator().seed(), early) {
             return false;
         }
         let (cx, cz) = (trunk.centre[0] as f64, trunk.centre[1] as f64);
@@ -267,7 +267,7 @@ impl Sim {
         if let Some(tree) = fruit_tree(taken.log) {
             let early = crate::opening::hut_tree(self.opening) == Some(trunk.foot);
             let seed = self.world.generator().seed();
-            drops.push((crown, tree.fruit, self.fruit.fell(tree, trunk.foot, self.tick, seed, early)));
+            drops.push((crown, tree.fruit, self.fruit.fell(tree, trunk.foot, self.tick - self.held, seed, early)));
         }
         let drops = drops
             .into_iter()

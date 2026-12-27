@@ -289,6 +289,8 @@ pub struct Factory {
     /// The sun the clouds let through, for solar panels (a copy `Sim::step` hands over after each step of the air:
     /// derived from the saved atmosphere, so not saved here).
     pub sun: crate::weather::SunGrid,
+    /// How far the calendar is behind the tick (`Sim::held`, handed over each tick; derived): the sun follows it.
+    pub held: u64,
 }
 
 impl Factory {

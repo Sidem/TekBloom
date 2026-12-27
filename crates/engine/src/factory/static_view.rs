@@ -155,7 +155,10 @@ impl Factory {
                 let p = &self.processors[i as usize];
                 let rel = p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
                 if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, MODEL_REACH) {
-                    p.write_dynamic(out, rel, time);
+                    // A panel turns with the sun, which may be behind the machines' clock.
+                    let sun =
+                        if p.spec.block == crate::block::SOLAR_PANEL { self.held as f64 * crate::TICK } else { 0.0 };
+                    p.write_dynamic(out, rel, time - sun);
                 }
             }
             for &i in &m.miners {

@@ -10,17 +10,17 @@ use crate::Game;
 impl Game {
     /// The day the world is on, counting from 1.
     pub fn day_number(&self) -> u32 {
-        daytime::day_number(self.sim.tick) as u32
+        daytime::day_number(self.sim.cal()) as u32
     }
 
     /// The season: 0 spring, 1 summer, 2 autumn, 3 winter.
     pub fn season(&self) -> u32 {
-        daytime::season(self.sim.tick) as u32
+        daytime::season(self.sim.cal()) as u32
     }
 
     /// Which day of its season it is, counting from 1 (`days_per_season` days each).
     pub fn day_of_season(&self) -> u32 {
-        daytime::day_of_season(self.sim.tick) as u32
+        daytime::day_of_season(self.sim.cal()) as u32
     }
 
     /// Days in each season.
@@ -30,7 +30,7 @@ impl Game {
 
     /// How far through the year it is, 0 to 1 from the start of spring.
     pub fn year_fraction(&self) -> f64 {
-        daytime::year_fraction(self.sim.tick)
+        daytime::year_fraction(self.sim.cal())
     }
 
     /// The share of day `day` of the year (from 0) the sun is up, 0 to 1.
@@ -53,12 +53,12 @@ impl Game {
     /// This frame's seasonal foliage uniforms (`mesher::FOLIAGE_FLOATS` floats = 30 `vec4`s: `leafA[10]`, `leafB[10]`,
     /// `litter[10]`) evaluated from the current `year_fraction`.
     pub fn season_foliage(&self) -> Vec<f32> {
-        crate::mesher::pack_foliage(daytime::year_fraction(self.sim.tick) as f32).to_vec()
+        crate::mesher::pack_foliage(daytime::year_fraction(self.sim.cal()) as f32).to_vec()
     }
 
     /// This frame's seasonal ground uniforms (`mesher::GROUND_FLOATS` floats = 3 `vec4`s: grass tint, woodland tint,
     /// budding + flower cover) evaluated from the current `year_fraction`.
     pub fn season_ground(&self) -> Vec<f32> {
-        crate::mesher::pack_ground(daytime::year_fraction(self.sim.tick) as f32).to_vec()
+        crate::mesher::pack_ground(daytime::year_fraction(self.sim.cal()) as f32).to_vec()
     }
 }

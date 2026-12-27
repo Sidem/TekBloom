@@ -78,6 +78,7 @@ import { ResearchPanel } from './ui/research';
 import { SoundLab } from './ui/sound-lab';
 import { Vignette } from './ui/vignette';
 import { XrayBadge } from './ui/xray-badge';
+import { GuideRing } from './ui/guide-ring';
 import { HungerCue } from './ui/hunger-cue';
 import { RestCue } from './ui/rest-cue';
 import { WorldMap } from './ui/worldmap';
@@ -90,6 +91,9 @@ import { SpeedrunOverlay } from './ui/speedrun-overlay';
 import { SpeedrunPanel } from './ui/speedrun-panel';
 import { VERSION } from './ui/patch-notes';
 import { RecorderPanel } from './ui/recorder';
+import { GlanceCaption } from './ui/glance-caption';
+import { TutorialEnd } from './ui/tutorial-end';
+import { TutorialLink } from './ui/tutorial-link';
 import { WorldsPanel } from './ui/worlds';
 import { WorldUpgrade } from './ui/world-upgrade';
 import { prepareMeshIcons } from './ui/item-icon';
@@ -142,10 +146,12 @@ async function main(): Promise<void> {
     },
   });
   if (store && session) document.getElementById('data-settings')!.append(new LeavePrompt(game, store, session).row);
+  let tutorialLink: TutorialLink | null = null;
   if (store) {
     const worldsPanel = new WorldsPanel(store, session, opened.notice, upgrade.card);
     upgrade.onStatus = (text) => worldsPanel.say(text);
     worlds.append(worldsPanel.el);
+    if (session) menu.play.after((tutorialLink = new TutorialLink(game, store, session, (text) => menu.warn(text))).el);
   } else worlds.append(preview ? 'Controls preview · this world is not saved' : noStorage(opened.notice));
 
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -239,13 +245,16 @@ async function main(): Promise<void> {
   document.getElementById('coop')!.append(coopPanel.el);
   // Screens the keys open (the action's kind names them); each frees the mouse while open.
   const screens = { blueprints, research, codex, analytics, drone, calendar, quests: questJournal, 'world-map': worldMap };
-  const panels = [inventory, research, codex, questJournal, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
+  const tutorialEnd = new TutorialEnd(game, (id) => hud.itemIcon(id), store, session);
+  const panels = [tutorialEnd, inventory, research, codex, questJournal, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
   const panelOpen = () => panels.some((p) => p.isOpen);
+  const glanceCaption = new GlanceCaption(game, (id) => hud.itemIcon(id));
+  const guideRing = new GuideRing(game, inventory, panelOpen, () => !hints.openingSkipped);
 
   // ---- menu / pointer lock (pause.ts)
-  const closers = [research, codex, questJournal, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
+  const closers = [tutorialEnd, research, codex, questJournal, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
   let recorder: GameRecorder | null = null;
-  const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange: (open) => recorder?.setMenuOpen(open) });
+  const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange: (open) => (recorder?.setMenuOpen(open), tutorialLink?.refresh()) });
   wireHome(menu, game, sound, [
     { code: 'KeyE', name: 'Inventory and crafting', screen: inventory },
     { code: 'KeyP', name: 'Power and production', screen: analytics },
@@ -354,6 +363,8 @@ async function main(): Promise<void> {
       }
     }
     // The widest view this frame can draw (a scope only narrows it): boxes outside it are not built (engine view_cone).
+    game.set_glance(comfort.settings.glances && input.locked && !menu.isOpen && !panelOpen());
+    if (tutorialEnd.update(!menu.isOpen && !panelOpen(), comfort.settings.glances)) input.unlock();
     game.set_view_cone(Math.max(renderer.fovY, (comfort.settings.fov * Math.PI) / 180), canvas.width / Math.max(1, canvas.height));
     diag.log.lap(STAGE.controls);
     const u0 = performance.now();
@@ -499,8 +510,8 @@ async function main(): Promise<void> {
       const labels = new Float32Array(wasm.memory.buffer, game.label_ptr(), game.label_count() * 4);
       nameTags.update(labels, game.label_count(), renderer, (id) => coop?.name(id));
       hud.update(now, { frames, frameMs, workMs: stream.ms, ...renderer.stats });
-      speedrunOverlay.update(); hints.update(); questHud.update(); todo.update();
-      planCard.update(now); craftQueue.update(); prospect.update();
+      speedrunOverlay.update(); guideRing.update(now); glanceCaption.update();
+      hints.update(); questHud.update(); todo.update(); planCard.update(now); craftQueue.update(); prospect.update();
     }
     if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) {
       speedrunPanel.refresh(); recorderPanel.refresh();

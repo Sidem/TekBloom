@@ -134,10 +134,10 @@ export class CoopPanel {
     link.value = inviteLink(code);
     link.addEventListener('focus', () => link.select());
     const copy = button('secondary-btn', 'Copy link', () => {
-      navigator.clipboard.writeText(link.value).then(
-        () => this.say('Link copied. Send it to a friend.'),
-        () => this.say('Copy the link above by hand.'),
-      );
+      const byHand = () => this.say('Copy the link above by hand.');
+      // No clipboard on a plain http page that isn't localhost.
+      if (!navigator.clipboard) return byHand();
+      navigator.clipboard.writeText(link.value).then(() => this.say('Link copied. Send it to a friend.'), byHand);
     });
     const row = h('div', 'coop-row');
     row.append(link, copy);

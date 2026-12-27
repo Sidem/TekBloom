@@ -9,6 +9,18 @@
       "autoPort": true
     },
     {
+      "name": "tekbloom-lan",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--host"],
+      "port": 5173
+    },
+    {
+      "name": "tekbloom-play",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "play", "--", "--host"],
+      "port": 5173
+    },
+    {
       "name": "hub",
       "runtimeExecutable": "node",
       "runtimeArgs": ["hub/serve.mjs"],

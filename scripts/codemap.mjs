@@ -15,7 +15,7 @@ export const ENGINE_LAYERS = {
     'crafting', 'take_apart', 'perks', 'mode', 'tools', 'inventory', 'equipment', 'tool_belt',
     'offhand', 'left_hand', 'line_hook', 'research', 'codex', 'milestones', 'ghosts', 'drones',
     'lifters', 'helpers', 'blueprint', 'signs', 'led', 'street', 'satellites', 'pods', 'opening',
-    'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'quests', 'farm', 'stock', 'fish', 'rest',
+    'tutorial', 'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'quests', 'farm', 'stock', 'fish', 'rest',
     'pickup',
   ],
   factory: ['factory'],
@@ -28,7 +28,7 @@ export const ENGINE_LAYERS = {
     'ghost_mode', 'ghost_models', 'ghost_build', 'plan_parts', 'power_tools', 'rail_tools', 'rail_snap',
     'train_tools', 'dock_tools', 'cargo_tools', 'site_hands', 'helper_hands', 'drone_hands', 'lifter_hands',
     'stall_lesson', 'need_lesson', 'recipe_lesson', 'upgrade_lesson', 'blueprint_lesson', 'planner_lesson',
-    'map_lesson', 'first_steps', 'prospect', 'seismic', 'survey', 'telescope', 'bladerang', 'rope_hands',
+    'map_lesson', 'first_steps', 'guide_target', 'glance', 'night_path', 'prospect', 'seismic', 'survey', 'telescope', 'bladerang', 'rope_hands',
     'flame_hands', 'flares', 'rod_hands', 'grab',
   ],
   presentation: [

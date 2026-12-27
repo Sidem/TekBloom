@@ -19,7 +19,7 @@ impl Sim {
             Action::Offhand { swap: false } => inv.click_offhand(),
             Action::ClickSlot { slot, shift: true } => {
                 // A ready-to-eat stack goes to the meal slot first (`food/hunger.rs`), as gear is worn.
-                if core.hunger.pack_from(inv, slot as usize, u32::MAX) > 0 {
+                if crate::food::players_eat() && core.hunger.pack_from(inv, slot as usize, u32::MAX) > 0 {
                     return;
                 }
                 if !inv.wear_from(slot as usize) {

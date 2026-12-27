@@ -18,9 +18,14 @@ const SHELTER_AMBER: i32 = 0xf59e0b;
 
 #[wasm_bindgen]
 impl Game {
-    /// Whether `item_id` is an explicitly whitelisted ready-to-eat player food (`MEAL-STOVE`).
+    /// Whether players get hungry and eat in this build (`food::players_eat`); the meal slot shows only then.
+    pub fn players_eat(&self) -> bool {
+        crate::food::players_eat()
+    }
+
+    /// Whether `item_id` is an explicitly whitelisted ready-to-eat player food (`MEAL-STOVE`), while players eat.
     pub fn is_player_food(&self, item_id: u16) -> bool {
-        crate::food::is_edible(ItemId(item_id))
+        crate::food::players_eat() && crate::food::is_edible(ItemId(item_id))
     }
 
     /// Satiety ticks restored by eating one `item_id` (`0` if not edible).
@@ -263,7 +268,7 @@ impl Game {
                 "Sheltered bed"
             };
             lines.push(crate::factory::hud_status("ok", label));
-            let boxes = adjacent_meal_boxes(&self.sim, pos);
+            let boxes = if crate::food::players_eat() { adjacent_meal_boxes(&self.sim, pos) } else { Vec::new() };
             if let Some(bx) =
                 core.and_then(|c| c.hunger.meal_box).filter(|b| boxes.contains(b)).or_else(|| boxes.first().copied())
             {
@@ -284,7 +289,7 @@ impl Game {
             };
             lines.push(crate::factory::hud_status("info", why));
         }
-        if !crate::daytime::is_dark(self.sim.tick) {
+        if !crate::daytime::is_dark(self.sim.cal()) {
             lines.push(crate::factory::hud_status("info", "Wait until dark to rest"));
         }
         lines.join("\n")

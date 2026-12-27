@@ -3,6 +3,7 @@
 // its sender and receiver, and each end keeps only what is addressed to it. A `null` payload means
 // the sender closed. A tab that closes without saying so is noticed by the sessions' silence timeouts.
 
+import { randomId } from '../save/id';
 import type { Transport } from './transport';
 
 interface Post {
@@ -38,7 +39,7 @@ export function listenBroadcast(room: string, onPeer: (t: Transport) => void): (
 /** Client: a transport to the host of `room`. */
 export function connectBroadcast(room: string): Transport {
   const channel = new BroadcastChannel(channelName(room));
-  const end = new ChannelEnd(channel, crypto.randomUUID(), HOST, () => channel.close());
+  const end = new ChannelEnd(channel, randomId(), HOST, () => channel.close());
   channel.onmessage = (e: MessageEvent<Post>) => {
     if (e.data.to === end.self && e.data.from === HOST) end.receive(e.data.data);
   };

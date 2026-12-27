@@ -83,7 +83,7 @@ export class SpeedrunOverlay {
     if (ver !== this.lastVersion) {
       this.lastVersion = ver;
       this.dirty = true;
-      if (this.store.settings.autoSavePb && !this.game.is_creative()) {
+      if (this.store.settings.autoSavePb && !this.game.is_creative() && !this.game.is_tutorial()) {
         this.store.recordRun(this.metas, readMilestoneSeconds(this.game));
       }
     }

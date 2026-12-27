@@ -33,6 +33,8 @@ const PAGE_SLOTS = 45;
 export interface Beside {
   readonly el: HTMLElement;
   readonly title: string;
+  /** The machine it shows, if it is one's panel (for the guide). */
+  readonly machineAt?: [number, number, number];
   /** Redraws what changed; false once what it shows is gone (the screen then closes). Called every frame. */
   update(): boolean;
   /** Shift-click on inventory slot `slot`: true if it took the stack. */
@@ -147,6 +149,7 @@ export class InventoryPanel {
       );
       if (i < hotbar) slot.root.append(h('span', 'key', String(i + 1)));
       slot.root.dataset.slot = i < hotbar ? 'hotbar' : 'pack';
+      slot.root.dataset.guide = `pack:${i}`;
       this.slots.push(slot);
     }
     const pack = h('div', 'inv-grid inv-pack');
@@ -171,6 +174,7 @@ export class InventoryPanel {
     const items = h('section', 'inv-items');
     const boxHead = h('div', 'inv-box-head');
     const takeAll = button('secondary-btn', 'Take all', () => this.box && game.take_machine_output(...this.box));
+    takeAll.dataset.guide = 'take-all:0';
     const sortBox = button('secondary-btn', 'Sort', () => this.box && game.sort_box(...this.box));
     sortBox.title = `Merge stacks and order them by kind: ${game.sort_kinds()}`;
     this.boxLabel = new BoxLabel(game, icon);
@@ -232,6 +236,13 @@ export class InventoryPanel {
 
   get isOpen(): boolean {
     return !this.backdrop.classList.contains('hidden');
+  }
+
+  /** What it shows, for the guide (guide-ring.ts). */
+  guidePanel(): readonly [string, number, number, number] {
+    if (this.box) return ['box', ...this.box];
+    if (this.beside) return this.beside.machineAt ? ['machine', ...this.beside.machineAt] : ['other', 0, 0, 0];
+    return ['build', 0, 0, 0];
   }
 
   /** Opens the Inventory & Build screen directly to `item`'s recipe guide. */

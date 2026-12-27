@@ -1,0 +1,42 @@
+/* The guide's pulsing ring (guide-ring.ts), over every panel. */
+
+.guide-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 14;
+  border-radius: 9px;
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  pointer-events: none;
+}
+
+.guide-ring::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 14px;
+  border: 3px solid var(--accent);
+  animation: guide-ring 1.3s ease-out infinite;
+}
+
+@keyframes guide-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18, 1.35);
+  }
+}
+
+#menu:not(.hidden) ~ .guide-ring {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-ring::after {
+    animation: none;
+  }
+}

@@ -69,8 +69,8 @@ impl FoodLessonId {
             }
             Self::PatchRoof => {
                 "Patch the roof: fill the open roof gap above the hut's *bunk* with planks ([Shift]+[R] shapes \
-                 blocks into slopes, or [V] copies a slope) to shelter it, unlock *Set home*, rest through the night, \
-                 and refill your meal slot from the hut's box."
+                 blocks into slopes, or [V] copies a slope) to shelter it, unlock *Set home*, and rest through the \
+                 night."
             }
             Self::FarmDepotReserve => {
                 "Inspect Farm Depot reserve: your *Farm Depot* holds back enough *seed* to replant its field and sends \
@@ -118,7 +118,9 @@ pub fn next_food_lesson(sim: &Sim, player: PlayerId, dismissed_mask: u32) -> Opt
     let hut = sim.opening.and_then(|o| o.hut);
 
     let active = |id: FoodLessonId| (dismissed_mask & (1u32 << (id as u8))) == 0;
+    // Not before the first morning: the first night's quest leads to the bed, open roof or not.
     let roof_open = active(FoodLessonId::PatchRoof)
+        && sim.first_day == crate::sim::FirstDay::Over
         && core.hunger.home.is_none()
         && hut.is_some_and(|h| {
             let st = check_shelter_loaded(sim, h.bunk);
@@ -126,8 +128,13 @@ pub fn next_food_lesson(sim: &Sim, player: PlayerId, dismissed_mask: u32) -> Opt
         });
 
     // At night, prioritize sheltering the hut bunk so the player learns to patch the roof and rest through the dark.
-    if roof_open && crate::daytime::is_dark(sim.tick) {
+    if roof_open && crate::daytime::is_dark(sim.cal()) {
         return Some((FoodLessonId::PatchRoof, FoodLessonId::PatchRoof.guide_text()));
+    }
+
+    // Every lesson below is about growing, cooking and eating.
+    if !crate::food::players_eat() {
+        return roof_open.then(|| (FoodLessonId::PatchRoof, FoodLessonId::PatchRoof.guide_text()));
     }
 
     // 1. Miners running -> pick ripe starter potatoes (only if ripe potatoes stand and player hasn't harvested yet).

@@ -336,6 +336,7 @@ fn drones_hint_names_live_next_missing_prerequisite_and_labels_are_current() {
 /// the guide, never gate the industrial route, and never recommend processing founders.
 #[test]
 fn food_lessons_follow_available_inputs_yield_when_missing_and_protect_founders() {
+    let _eat = crate::food::tests::eating();
     use crate::action::Action;
     use crate::block::{AIR, GRASS, PASTURE_GATE, PLANKS, WOOD_FENCE};
     use crate::hints::{next_food_lesson, FoodLessonId, FOOD_LESSON_COUNT};
@@ -351,9 +352,12 @@ fn food_lessons_follow_available_inputs_yield_when_missing_and_protect_founders(
     let (id, _) = next_food_lesson(&g.sim, P0, 0).expect("ripe potatoes ready");
     assert_eq!(id, FoodLessonId::PickPotatoes);
 
-    // At night, an unsheltered hut bunk prioritizes PatchRoof ahead of PickPotatoes so the player can rest.
+    // At night, an unsheltered hut bunk prioritizes PatchRoof ahead of PickPotatoes so the player can rest (on a new
+    // world's first night the bed quest leads there, and the open roof does not matter).
     g.sim.tick = crate::daytime::DAY_TICKS * 3 / 4; // dark (~01:00)
     assert!(crate::daytime::is_dark(g.sim.tick));
+    assert_ne!(next_food_lesson(&g.sim, P0, 0).map(|x| x.0), Some(FoodLessonId::PatchRoof));
+    g.sim.first_day = crate::sim::FirstDay::Over;
     let (night_id, night_text) = next_food_lesson(&g.sim, P0, 0).expect("patch roof at night");
     assert_eq!(night_id, FoodLessonId::PatchRoof);
     assert!(night_text.contains("rest through the night"), "{night_text}");

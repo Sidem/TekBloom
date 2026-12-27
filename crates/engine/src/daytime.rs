@@ -1,5 +1,6 @@
-//! Time of day and the calendar, derived from the core tick: a day lasts [`DAY_TICKS`], a new world starts in the
-//! morning of the first day of spring, and four seasons of [`DAYS_PER_SEASON`] days make a year. Because the tick is
+//! Time of day and the calendar, derived from the calendar's tick (`Sim::cal()`, the core tick less the ticks the first
+//! evening waited, `sim/first_day.rs`; every caller in the core passes that one): a day lasts [`DAY_TICKS`], a new world starts in the
+//! morning of the first day of spring, and four seasons of [`DAYS_PER_SEASON`] days make a year. Because it is
 //! core state, the time and season are saved with the world, identical for every co-op player, and need no state of
 //! their own; the world pauses while the game is closed, and so does the year. The host turns them into sky colours,
 //! sun and daylight (`web/src/render/sky.ts`).

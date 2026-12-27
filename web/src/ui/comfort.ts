@@ -45,6 +45,8 @@ export class ComfortPanel {
     this.screen.append(
       this.choices('Movement vignette', VIGNETTE_LABELS, () => comfort.settings.vignette, (i) => comfort.set('vignette', i)),
       h('p', 'comfort-help', 'Darkens the screen edges while you turn or move fast, which narrows the motion your eyes see.'),
+      this.choices('Camera shows new places', ['On', 'Off'], () => (comfort.settings.glances ? 0 : 1), (i) => comfort.set('glances', i === 0)),
+      h('p', 'comfort-help', 'When the guide sends you somewhere new, the camera glides there for a moment and comes back. Any key ends it.'),
       this.choices('Belts carry you', ['On', 'Off'], () => (comfort.settings.rideBelts ? 0 : 1), (i) => comfort.set('rideBelts', i === 0)),
       h('p', 'comfort-help', 'Off: you stand still on a running belt, so you can build from it.'),
       this.choices('Crosshair style', CROSSHAIR_STYLES.map((k) => STYLE_LABELS[k]), () => CROSSHAIR_STYLES.indexOf(comfort.settings.crosshairStyle), (i) =>

@@ -1,13 +1,15 @@
 //! Live single-line next action, contextual hint, map destination, and build-menu recipe highlight for any quest
 //! (`quests/`). Keeps HUD, minimap/world map, and Home resume card pointing at the exact same next action.
 
-use crate::block::{BlockId, COAL_ORE, COPPER_ORE, GENERATOR, IRON_ORE, LAB, MINER, POLE, QUARRY, SMELTER, TORCH};
+use crate::block::{
+    BlockId, BED, COAL_ORE, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LOG, MINER, PLANKS, POLE, QUARRY, SMELTER, TORCH,
+};
 use crate::factory::Kind;
-use crate::item::{self, ItemId, RED_PACK, SCANNER};
+use crate::item::{self, ItemId, RED_PACK, SCANNER, STICK};
 use crate::math::IVec3;
 use crate::opening::miners_on;
 
-use super::defs::{FIRST_GRID_CRAFT_ID, FIRST_GRID_GATHER_ID, TORCH_QUEST_ID};
+use super::defs::{BED_QUEST_ID, FIRST_GRID_CRAFT_ID, FIRST_GRID_GATHER_ID, TORCH_QUEST_ID};
 use super::eval::{can_craft_item, EvalContext};
 use super::{ObjectiveSnap, PipelineSnap};
 
@@ -82,6 +84,7 @@ pub fn quest_goal_for(id: usize, ctx: &EvalContext<'_>, pipes: &[PipelineSnap]) 
         4 => o.and_then(|o| o.coal).map(|p| (p, COAL_ORE)),
         5 => o.and_then(|o| o.iron).map(|p| (p, IRON_ORE)),
         6 => ctx.copper_patch.map(|p| (p, COPPER_ORE)),
+        BED_QUEST_ID => o.and_then(|o| o.hut).map(|h| (h.bunk, BED)),
         _ => {
             // For any other pipeline quest whose materials are all ready globally, mark the limiting remote container.
             let all_ready = !pipes.is_empty() && pipes.iter().all(|p| p.ready_to_craft() >= p.goal);
@@ -303,6 +306,27 @@ pub fn quest_guidance(
                 format!("Connect your {ore_name} Miner Mk1 to a powered Power Pole")
             };
             (act, hint)
+        }
+        TORCH_QUEST_ID if !objs.first().is_some_and(|o| o.done) => {
+            if can_craft_item(ctx, TORCH.into()) {
+                return ("Press [E] and craft *Torches* (glowing)".to_string(), String::new());
+            }
+            let wood = inv.count(STICK) + inv.count_like(PLANKS.into()) + inv.count_like(LOG.into());
+            if wood == 0 {
+                return (
+                    "Chop a tree: hit the *target* on its trunk, it falls twice as fast".to_string(),
+                    "Wood makes sticks; a stick and coal make 4 torches.".to_string(),
+                );
+            }
+            ("Take a piece of *Coal* from your coal box".to_string(), "A stick and coal make 4 torches.".to_string())
+        }
+        BED_QUEST_ID => {
+            let act = match (ctx.lying, ctx.dark) {
+                (true, _) => "*Look up* until it is morning",
+                (false, true) => "Follow the lights to the *bed* and [Right-click] it",
+                (false, false) => "The sun goes down: follow the lights to the *bed*",
+            };
+            (act.to_string(), String::new())
         }
         _ => {
             // Default: first incomplete objective (or remote collection prompt if pipeline requires collecting).

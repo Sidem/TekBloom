@@ -18,7 +18,8 @@ export class PlayerList {
 
   constructor() {
     this.list.append(h('div', 'player-list-title', 'Players'), this.rows);
-    document.getElementById('hud')!.append(this.list, this.notices);
+    document.getElementById('hud')!.append(this.list);
+    document.getElementById('hud-left')!.prepend(this.notices); // above the quest log, which moves down for it
   }
 
   /** Every frame: shows the list while `show` (Tab held in a session), refreshed twice a second. */

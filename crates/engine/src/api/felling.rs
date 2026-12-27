@@ -9,18 +9,36 @@ use wasm_bindgen::prelude::*;
 
 use crate::block::AIR;
 use crate::chunk::Chunk;
-use crate::math::IVec3;
+use crate::math::{IVec3, Vec3};
 use crate::mesher::{neighbor_index, Mesher, PAD_VOLUME};
 use crate::Game;
 
+/// The prompt over the target (`web/src/ui/key-prompt.ts`, after `blueprint_lesson.rs`'s) and how far above it hangs.
+const PROMPT_TARGET: u8 = 11;
+const PROMPT_UP: f64 = 0.45;
 /// Full daylight for a fallen tree's mesh: it is drawn in the open.
 static DAYLIGHT: [u8; PAD_VOLUME] = [15; PAD_VOLUME];
 
 #[wasm_bindgen]
 impl Game {
-    /// The mark on the grown tree under the crosshair, x, y, z; empty before its first swing.
+    /// The target on the grown tree under the crosshair: x, y, z, the way it faces (x, z) and how fresh the last strike
+    /// is (1 to 0); empty for none.
     pub fn chop_mark_at(&mut self) -> Vec<f32> {
-        self.chop_mark().map_or_else(Vec::new, |m| vec![m.x as f32, m.y as f32, m.z as f32])
+        let burst = self.chop_burst();
+        self.chop_mark()
+            .map_or_else(Vec::new, |m| vec![m.at.x as f32, m.at.y as f32, m.at.z as f32, m.out[0], m.out[1], burst])
+    }
+
+    /// "Aim here" over the target until the player has struck it a few times, as `opening_marker`.
+    pub fn chop_prompt(&mut self) -> Vec<f32> {
+        if !self.chop_unlearned() {
+            return Vec::new();
+        }
+        let eye = self.render_eye;
+        self.chop_mark().map_or_else(Vec::new, |m| {
+            let at = m.at + Vec3::new(0.0, PROMPT_UP, 0.0) - eye;
+            vec![at.x as f32, at.y as f32, at.z as f32, f32::from(PROMPT_TARGET)]
+        })
     }
 
     /// The trees that came down since the last call, meshed (layout in the module header).

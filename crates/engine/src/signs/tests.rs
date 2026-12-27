@@ -231,6 +231,8 @@ fn signs_are_saved_and_older_saves_have_none() {
         sim.quests.write_state(&mut logic);
         sim.factory.dispatch.write_state(&mut logic);
         sim.pickup.write_state(&mut logic);
+        logic.u64(sim.held);
+        logic.u8(sim.first_day as u8);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -272,6 +274,8 @@ fn signs_are_saved_and_older_saves_have_none() {
     fresh.quests.write_state(&mut extra);
     fresh.factory.dispatch.write_state(&mut extra);
     fresh.pickup.write_state(&mut extra);
+    extra.u64(fresh.held);
+    extra.u8(fresh.first_day as u8);
     let old = &cut[..cut.len() - (133 + 1 + extra.bytes.len())];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;

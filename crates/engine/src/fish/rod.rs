@@ -65,7 +65,7 @@ impl Sim {
         }
         let gen = self.world.generator();
         let bite = self.fish.ground_at(gen, pos.x, pos.z).and_then(|g| {
-            let today = (self.tick / DAY_TICKS) as u32;
+            let today = (self.cal() / DAY_TICKS) as u32;
             let share = (self.fish.stock_kg(&g, today) * 1000 / g.k_kg.max(1)).max(1);
             let roll =
                 hash2(gen.seed() ^ 0x0B0B_B1E5 ^ u32::from(player.0), self.tick as i32, (self.tick >> 32) as i32);
@@ -84,7 +84,7 @@ impl Sim {
         let gen = self.world.generator();
         let Some(ground) = self.fish.ground_at(gen, cast.pos.x, cast.pos.z) else { return };
         let (item, kg) = catch_of(&ground);
-        self.fish.take_kg(&ground, (self.tick / DAY_TICKS) as u32, kg);
+        self.fish.take_kg(&ground, (self.cal() / DAY_TICKS) as u32, kg);
         self.settlements.made.insert(item);
         let Some(core) = self.players.get_mut(usize::from(player.0)).and_then(Option::as_mut) else { return };
         if core.inventory.add(item, 1) == 0 {

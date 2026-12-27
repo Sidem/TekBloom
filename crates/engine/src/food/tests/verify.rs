@@ -139,6 +139,7 @@ fn farm_verify_coop_parity_and_double_reload() {
 /// and grants starter provisions once per player identity across double reload and rejoin.
 #[test]
 fn farm_verify_migrated_world_and_starter_grant_dedup() {
+    let _eat = crate::food::tests::eating();
     let mut sim = Sim::new(77, 1);
     let y = sim.world.generator().height_at(0, 0).max(10);
     let build = IVec3::new(3, y + 1, 3);
@@ -166,6 +167,7 @@ fn farm_verify_migrated_world_and_starter_grant_dedup() {
 /// zero ingredient waste, zero travel/locomotion lockout, and clean recovery once refueled.
 #[test]
 fn farm_verify_empty_reserve_and_blocked_fuel_recovery() {
+    let _eat = crate::food::tests::eating();
     let mut sim = Sim::new(88, 1);
     sim.starter_grants.activate(true);
     let y = sim.world.generator().height_at(0, 0).max(10);

@@ -12,12 +12,15 @@
 //! - [`SORTING`]: the food processors (Mill, Dairy, Abattoir, Fish House), one per source, each splitting any raw good of its
 //!   source into the same four slots: Carbs, Fat, Protein, and what goes back to the farm (`food/tests.rs` lints it).
 //!
+//! - [`PLAYER_FOOD`]: whether *players* eat at all. Off since D-088: no hunger, meals or food tips; farms and towns' food
+//!   are untouched, and what older saves hold of it stays saved.
+//!
 //! Invariants: pure data and pure functions of their arguments (deterministic; item order breaks ties). To add a food:
 //! a row in `FOODS` (`food/tests.rs` fails for a food-machine output that is neither a food nor in `NOT_FOOD`).
 
 use crate::item::{
     ItemId, ANIMAL_FAT, BEEF, BUTTER, CHEESE, CHERRIES, CHICKEN, COCONUT, EGGS, FISH_FILLET, FISH_OIL, FLOUR, MILK,
-    MUTTON, OILY_FISH, PORK, POTATO, VEG_OIL, VEG_PROTEIN, WHITE_FISH,
+    MIXED_MEAL, MUTTON, OILY_FISH, PACKED_MEAL, PORK, POTATO, STOVE_ITEM, VEG_OIL, VEG_PROTEIN, WHITE_FISH,
 };
 use crate::recipes::Category;
 
@@ -35,7 +38,33 @@ pub use player::{PlayerFood, PortionKind, MIXED_MEAL_TICKS, PLAYER_FOODS, SNACK_
 pub use starter::{identity_key, StarterGrants};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
+
+/// Whether players get hungry, cook and eat (D-088). Everything player-side asks `players_eat`; towns and farms never do.
+const PLAYER_FOOD: bool = false;
+
+/// Whether players eat in this build (a test of the eating rules turns it on for itself: `tests::eating`).
+pub fn players_eat() -> bool {
+    #[cfg(test)]
+    if tests::EATING.get() {
+        return true;
+    }
+    PLAYER_FOOD
+}
+
+/// The bare-hand work bonus in thousandths of a player with `satiety`: without hunger everyone has the fed player's hands.
+pub fn hand_bonus(satiety: u32) -> u32 {
+    if satiety > 0 || !players_eat() {
+        FED_HAND_BONUS_PERMILLE
+    } else {
+        0
+    }
+}
+
+/// The stove and its dishes, which no menu shows while players do not eat.
+pub fn off_menu(item: ItemId) -> bool {
+    !players_eat() && matches!(item, STOVE_ITEM | PACKED_MEAL | MIXED_MEAL)
+}
 
 /// The three macros' names, in the order of every `[_; 3]` here: Carbs 0, Fat 1, Protein 2.
 pub const MACRO_NAMES: [&str; 3] = ["Carbs", "Fat", "Protein"];

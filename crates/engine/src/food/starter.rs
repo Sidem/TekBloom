@@ -4,6 +4,7 @@
 //!   so players immediately have plantable seed alongside the always-unlocked Camp Stove recipe, and a cherry sapling
 //!   for a fruit tree of their own (`food/fruit.rs`), since such a world has no hut tree.
 //! - Full-inventory safety: any items that do not fit stay in `pending` as a claimable grant (`Action::ClaimStarter`).
+//! - While players do not eat (`food::players_eat`), meals are left out of every kit.
 //! - Idempotent per identity key: reconnecting never duplicates supplies.
 //!
 //! Invariants: `granted_keys` and `pending` stay deterministically sorted for canonical saves and co-op `state_hash`.
@@ -88,6 +89,9 @@ impl StarterGrants {
         let kit = if self.established { ESTABLISHED_KIT } else { HUT_KIT };
         let mut given = Vec::new();
         for &(item, count) in kit {
+            if is_edible(item) && !super::players_eat() {
+                continue;
+            }
             let left = deliver_starter_item(item, count, inv, hunger);
             let added = count - left;
             if added > 0 {
@@ -136,7 +140,8 @@ impl StarterGrants {
 
     /// Total unclaimed item count waiting for `identity`.
     pub fn pending_count(&self, identity: u64) -> u32 {
-        self.pending.iter().filter(|p| p.identity == identity).map(|p| p.count).sum()
+        let wanted = |p: &&PendingGrant| p.identity == identity && (super::players_eat() || !is_edible(p.item));
+        self.pending.iter().filter(wanted).map(|p| p.count).sum()
     }
 
     fn push_pending(&mut self, identity: u64, item: ItemId, count: u32) {

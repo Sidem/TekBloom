@@ -21,6 +21,8 @@ export interface ComfortSettings {
   thirdDistance: number;
   /** First person shows your hand and what it holds. */
   showHand: boolean;
+  /** The camera shows a new place the guide sends you to (off: only its marker does). */
+  glances: boolean;
   /** Belts carry you along when you stand on them (off: stand on a line to build beside it). */
   rideBelts: boolean;
   /** CSS pixels. */
@@ -48,6 +50,7 @@ export const DEFAULTS: ComfortSettings = {
   thirdPerson: false,
   thirdDistance: 4,
   showHand: true,
+  glances: true,
   rideBelts: true,
   crosshairStyle: 'cross',
   crosshairSize: 28,
@@ -74,6 +77,7 @@ function load(): ComfortSettings {
     }
     if (typeof rec.thirdPerson === 'boolean') s.thirdPerson = rec.thirdPerson;
     if (typeof rec.showHand === 'boolean') s.showHand = rec.showHand;
+    if (typeof rec.glances === 'boolean') s.glances = rec.glances;
     if (typeof rec.rideBelts === 'boolean') s.rideBelts = rec.rideBelts;
     if (CROSSHAIR_STYLES.includes(rec.crosshairStyle as CrosshairStyle)) s.crosshairStyle = rec.crosshairStyle as CrosshairStyle;
   } catch {

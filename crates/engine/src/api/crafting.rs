@@ -4,7 +4,9 @@
 use wasm_bindgen::prelude::*;
 
 use crate::action::Action;
+use crate::crafting::parts::{inputs_for, Input};
 use crate::crafting::{craft_ticks, max_times, plan, MAX_ORDERS};
+use crate::item::ItemId;
 use crate::perks::{player_bonus, Stat};
 use crate::recipes::{menu_order, GROUPS, RECIPES};
 use crate::research::Unlock;
@@ -19,6 +21,11 @@ impl Game {
 
     pub fn recipe_output(&self, r: u32) -> u16 {
         RECIPES.get(r as usize).map_or(0, |x| x.output.0)
+    }
+
+    /// Whether the build menu leaves recipe `r` out (cooking gear while players do not eat).
+    pub fn recipe_hidden(&self, r: u32) -> bool {
+        RECIPES.get(r as usize).is_none_or(|x| crate::food::off_menu(x.output))
     }
 
     pub fn recipe_output_count(&self, r: u32) -> u32 {
@@ -79,6 +86,18 @@ impl Game {
         self.craftable_times(r) > 0
     }
 
+    /// How each input of recipe `r` stands, flat [item, needed, state (0 in the pack, 1 made on the way, 2 missing), made
+    /// from] rows (`crafting::parts::inputs_for`).
+    pub fn recipe_input_states(&self, r: u32) -> Vec<u32> {
+        let rows = self.recipe_needs(r).0;
+        rows.iter().flat_map(|i| [i.item.0 as u32, i.need, i.state as u32, i.from.0 as u32]).collect()
+    }
+
+    /// What is truly missing for one craft of recipe `r`, in things no hand recipe makes, as flat (item, count) pairs.
+    pub fn recipe_short(&self, r: u32) -> Vec<u32> {
+        self.recipe_needs(r).1.iter().flat_map(|&(i, n)| [i.0 as u32, n]).collect()
+    }
+
     /// Seconds one craft of recipe `r` takes by hand, in tenths, at the speed research and worn gear give.
     pub fn recipe_tenths(&self, r: u32) -> u32 {
         RECIPES.get(r as usize).map_or(0, |x| craft_ticks(x, self.craft_speed()) * 10 / crate::TICK_RATE)
@@ -122,6 +141,22 @@ impl Game {
         o.steps.iter().enumerate().flat_map(step).collect()
     }
 
+    /// What the local player's `order`th order still holds of its materials, as flat (item, count) pairs: right after it
+    /// was queued, everything it takes from the pack.
+    pub fn craft_uses(&self, order: u32) -> Vec<u32> {
+        let Some(o) = self.local_crafts().and_then(|q| q.orders.get(order as usize)) else { return Vec::new() };
+        o.materials().iter().flat_map(|s| [s.item.0 as u32, s.count]).collect()
+    }
+
+    /// Whether the `order`th order makes something this world has never had, before its first power grid: the host then
+    /// shows how its materials become parts and the parts the thing (`ui/craft-flow.ts`).
+    pub fn craft_is_new(&self, order: u32) -> bool {
+        let output = self.local_crafts().and_then(|q| q.orders.get(order as usize)).map(|o| o.output());
+        let grid = self.sim.quests.is_done(crate::quests::FIRST_GRID_CRAFT_ID) && !self.is_tutorial();
+        let past = self.is_creative() || grid;
+        output.is_some_and(|item| !past && !self.sim.codex.has(item))
+    }
+
     /// Cancels the local player's `order`th queued craft.
     pub fn cancel_craft(&mut self, order: u32) {
         self.act(Action::CancelCraft { order: order.min(u16::MAX as u32) as u16 });
@@ -151,6 +186,10 @@ impl Game {
 }
 
 impl Game {
+    fn recipe_needs(&self, r: u32) -> (Vec<Input>, Vec<(ItemId, u32)>) {
+        inputs_for(self.inventory(), &self.sim.factory.research, self.sim.settlements.gear_works(), r as u16)
+    }
+
     fn local_crafts(&self) -> Option<&crate::crafting::CraftQueue> {
         Some(&self.sim.player(self.local)?.crafts)
     }

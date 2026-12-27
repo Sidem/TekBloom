@@ -1,5 +1,5 @@
 //! A world's game mode, picked when the world is made and never changed: `Normal` is the game as
-//! designed, `Creative` is for testing everything. It is core state (`Sim::mode`, saved since version 38
+//! designed, `Creative` is for testing everything, `Tutorial` is the yard of lessons (`tutorial.rs`). It is core state (`Sim::mode`, saved since version 38
 //! and in the state hash), so every co-op peer agrees on it.
 //!
 //! A creative world has every tech done (`Sim::set_mode` completes the tree; loading one completes techs
@@ -15,6 +15,7 @@ pub enum Mode {
     #[default]
     Normal,
     Creative,
+    Tutorial,
 }
 
 impl Mode {
@@ -22,6 +23,7 @@ impl Mode {
         match self {
             Mode::Normal => 0,
             Mode::Creative => 1,
+            Mode::Tutorial => 2,
         }
     }
 
@@ -29,6 +31,7 @@ impl Mode {
         match b {
             0 => Some(Mode::Normal),
             1 => Some(Mode::Creative),
+            2 => Some(Mode::Tutorial),
             _ => None,
         }
     }

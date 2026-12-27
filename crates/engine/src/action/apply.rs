@@ -14,6 +14,7 @@ impl Sim {
     pub fn apply(&mut self, player: PlayerId, action: Action) {
         let slot = player.0 as usize;
         match action {
+            Action::Rotate { pos } if self.yard_keeps(pos) => {}
             Action::Join { key } => {
                 self.rest.forget(player);
                 if self.players.len() <= slot {
@@ -375,7 +376,7 @@ impl Sim {
                 if !free && inv.count(stack.item) < cost {
                     return;
                 }
-                if self.farms.commit_sow(&mut self.world, pos, crop, self.tick) {
+                if self.farms.commit_sow(&mut self.world, pos, crop, self.tick - self.held) {
                     if !free {
                         inv.remove(stack.item, cost);
                     }
@@ -384,7 +385,7 @@ impl Sim {
             }
             Action::Harvest { pos } => {
                 if let Some((item, main, straw)) =
-                    self.farms.harvest(&mut self.world, pos, crate::farm::HAND_RECOVERY_PCT, self.tick)
+                    self.farms.harvest(&mut self.world, pos, crate::farm::HAND_RECOVERY_PCT, self.tick - self.held)
                 {
                     // Counts as made, as a rod's catch does, so towns ask for a crop eaten raw (`settlements::Made`).
                     self.settlements.made.insert(item);
@@ -409,7 +410,7 @@ impl Sim {
                 if stack.is_empty() || !crate::farm::is_fertiliser(stack.item) {
                     return;
                 }
-                if self.farms.fertilize(&mut self.world, pos, stack.item, 1, self.tick) {
+                if self.farms.fertilize(&mut self.world, pos, stack.item, 1, self.tick - self.held) {
                     if self.mode != crate::mode::Mode::Creative {
                         inv.remove(stack.item, 1);
                     }
@@ -419,7 +420,7 @@ impl Sim {
             Action::Gather { pos } => {
                 let hut = crate::opening::hut_tree(self.opening);
                 if let Some((item, count)) =
-                    crate::food::fruit::gather(&mut self.fruit, &mut self.world, inv, pos, self.tick, hut)
+                    crate::food::fruit::gather(&mut self.fruit, &mut self.world, inv, pos, self.tick - self.held, hut)
                 {
                     self.settlements.made.insert(item);
                     self.codex.record(item);

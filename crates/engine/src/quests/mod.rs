@@ -17,12 +17,12 @@ mod guide;
 #[cfg(test)]
 mod tests;
 
-pub use defs::{CHAPTERS, QUESTS, TORCH_QUEST_ID};
 #[cfg(test)]
-pub use defs::{FIRST_GRID_CRAFT_ID, FIRST_GRID_GATHER_ID};
+pub use defs::FIRST_GRID_GATHER_ID;
+pub use defs::{BED_QUEST_ID, CHAPTERS, FIRST_GRID_CRAFT_ID, QUESTS, TORCH_QUEST_ID};
 pub use eval::{evaluate_quest, guide_craft_for_quest, quest_completed_live, quest_goal_for, EvalContext};
 
-use crate::block::{TORCH, WALL_TORCH_E, WALL_TORCH_N, WALL_TORCH_S, WALL_TORCH_W};
+use crate::block::{SMELTER, STORAGE, TORCH, WALL_TORCH_E, WALL_TORCH_N, WALL_TORCH_S, WALL_TORCH_W};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::item::{self, ItemId};
 use crate::math::IVec3;
@@ -31,6 +31,10 @@ use crate::sim::{Sim, SimEvent};
 /// Monotonic progress flags packed into the top byte of `Quests::done` (zero extra save bytes).
 pub const FLAG_TORCH_PLACED: u64 = 1u64 << 56;
 pub const FLAG_TORCH_OFFHAND: u64 = 1u64 << 57;
+/// A player crafted a furnace or a storage box, the things the opening had given (`START-KIT`).
+pub const FLAG_KIT_CRAFTED: u64 = 1u64 << 58;
+/// A player lay in bed until the morning came.
+pub const FLAG_SLEPT: u64 = 1u64 << 59;
 
 /// World-wide completed quest bitset and progress flags (core state, saved from `SAVE_VERSION` 126).
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -57,10 +61,15 @@ impl Quests {
     /// Records quest-relevant core events (such as placing a floor or wall torch).
     pub fn note_events(&mut self, events: &[SimEvent]) {
         for e in events {
-            if let SimEvent::BlockPlaced { block, .. } = *e {
-                if matches!(block, TORCH | WALL_TORCH_N | WALL_TORCH_E | WALL_TORCH_S | WALL_TORCH_W) {
-                    self.done |= FLAG_TORCH_PLACED;
+            match *e {
+                SimEvent::BlockPlaced {
+                    block: TORCH | WALL_TORCH_N | WALL_TORCH_E | WALL_TORCH_S | WALL_TORCH_W,
+                    ..
+                } => self.done |= FLAG_TORCH_PLACED,
+                SimEvent::Crafted { item, .. } if [SMELTER, STORAGE].map(ItemId::block).contains(&item) => {
+                    self.done |= FLAG_KIT_CRAFTED;
                 }
+                _ => {}
             }
         }
     }
@@ -324,7 +333,8 @@ impl Sim {
         let gear_works = self.settlements.gear_works();
         let mut done = self.quests;
         // One context per player for all quests, so the factory's stock is counted at most once each.
-        for p in self.players.iter().flatten() {
+        for (i, p) in self.players.iter().enumerate() {
+            let Some(p) = p else { continue };
             let ctx = EvalContext {
                 inv: &p.inventory,
                 factory: &self.factory,
@@ -336,6 +346,8 @@ impl Sim {
                 player_pos: IVec3::ZERO,
                 selected_pole: None,
                 copper_patch: None,
+                dark: crate::daytime::is_dark(self.cal()),
+                lying: self.rest.of(crate::sim::PlayerId(i as u8)).is_some(),
                 stock: Default::default(),
             };
             for id in 0..QUESTS.len() {

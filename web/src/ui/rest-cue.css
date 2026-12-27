@@ -1,5 +1,5 @@
-/* Rest in bed (ui/rest-cue.ts): a moon pill in the left HUD column (hud-columns.css), lit while the world runs faster,
-   and a dark rim round the view while the local player lies down. */
+/* Rest in bed (ui/rest-cue.ts): a moon pill in the left HUD column (hud-columns.css), lit while the world runs faster;
+   the "look up" prompt; and the fast night's halo and wheeling stars, as strong as `--glow` (0 to 1) says. */
 #rest-cue {
   align-self: flex-start;
   display: flex;
@@ -38,6 +38,10 @@
   color: #c9d4ff;
 }
 
+#rest-cue .beds svg.lit {
+  color: #ffe9a8;
+}
+
 #rest-cue .speed {
   font: 700 13px/1 ui-monospace, monospace;
 }
@@ -60,20 +64,91 @@
   fill: rgba(255, 233, 168, 0.35);
 }
 
-/* Night round the edge of the view while lying down. */
-#rest-rim {
+/* What to do in bed: one line and an arrow that points there. */
+#rest-ask {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #eef2ff;
+  text-shadow: 0 1px 8px rgba(4, 8, 24, 0.9);
   pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 45%, rgba(6, 10, 28, 0.55) 100%);
-  opacity: 0;
-  transition: opacity 0.6s;
 }
 
-#rest-rim.on {
-  opacity: 1;
+#rest-ask svg {
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: #ffe9a8;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 8px rgba(255, 233, 168, 0.6));
+  animation: rest-ask-up 1.4s ease-in-out infinite;
+}
+
+#rest-ask.done svg {
+  display: none;
+}
+
+@keyframes rest-ask-up {
+  50% { transform: translateY(-12px); }
+}
+
+/* The fast night. */
+#rest-halo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  display: none;
+  opacity: var(--glow, 0);
+}
+
+#rest-halo.on {
+  display: block;
+}
+
+#rest-halo .ring {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 52% 60% at center, transparent 62%, rgba(190, 206, 255, 0.28) 84%, transparent 108%),
+    radial-gradient(ellipse at center, transparent 40%, rgba(10, 16, 48, 0.72) 100%);
+}
+
+#rest-halo .stars {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  margin: -75vmax 0 0 -75vmax;
+  fill: none;
+  stroke: #eaf0ff;
+  stroke-width: 0.28;
+  stroke-linecap: round;
+}
+
+#rest-halo .clock {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translateX(-50%);
+  font: 300 44px/1 ui-monospace, monospace;
+  letter-spacing: 2px;
+  color: #eef2ff;
+  text-shadow: 0 0 18px rgba(160, 184, 255, 0.8);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #rest-cue, #rest-rim { transition: none; }
+  #rest-cue { transition: none; }
+  #rest-ask svg { animation: none; }
+  #rest-halo .stars { display: none; }
 }

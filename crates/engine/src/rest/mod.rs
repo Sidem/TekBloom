@@ -1,6 +1,6 @@
 //! Beds and co-op rest (REST, D-069): while every player lies down, in a placed bed (`block::BED`) or inside a finished
-//! town house, the world runs faster, as fast as the slowest machine in the game stays smooth, from `MIN_SPEED` to
-//! `MAX_SPEED` times. Nothing is skipped and no clock moves on its own: every tick still runs, so crops, pens, fish,
+//! town house, and looks up at the sky (`hands.rs`), the world runs faster, as fast as the slowest machine in the game
+//! stays smooth, up to `MAX_SPEED` times: a night in some ten seconds on a young world. Nothing is skipped and no clock moves on its own: every tick still runs, so crops, pens, fish,
 //! solar, seasons and the factory keep reading the tick and keep working through the night.
 //!
 //! Core state (`Sim::rest`), changed only by `Action::Rest`: who lies where, and the pace each player's own machine says
@@ -17,9 +17,10 @@ use crate::math::IVec3;
 use crate::shape;
 use crate::sim::{PlayerId, Sim, SimEvent};
 
-/// The slowest and fastest the world runs while everyone rests (D-069; 120x took 49 ms a frame on the biggest save).
+/// The slowest and fastest the world runs while everyone lies down and looks up (D-069, D-087). The slowest is what a
+/// machine too slow for more still gives; 120x took 49 ms a frame on the biggest save.
 pub const MIN_SPEED: u8 = 4;
-pub const MAX_SPEED: u8 = 8;
+pub const MAX_SPEED: u8 = 60;
 /// How often the core checks that every lying player still has a bed under them.
 const CHECK_TICKS: u64 = 60;
 
@@ -118,13 +119,13 @@ impl Rest {
 }
 
 impl Sim {
-    /// `Action::Rest`: `player` lies down at `at` with their machine's `pace` (lying again only updates it), or gets up
-    /// with pace 0. Refused during daylight or where there is no bed.
+    /// `Action::Rest`: `player` lies down at `at` with the `pace` they ask for (1 until they look up; lying again only
+    /// updates it), or gets up with pace 0. Refused during daylight or where there is no bed.
     pub(crate) fn rest(&mut self, player: PlayerId, at: IVec3, pace: u8) {
         if pace == 0 {
             self.rest.forget(player);
-        } else if crate::daytime::is_dark(self.tick) && self.bed_at(at) {
-            self.rest.set(player, Some(Lying { at, pace: pace.clamp(MIN_SPEED, MAX_SPEED) }));
+        } else if crate::daytime::is_dark(self.cal()) && self.bed_at(at) {
+            self.rest.set(player, Some(Lying { at, pace: pace.min(MAX_SPEED) }));
         }
     }
 
@@ -213,7 +214,8 @@ impl Sim {
     /// an uncovered hunger tick (`HUNGER`) or reaches their wake target (`HOME-REST`). Every `CHECK_TICKS`: verifies
     /// beds and homes.
     pub(crate) fn step_rest(&mut self) {
-        if self.rest.lying.iter().any(Option::is_some) && !crate::daytime::is_dark(self.tick) {
+        if self.rest.lying.iter().any(Option::is_some) && !crate::daytime::is_dark(self.cal()) {
+            self.quests.done |= crate::quests::FLAG_SLEPT;
             self.rest.forget_all();
             return;
         }
@@ -231,12 +233,15 @@ impl Sim {
                     break;
                 }
                 let wake = self.rest.wake_of(id);
-                if wake != WakeTarget::None && shelter::wake_target_reached(self, wake, self.tick + 1) {
+                if wake != WakeTarget::None && shelter::wake_target_reached(self, wake, self.cal() + 1) {
                     stop = true;
                     break;
                 }
             }
             if stop {
+                if !crate::daytime::is_dark(self.cal() + 1) {
+                    self.quests.done |= crate::quests::FLAG_SLEPT;
+                }
                 self.rest.forget_all();
                 return;
             }

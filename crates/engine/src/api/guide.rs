@@ -52,7 +52,10 @@ impl Game {
     pub fn guide_items(&self) -> Vec<u16> {
         let gen = self.sim.world.generator();
         let known = |i: &ItemId| {
-            i.is_valid() && !is_legacy_concrete_item(*i) && (!ways(gen, *i).is_empty() || !uses(*i).is_empty())
+            i.is_valid()
+                && !is_legacy_concrete_item(*i)
+                && !crate::food::off_menu(*i)
+                && (!ways(gen, *i).is_empty() || !uses(*i).is_empty())
         };
         (1..ITEM_COUNT as u16).map(ItemId).filter(known).map(|i| i.0).collect()
     }

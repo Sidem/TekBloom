@@ -1,6 +1,6 @@
 // Hunger on the HUD (HUNGER, HOME-START, FOOD-RETUNE): the meal slot at the end of the hotbar (`meal-slot.ts`: the
 // packed reserve, the stomach's fill and auto-eat), the nearest food source in its tooltip when low, and a
-// "Claim meal" chip in the left column while first-entry supplies wait for room. Reads all numbers from the engine.
+// "Claim supplies" chip in the left column while first-entry supplies wait for room. Reads all numbers from the engine.
 
 import './hunger-cue.css';
 import type { Game } from '../wasm/engine.js';
@@ -15,7 +15,7 @@ export class HungerCue {
 
   constructor(private readonly game: Game, icon: (item: number) => HTMLCanvasElement) {
     this.el.id = 'hunger-cue';
-    this.el.append(button('claim-btn', 'Claim meal', () => this.game.claim_starter()));
+    this.el.append(button('claim-btn', 'Claim supplies', () => this.game.claim_starter()));
     document.getElementById('hud-left')!.append(this.el);
     this.slot = new MealSlot(game, icon);
     const bar = document.getElementById('hotbar')!;

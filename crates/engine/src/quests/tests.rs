@@ -41,6 +41,8 @@ fn mk_ctx<'a>(
         player_pos: IVec3::ZERO,
         selected_pole: None,
         copper_patch: None,
+        dark: false,
+        lying: false,
         stock: Default::default(),
     }
 }

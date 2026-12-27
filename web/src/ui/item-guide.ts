@@ -87,6 +87,7 @@ export class ItemGuide {
     todo?.subscribe(() => this.refresh());
     const close = button('guide-close', 'Build menu', () => this.close());
     close.title = 'Back to the build menu';
+    close.dataset.guide = 'build-menu'; // guide-ring.ts
     const bar = h('div', 'guide-bar');
     bar.append(this.back, close);
     this.el.append(bar, this.body);

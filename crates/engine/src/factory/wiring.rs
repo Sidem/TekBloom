@@ -66,6 +66,12 @@ impl Factory {
         self.hooks.iter().filter(|h| h.pole == pole || h.to == pole).count()
     }
 
+    /// Whether a wire runs between the pole at `pole` and what stands at `cell`.
+    pub fn wired(&self, pole: IVec3, cell: IVec3) -> bool {
+        let Some(to) = self.anchor_of(cell) else { return false };
+        self.hooks.iter().any(|h| (h.pole, h.to) == (pole, to) || (h.pole, h.to) == (to, pole))
+    }
+
     /// The pole at `pole`'s slot count, `None` when it is not a real pole.
     pub fn pole_slots(&self, pole: IVec3) -> Option<usize> {
         match self.at.get(&pole) {

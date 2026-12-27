@@ -14,7 +14,7 @@ use crate::upgrade_aim::BLOCKED_RED;
 use crate::Game;
 
 /// What the readout says on a grown tree: how felling works, and when the swing is too high to count.
-const CHOP_HOW: &str = "Strike the mark near the ground for 2× speed\n\tLMB=Chop tree";
+const CHOP_HOW: &str = "Hit the target · 2× as fast\n\tLMB=Chop tree";
 const CHOP_LOWER: &str = "Too high up · aim near the ground";
 const LEAF_HELD: &str = "Part of its tree · fell the trunk to take it";
 
@@ -329,11 +329,11 @@ impl Game {
             return with_keys(self.bed_target_card(hit.block));
         }
         if hit.id == block::FARMLAND {
-            let card = self.sim.farms.card_at(&self.sim.world, hit.block, self.sim.tick);
+            let card = self.sim.farms.card_at(&self.sim.world, hit.block, self.sim.cal());
             return with_keys(card.render(self.body().input.crouch));
         }
         if let Some(t) = self.fruit_crop(hit.block) {
-            return with_keys(crate::fruit_view::card(&t, self.sim.tick).render(self.body().input.crouch));
+            return with_keys(crate::fruit_view::card(&t, self.sim.cal()).render(self.body().input.crouch));
         }
         if !block::is_ore(hit.id) && hit.id != SPENT_ROCK {
             return keys;

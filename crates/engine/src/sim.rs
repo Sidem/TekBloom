@@ -37,6 +37,7 @@ use crate::worldgen::{Layers, WorldGen, DEPOSITS_LATEST, DEPOSITS_SAFE_FROM, WOR
 mod event;
 mod felling;
 pub mod fire;
+mod first_day;
 mod saplings;
 mod scrap;
 mod sod;
@@ -52,6 +53,7 @@ pub(crate) use felling::before_felling;
 pub(crate) use felling::take as take_tree;
 pub use felling::{mark_of, trunk, work_needed, Fallen, Felling, Trunk, LOW, SWING_SECONDS};
 pub use fire::Fire;
+pub use first_day::FirstDay;
 pub(crate) use saplings::SAPLING_CHANCE;
 pub use timers::BlockTimers;
 pub(crate) use timers::{can_green, leaf_held_by_tree, TimerKind, GROWTH_TIMER_CAP, LEAF_SUPPORT_STEPS, MAX_TIMERS};
@@ -154,6 +156,11 @@ pub struct Sim {
     pub quests: crate::quests::Quests,
     /// Items each player leaves on the ground (`pickup.rs`, saved from `SAVE_VERSION` 127).
     pub pickup: crate::pickup::PickupFilter,
+    /// How many ticks the calendar stood still on the first day, and how far that day got (`first_day.rs`, save 131).
+    pub held: u64,
+    pub first_day: FirstDay,
+    /// The tutorial's yard and progress, only in that world (`tutorial.rs`, save 131).
+    pub tutorial: Option<crate::tutorial::Tutorial>,
     /// Events from the ticks since the last drain.
     pub events: Vec<SimEvent>,
     /// Actions not yet applied, sorted by (tick, player, sequence).
@@ -212,6 +219,9 @@ impl Sim {
             taught: 0,
             quests: crate::quests::Quests::default(),
             pickup: Default::default(),
+            held: 0,
+            first_day: FirstDay::Over,
+            tutorial: None,
             events: Vec::new(),
             pending: Vec::new(),
             next_seq: 0,
@@ -277,7 +287,7 @@ impl Sim {
             stock: &self.stock,
             atmosphere: &self.atmosphere,
             settlements: &self.settlements,
-            tick: self.tick,
+            tick: self.cal(),
         };
         self.factory.step_logic(&ctx, &mut self.events);
         self.factory.update(&mut self.world, self.tick, &mut self.events);
@@ -294,7 +304,7 @@ impl Sim {
         self.step_tips();
         self.run_felling();
         self.run_fire();
-        self.farms.step(&self.world, &self.atmosphere, self.tick);
+        self.farms.step(&self.world, &self.atmosphere, self.tick - self.held);
         self.factory.note_research(&self.events[events_from..]);
         self.codex.note(&self.events[events_from..]);
         self.quests.note_events(&self.events[events_from..]);
@@ -302,28 +312,31 @@ impl Sim {
         self.factory.research.note_finds(&self.codex);
         let elevator_done = self.elevator.as_ref().is_some_and(|e| e.done());
         self.milestones.note(self.tick + 1, &self.events[events_from..], elevator_done);
+        self.step_first_day();
+        self.step_tutorial();
         self.tick += 1;
     }
 
     /// True when player hunger drains on active simulation ticks: normal mode with starter supplies active, once the
     /// opening miner lesson is finished (or immediately in established worlds without an opening scene).
     pub fn hunger_draining(&self) -> bool {
-        self.mode == Mode::Normal
-            && self.starter_grants.active
+        crate::food::players_eat()
+            && self.hands_get_bonus()
             && self.opening.as_ref().is_none_or(|o| o.progress == crate::opening::Progress::Over)
+    }
+
+    /// Whether this world gives the hand-work bonus at all: normal worlds, not Creative or a bare test core.
+    pub(crate) fn hands_get_bonus(&self) -> bool {
+        self.mode == Mode::Normal && self.starter_grants.active
     }
 
     /// Small fed hand-work bonus in thousandths (`+150` = +15% bare-hand mining and hand crafting while fed and
     /// hunger is active; `0` when hungry, Creative, or in sandbox worlds).
     pub fn fed_hand_bonus(&self, player: PlayerId) -> u32 {
-        if !self.hunger_draining() {
+        if !self.hands_get_bonus() || (crate::food::players_eat() && !self.hunger_draining()) {
             return 0;
         }
-        if self.player(player).is_some_and(|p| p.hunger.satiety > 0) {
-            crate::food::FED_HAND_BONUS_PERMILLE
-        } else {
-            0
-        }
+        self.player(player).map_or(0, |p| crate::food::hand_bonus(p.hunger.satiety))
     }
 
     /// Advances every present player's satiety and safe reserve auto-eating by one active tick (`HUNGER`).
@@ -338,15 +351,6 @@ impl Sim {
         }
     }
 
-    /// Moves the air on when a step falls due, and hands the factory the sun its clouds let through (`weather/`).
-    fn step_air(&mut self) {
-        let before = self.atmosphere.tick;
-        self.atmosphere.advance(self.world.generator(), self.tick);
-        if self.atmosphere.tick != before || self.factory.sun.is_empty() {
-            self.factory.sun = self.atmosphere.sun_grid();
-        }
-    }
-
     /// Runs the machines that work the fields, pens and fishing grounds (`factory/tick.rs`).
     fn step_farm_machines(&mut self) {
         self.factory.step_farm_machines(
@@ -355,7 +359,7 @@ impl Sim {
             &mut self.stock,
             &mut self.fish,
             &self.atmosphere,
-            self.tick,
+            self.tick - self.held,
             &mut self.events,
         );
     }

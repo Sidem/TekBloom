@@ -30,6 +30,8 @@ use crate::daytime::growth_ticks;
 use crate::math::IVec3;
 use crate::worldgen::WorldGen;
 
+pub use air::STEP_TICKS as AIR_STEP_TICKS;
+
 /// A clear sky's fair-weather cloud: the key art's sky.
 pub const FAIR_COVER: u32 = 380;
 /// Precipitation (thousandths) from which it is rain (or snow), and a storm.
