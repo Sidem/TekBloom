@@ -1,6 +1,6 @@
 [package]
 name = "tekbloom-engine"
-version = "0.25.3"
+version = "0.26.0"
 description = "TekBloom simulation core: world, terrain generation, meshing, physics"
 edition.workspace = true
 rust-version.workspace = true

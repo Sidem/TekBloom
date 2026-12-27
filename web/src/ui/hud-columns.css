@@ -21,7 +21,10 @@
   visibility: hidden;
 }
 
-.guide-docked :is(.cxt-stack, #toasts, .qh-toast, .coop-notices) {
+.guide-docked .cxt-stack,
+.guide-docked #toasts,
+.guide-docked .qh-toast,
+.guide-docked .coop-notices {
   visibility: visible;
 }
 

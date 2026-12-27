@@ -4,6 +4,19 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-27 · v0.26.0 · Tutorial world and an easier start
+- There's a tutorial now, in a small world of its own. Eleven short lessons go from the first belt to power, splitters, feeding coal by belt, a whole production line and a night's sleep. At the end the camera flies over the ores around you, and then you can start your own world. If you already have a world, the tutorial is a button on the Worlds page.
+- The tips are easier to follow. They stay on top when a panel is open, and the button or slot they talk about gets a ring around it. When there's a new place to go, the camera shows it to you slowly, with its name. Space skips that, and it can be turned off in the settings.
+- The first evening waits until you have a torch or your first power grid, so nobody gets caught in the dark. On the first night lights show the way to your bed.
+- Nights go by much faster: lie down and look up at the sky.
+- Trees show a target where you should hit them. Hitting it chops twice as fast.
+- Crafting shows what goes in, which parts are made for you and what you're really missing. Before, parts you could make from things in your pack were red too.
+- Your quests are a short list on the side now, with the steps you've done ticked off.
+- Hunger and meals are switched off for now, because they added a lot to learn for too little in return. Farms, animals, fishing and the food towns need work like before.
+- Soft blocks are off by default, also if you had them on. You can turn them back on in Settings.
+- Menus and panels are a lot lighter to draw, which helps most in Firefox. The blur behind them is gone for that. High-resolution screens and worlds with many lamps, power poles and belts need less work per frame too.
+- Autosaves wait for a quiet moment, so they're less likely to cause a hitch.
+
 ## 2026-12-27 · v0.25.3 · Fixed loading saves with an opened pasture pen
 - Fixed a bug where saving after breaking a fence on a pasture pen made that world fail to load as "damaged". Worlds that already hit this bug now load again cleanly, and opening a fence no longer leaves broken pasture data behind.
 
