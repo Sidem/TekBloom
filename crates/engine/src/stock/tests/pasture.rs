@@ -96,3 +96,73 @@ fn a_version_111_pen_spreads_its_cover_over_every_block_and_saves_per_block() {
     assert!(r.is_done());
     assert_eq!((&back.pens[0].cover, &back.pens[0].animals), (&pen.cover, &pen.animals));
 }
+
+#[test]
+fn opening_a_pen_fence_clears_cover_and_saves_cleanly() {
+    use crate::block::{AIR, WOOD_FENCE};
+    use crate::math::IVec3;
+
+    let (mut sim, pen) = cattle_pen(1);
+    let gate = pen.gate;
+    sim.stock.pens.push(pen);
+    assert!(sim.stock.pen_at(gate).unwrap().enclosed);
+    assert!(!sim.stock.pen_at(gate).unwrap().cover.is_empty());
+
+    // Break a fence block on the perimeter so the pen becomes unenclosed.
+    let gap = IVec3::new(4, gate.y, 0);
+    sim.world.set_block_anywhere(gap, AIR);
+    sim.stock.block_changed(&mut sim.world, gap);
+    let open = sim.stock.pen_at(gate).unwrap();
+    assert!(!open.enclosed);
+    assert_eq!((open.width, open.depth, open.cover.len(), open.cover_kg_ha), (0, 0, 0, 0));
+
+    // Round-trip save/load succeeds and keeps the herd intact.
+    let mut w = ByteWriter::default();
+    sim.stock.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    let back = Stock::read_state(&mut r).expect("unenclosed pen loads cleanly");
+    assert!(r.is_done());
+    assert_eq!(back.pens[0].animals, open.animals);
+    assert!(back.pens[0].cover.is_empty());
+
+    // Closing the fence re-encloses the pen and restores grass cover.
+    sim.world.set_block_anywhere(gap, WOOD_FENCE);
+    sim.stock.block_changed(&mut sim.world, gap);
+    let closed = sim.stock.pen_at(gate).unwrap();
+    assert!(closed.enclosed && closed.cover.len() == usize::from(closed.width) * usize::from(closed.depth));
+    assert!(closed.cover_kg_ha > 0);
+}
+
+#[test]
+fn an_older_unenclosed_pen_with_stale_cover_bytes_still_loads() {
+    let (_, mut pen) = cattle_pen(1);
+    let animals = pen.animals.clone();
+    // Simulate a save written before the fix: unenclosed (width=0, depth=0) while `cover` still holds the old grid.
+    pen.enclosed = false;
+    pen.width = 0;
+    pen.depth = 0;
+    pen.mask = [0u64; 16];
+    pen.total_cells = 0;
+    pen.grass_cells = 0;
+    assert_eq!(pen.cover.len(), 49);
+
+    let stock = Stock { pens: vec![pen], next_pen_id: 2 };
+    let mut w = ByteWriter::default();
+    stock.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    r.version = 129;
+    let loaded = Stock::read_state(&mut r).expect("stale unenclosed cover loads");
+    assert!(r.is_done());
+    assert!(!loaded.pens[0].enclosed);
+    assert!(loaded.pens[0].cover.is_empty());
+    assert_eq!(loaded.pens[0].animals, animals);
+
+    // An absurd cover count past MAX_PEN_SPAN^2 is still rejected as damaged.
+    let mut bad = stock;
+    bad.pens[0].cover = vec![3400; 1025];
+    let mut w = ByteWriter::default();
+    bad.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    r.version = 129;
+    assert!(Stock::read_state(&mut r).is_none());
+}

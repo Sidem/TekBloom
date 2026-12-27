@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-27 · v0.25.3 · Fixed loading saves with an opened pasture pen
+- Fixed a bug where saving after breaking a fence on a pasture pen made that world fail to load as "damaged". Worlds that already hit this bug now load again cleanly, and opening a fence no longer leaves broken pasture data behind.
+
 ## 2026-12-26 · v0.25.2 · Fixed lamp glow
 - The glow around lamps doesn't end in hard edges anymore. Before, a lamp set into a floor, a wall or a corner had its glow cut off in straight lines and triangles, most visible at night and with colored LED lamps. Now it fades out softly over whatever is next to it.
 
