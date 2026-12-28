@@ -4,6 +4,14 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-28 · v0.27.0 · Title screen and a real loading screen
+- The game opens on a title screen now, and no world is loaded until you pick one. Before, it went straight into the last world you played, which was confusing if you wanted another one or had never played at all. The big button continues your last world, or starts the tutorial if you're new.
+- There's a proper loading screen, with a bar that shows how far it is. Before, the page could look broken for a while, since you saw the menu and a half-built world while everything was still loading.
+- The pause menu has "Save and quit", which goes back to the title screen. Reloading the page leads there too.
+- If a world can't be opened or an invite code is wrong, you're back at the title screen with the reason. A download that fails says so and lets you try again.
+- The Tutorial button always starts the tutorial from the beginning. One you've already started is still in your worlds.
+- Add "?play" to the address to skip the title screen and open your last world.
+
 ## 2026-12-27 · v0.26.0 · Tutorial world and an easier start
 - There's a tutorial now, in a small world of its own. Eleven short lessons go from the first belt to power, splitters, feeding coal by belt, a whole production line and a night's sleep. At the end the camera flies over the ores around you, and then you can start your own world. If you already have a world, the tutorial is a button on the Worlds page.
 - The tips are easier to follow. They stay on top when a panel is open, and the button or slot they talk about gets a ring around it. When there's a new place to go, the camera shows it to you slowly, with its name. Space skips that, and it can be turned off in the settings.

@@ -42,21 +42,16 @@ export interface WorldMeta {
   creative?: boolean;
   /** The tutorial world (the engine's `is_tutorial`): always the same yard, so its seed means nothing. */
   tutorial?: boolean;
-  /** Which yard a tutorial world was built with (`TUTORIAL_EDITION`). */
-  edition?: number;
 }
-
-/** Raise it when the tutorial's lessons change (engine `tutorial/lessons.rs`): an unfinished older yard doesn't fit them. */
-export const TUTORIAL_EDITION = 2;
 
 /** A new, never-saved world. */
 export function newWorld(name: string, seed: number, creative = false): WorldMeta {
   return { id: randomId(), name, seed, updated: Date.now(), playTime: 0, slot: null, creative };
 }
 
-/** A new tutorial world. */
+/** A new tutorial world, at its first lesson. */
 export function newTutorial(): WorldMeta {
-  return { ...newWorld('Tutorial', 0), tutorial: true, edition: TUTORIAL_EDITION };
+  return { ...newWorld('Tutorial', 0), tutorial: true };
 }
 
 export class WorldStore {

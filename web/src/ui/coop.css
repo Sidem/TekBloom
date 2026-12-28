@@ -40,6 +40,10 @@
   gap: 8px;
 }
 
+.coop-solo.join-only {
+  grid-template-columns: 1fr;
+}
+
 .coop-join,
 .coop-row {
   display: flex;

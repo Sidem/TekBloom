@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. `?seed=1234` starts a world with that seed; `?rd=12` sets the render distance in chunks.
+Open <http://localhost:5173>. `?seed=1234` starts a world with that seed; `?play` opens the latest world without the title screen; `?rd=12` sets the render distance in chunks.
 
 | Command | What it does |
 | ------- | ------------ |

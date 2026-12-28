@@ -1,4 +1,4 @@
-// The words on the Home page's numbers (home.ts), kept pure so web/test/home-text.test.mjs can check them.
+// The words on the Home page's numbers (home.ts) and the title screen's (title.ts), kept pure so web/test/home-text.test.mjs can check them.
 
 /** Game time played, in the largest two units that matter: "Under a minute", "42 min", "5 h 12 min", "31 h". */
 export function playTimeText(seconds: number): string {
@@ -8,6 +8,15 @@ export function playTimeText(seconds: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return hours >= 10 || rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+/** When a world was last played, for the title screen: "today", "yesterday", "5 days ago", or the date. */
+export function lastPlayedText(at: number, now = Date.now()): string {
+  const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return days < 14 ? `${days} days ago` : new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
 /** How far the current research is: "3 of 5" for a tech with units, "level 4" for an endless one. */

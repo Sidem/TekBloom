@@ -1,15 +1,16 @@
-// Playing and pausing: the menu's Play button, pointer lock, Escape, panels closing back to play, leaving the tab
-// and a lost graphics context. Pausing shows the world's line on the pause screen and saves; leaving play stops the
+// Playing and pausing: entering the world when it has loaded, the menu's Resume and Save and quit, pointer lock, Escape,
+// panels closing back to play, leaving the tab and a lost graphics context. Pausing shows the world's line on the pause screen and saves; leaving play stops the
 // player's movement and hands. To add a screen that frees the mouse: list it in `closers` (main.ts) so closing it plays on.
 import type { SoundSystem } from './audio/sound';
 import type { Input } from './input';
+import type { Coop } from './net/coop';
 import { DEFAULT_RADIUS } from './render/quality';
 import { clock } from './render/sky';
-import type { Opened, Session } from './save/session';
+import { message, type Opened, type Session, soloUrl } from './save/session';
 import type { InventoryPanel } from './ui/inventory';
+import type { Loader } from './ui/loader';
 import type { Menu } from './ui/menu';
 import type { SoundLab } from './ui/sound-lab';
-import { SoundPanel } from './ui/sound-panel';
 import type { Game } from './wasm/engine';
 
 export interface PauseParts {
@@ -17,11 +18,14 @@ export interface PauseParts {
   opened: Opened;
   viewRadius: () => number;
   menu: Menu;
+  loader: Loader;
   canvas: HTMLCanvasElement;
   input: Input;
   sound: SoundSystem;
   soundLab: SoundLab;
   session: Session | null;
+  /** The co-op session, if any. */
+  coop: () => Coop | null;
   inventory: InventoryPanel;
   /** The other screens that free the mouse; closing one plays on or shows the resume hint. */
   closers: { onClose: (resume: boolean) => void }[];
@@ -30,9 +34,10 @@ export interface PauseParts {
   onMenuChange?: (open: boolean) => void;
 }
 
-/** Wires playing and pausing; returns `pause`, which shows the pause screen. */
-export function wirePause(parts: PauseParts): () => void {
-  const { game, opened, viewRadius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange } = parts;
+/** Wires playing and pausing; returns `pause`, which shows the pause screen, and `enter`, which ends the loading screen and
+ * starts playing. */
+export function wirePause(parts: PauseParts): { pause: () => void; enter: () => Promise<void> } {
+  const { game, opened, viewRadius, menu, loader, canvas, input, sound, soundLab, session, coop, inventory, closers, panelOpen, onMenuChange } = parts;
   const { meta } = opened;
   const play = menu.play;
   // Worlds made before Milestone 4 keep their first terrain (generator version 1).
@@ -43,10 +48,6 @@ export function wirePause(parts: PauseParts): () => void {
     const seed = meta.tutorial ? '' : ` · seed ${meta.seed}`;
     menu.world(meta.name, `${time}${seed}${terrain}${range}`);
   };
-  showWorldInfo();
-  menu.opened(opened.restored);
-  if (opened.restored) play.textContent = 'Continue';
-  document.getElementById('sound-panel')!.append(new SoundPanel(sound).el);
   const resumeHint = document.getElementById('resume-hint')!;
   // Audio can only start inside a user gesture, so the same click that captures the mouse unlocks it.
   // If the browser declines pointer lock, hide the menu and show the resume hint so the player isn't stuck.
@@ -61,6 +62,17 @@ export function wirePause(parts: PauseParts): () => void {
     });
   };
   play.addEventListener('click', start);
+  // A browser hands over the mouse only shortly after a click. When the world loaded fast the click that picked it still
+  // counts and play just starts; otherwise the loading screen asks for one more.
+  const enter = async () => {
+    if (navigator.userActivation?.isActive) await input.lock();
+    if (document.pointerLockElement) sound.unlock();
+    else {
+      await loader.waitForClick();
+      start();
+    }
+    loader.hide();
+  };
   canvas.addEventListener('click', () => {
     if (!input.locked && !play.disabled && !soundLab.isOpen && !panelOpen()) start();
   });
@@ -104,6 +116,20 @@ export function wirePause(parts: PauseParts): () => void {
   // Browsers never let a page block Ctrl+W, so closing the tab mid-game (or just after the pointer was
   // freed by it) asks first. With the menu showing, its own links and reloads leave without asking.
   let leftGame = -Infinity;
+  menu.quit.addEventListener('click', () => {
+    if (!session && !game.is_client() && !confirm("This world can't be saved here. Quit and lose it?")) return;
+    menu.quit.disabled = true;
+    (session?.finish() ?? Promise.resolve())
+      .then(() => {
+        coop()?.close();
+        leftGame = -Infinity;
+        location.assign(soloUrl());
+      })
+      .catch((err: unknown) => {
+        menu.quit.disabled = false;
+        menu.say(message(err));
+      });
+  });
   window.addEventListener('beforeunload', (e) => {
     if (!menu.isOpen || performance.now() - leftGame < 1000) e.preventDefault();
   });
@@ -130,5 +156,5 @@ export function wirePause(parts: PauseParts): () => void {
     pause();
     menu.say('Graphics context lost. Reload the page to continue.');
   });
-  return pause;
+  return { pause, enter };
 }

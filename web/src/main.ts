@@ -1,19 +1,16 @@
-// Entry point: loads the wasm engine, opens the latest world or joins a co-op game (net/session.ts),
-// builds the renderer, HUD, input, sound and panels, wires the pause menu (pause.ts), and runs the frame loop
+// Playing one opened world (`play`, called by start.ts behind the loading screen): builds the renderer, HUD, input
+// and panels, wires the pause menu (pause.ts), and runs the frame loop
 // (input → `game.update` → co-op pump → sounds → streaming work → mesh events → render → name tags →
 // HUD). Keeps no game state of its own; everything lives in the engine.
 
-import './base.css';
-import init from './wasm/engine.js';
-import { SoundSystem } from './audio/sound';
+import type { Assets } from './assets';
 import { GameRecorder } from './capture/recorder';
-import { ComfortStore } from './comfort/settings';
 import { Diagnostics } from './diagnostics/diagnostics';
 import { STAGE } from './diagnostics/flight-log';
 import { ViewControls } from './controls/view';
 import type { Coop } from './net/coop';
 import { raiseFlare } from './flare';
-import { hostWorld, startCoop } from './net/session';
+import { hostWorld } from './net/session';
 import { tickWhenStalled } from './net/ticker';
 import { Input } from './input';
 import { PlanKeys } from './plan-keys';
@@ -22,22 +19,17 @@ import { composeTextures } from './render/art-pack';
 import { FrameTimes } from './render/frame-stats';
 import { boxViews, waterConstants } from './render/frame';
 import { drainMeshes } from './render/mesh-events';
-import { DEFAULT_RADIUS, QualityStore } from './render/quality';
 import { Renderer } from './render/renderer';
 import { SignFaces } from './render/sign-faces';
 import { wireTierPalette } from './render/tier-wire';
-import { FIRST_SEED, message, openWorld, type Opened, Session } from './save/session';
-import { WorldStore } from './save/store';
+import { type Opened, Session } from './save/session';
 import { BlueprintLibrary } from './save/blueprint-store';
+import type { Shell } from './shell';
 import { StreamWork } from './stream-work';
 import { noStorage } from './ui/no-storage';
 import { AnalyticsPanel } from './ui/analytics';
 import { CodexPanel } from './ui/codex';
-import { ComfortPanel } from './ui/comfort';
-import { SkyStore } from './render/sky/settings';
 import { weatherFrom } from './render/sky/weather';
-import { SkyPanel } from './ui/sky';
-import { isTouchDevice, showDesktopOnly } from './ui/desktop-only';
 import { CoopPanel } from './ui/coop';
 import { CraftQueueView } from './ui/craftqueue';
 import { BlueprintPanel } from './ui/blueprints';
@@ -66,7 +58,6 @@ import { InventoryPanel } from './ui/inventory';
 import { TodoList } from './ui/todo';
 import { MachinePanel } from './ui/machine';
 import { TrainPanel } from './ui/train';
-import { Menu } from './ui/menu';
 import { MapFilter } from './ui/map-filter';
 import { MapInfo } from './ui/map-info';
 import { Minimap } from './ui/minimap';
@@ -85,7 +76,6 @@ import { WorldMap } from './ui/worldmap';
 import { LeavePrompt } from './ui/leave-prompt';
 import { DiagnosticsPanel } from './ui/diagnostics';
 import { PerfPanel } from './ui/perf-report';
-import { QualityPanel } from './ui/quality';
 import { SpeedrunStore } from './ui/speedrun-model';
 import { SpeedrunOverlay } from './ui/speedrun-overlay';
 import { SpeedrunPanel } from './ui/speedrun-panel';
@@ -96,44 +86,23 @@ import { TutorialEnd } from './ui/tutorial-end';
 import { TutorialLink } from './ui/tutorial-link';
 import { WorldsPanel } from './ui/worlds';
 import { WorldUpgrade } from './ui/world-upgrade';
-import { prepareMeshIcons } from './ui/item-icon';
 
 const MOUSE_SENSITIVITY = 0.0022; // radians per pixel at 100% (the comfort setting scales it)
+/** How much of the land in sight is built before the loading screen goes, and how long it waits for that once the ground
+ * around the player stands (ms). */
+const LAND_SHARE = 0.6;
+const LAND_WAIT_MS = 4000;
 
-const intParam = (params: URLSearchParams, name: string, fallback: number, min: number, max: number) => {
-  const v = Number.parseInt(params.get(name) ?? '', 10);
-  return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
-};
-
-async function main(): Promise<void> {
-  const menu = new Menu();
-  const wasm = await init();
-  const params = new URLSearchParams(location.search);
-  const seed = params.has('seed') ? intParam(params, 'seed', FIRST_SEED, 0, 0xffffffff) : null;
-  const quality = new QualityStore(params.has('rd') ? intParam(params, 'rd', DEFAULT_RADIUS, 2, 24) : null);
+/** Builds everything around `opened` and starts the frame loop; the loading screen goes once the land is there (`onReady`). */
+export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened: Opened, joined: Coop | null, onReady: () => void): Promise<void> {
+  const { params, loader, menu, preview, store, quality, qualityPanel, comfort, sky: skyStore, sound } = shell;
   const viewRadius = quality.settings.radius;
-  // `?seed=` starts a new world once; dropping it makes a reload continue that world.
-  if (seed !== null) {
-    params.delete('seed');
-    history.replaceState(null, '', params.size ? `?${params}` : location.pathname);
-  }
+  let coop = joined;
+  /** Shows how far opening is before the next slow part holds the page up. */
+  const step = (share: number) => (loader.set('open', share), loader.painted());
 
-  // ---- world: the latest one, kept saved (save/) and managed from the menu (ui/worlds.ts)
+  // ---- world: kept saved (save/) and managed from the menu (ui/worlds.ts)
   const worlds = document.getElementById('worlds')!;
-  // A development review world uses the real controls without reading or overwriting saved worlds.
-  const preview = import.meta.env.DEV && params.has('preview');
-  const store = preview ? null : await WorldStore.open().catch(() => null);
-  let opened: Opened;
-  let coop: Coop | null;
-  try {
-    ({ opened, coop } = await startCoop(params, viewRadius, () => openWorld(store, seed, viewRadius)));
-  } catch (err) {
-    // The latest world can't be loaded, or joining failed: offer the others instead of starting.
-    menu.say(message(err));
-    if (store) worlds.append(new WorldsPanel(store, null).el);
-    menu.show('worlds');
-    return;
-  }
   const { game, meta } = opened;
   const library = await BlueprintLibrary.open(store, game);
   const session = store && !game.is_client() ? new Session(store, meta, game) : null;
@@ -150,16 +119,21 @@ async function main(): Promise<void> {
   if (store) {
     const worldsPanel = new WorldsPanel(store, session, opened.notice, upgrade.card);
     upgrade.onStatus = (text) => worldsPanel.say(text);
-    worlds.append(worldsPanel.el);
+    worlds.replaceChildren(worldsPanel.el);
     if (session) menu.play.after((tutorialLink = new TutorialLink(game, store, session, (text) => menu.warn(text))).el);
-  } else worlds.append(preview ? 'Controls preview · this world is not saved' : noStorage(opened.notice));
+  } else worlds.replaceChildren(preview ? 'Controls preview · this world is not saved' : noStorage(opened.notice));
+
+  // What the player should know before playing, shown over the world once it opens and kept in the menu.
+  const warnings: string[] = opened.notice ? [opened.notice] : [];
+  const warn = (text: string) => (menu.warn(text), warnings.push(text));
 
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const instanceFloats = game.instance_floats();
   const renderer = new Renderer(canvas, viewRadius, instanceFloats, quality.settings.antialias, quality.settings.glow, quality.settings.linearLight);
+  await step(0.45);
   const engineTex = new Uint8Array(wasm.memory.buffer, game.texture_ptr(), game.texture_byte_len()).slice();
   // The hand-painted art pack (tools/art) over the engine's generated layers; `?art=off` shows the generated ones.
-  const art = params.get('art') === 'off' ? null : await composeTextures(engineTex, game.texture_size(), game.texture_layers(), (text) => menu.warn(text));
+  const art = params.get('art') === 'off' ? null : await composeTextures(engineTex, game.texture_size(), game.texture_layers(), warn, artPack);
   const texPixels = art ? art.pixels : engineTex;
   const texSize = art ? art.size : game.texture_size();
   renderer.setTextures(texPixels, texSize, game.texture_layers(), art?.glow ?? null);
@@ -167,22 +141,15 @@ async function main(): Promise<void> {
   renderer.setColourPalette(new Float32Array(game.colour_palette()));
   renderer.setSeasonLayers(new Uint32Array(game.season_layers()));
   renderer.setWater(waterConstants(game));
-  await prepareMeshIcons();
+  await step(0.6);
   const hud = new Hud(game, texPixels, texSize);
   const tierPalette = wireTierPalette(game, renderer, hud, texPixels, texSize, document.getElementById('tier-palette')!);
-  const comfort = new ComfortStore();
   const vignette = new Vignette(comfort);
   vignette.previewing = () => menu.previewing;
   const xray = new XrayBadge(game), rest = new RestCue(game), hunger = new HungerCue(game, (id) => hud.itemIcon(id));
-  const comfortPanel = new ComfortPanel(comfort);
-  document.getElementById('comfort')!.append(comfortPanel.screen);
-  const skyStore = new SkyStore();
   skyStore.subscribe(() => (renderer.skySettings = skyStore.settings));
-  document.getElementById('sky-settings')!.append(new SkyPanel(skyStore).el);
   const input = new Input(canvas);
   const views = new ViewControls(game, input, renderer, comfort);
-  document.getElementById('menu-camera')!.append(comfortPanel.view);
-  const sound = new SoundSystem();
   hud.setMuted(sound.silent);
   sound.subscribe(() => hud.setMuted(sound.silent));
   // Every block except air, with the sound material it uses.
@@ -195,6 +162,7 @@ async function main(): Promise<void> {
   const todo = new TodoList(game, (id) => hud.itemIcon(id));
   const inventory = new InventoryPanel(game, (id) => hud.itemIcon(id), todo);
   inventory.onCraft = () => sound.ui();
+  await step(0.9);
   const machine = new MachinePanel(game, (id) => hud.itemIcon(id), inventory), trains = new TrainPanel(game, inventory);
   const research = new ResearchPanel(game, (id) => hud.itemIcon(id));
   research.onDone = () => sound.ui();
@@ -242,7 +210,7 @@ async function main(): Promise<void> {
     host: async () => beginCoop(await hostWorld(game, '')),
     leave: () => session?.finish() ?? Promise.resolve(),
   });
-  document.getElementById('coop')!.append(coopPanel.el);
+  document.getElementById('coop')!.replaceChildren(coopPanel.el);
   // Screens the keys open (the action's kind names them); each frees the mouse while open.
   const screens = { blueprints, research, codex, analytics, drone, calendar, quests: questJournal, 'world-map': worldMap };
   const tutorialEnd = new TutorialEnd(game, (id) => hud.itemIcon(id), store, session);
@@ -254,7 +222,7 @@ async function main(): Promise<void> {
   // ---- menu / pointer lock (pause.ts)
   const closers = [tutorialEnd, research, codex, questJournal, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
   let recorder: GameRecorder | null = null;
-  const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange: (open) => (recorder?.setMenuOpen(open), tutorialLink?.refresh()) });
+  const { pause, enter } = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, loader, canvas, input, sound, soundLab, session, coop: () => coop, inventory, closers, panelOpen, onMenuChange: (open) => (recorder?.setMenuOpen(open), tutorialLink?.refresh()) });
   wireHome(menu, game, sound, [
     { code: 'KeyE', name: 'Inventory and crafting', screen: inventory },
     { code: 'KeyP', name: 'Power and production', screen: analytics },
@@ -273,9 +241,7 @@ async function main(): Promise<void> {
   document.getElementById('hud-top')!.append(diagPanel.pill);
   document.getElementById('perf-settings')!.append(perf.el);
   document.getElementById('perf-banner')!.append(perf.banner);
-  const qualityPanel = new QualityPanel({ store: quality, game, renderer, frames, notice: (text) => playerList.notice(text) });
-  document.getElementById('quality-settings')!.append(qualityPanel.el);
-  document.getElementById('quality-suggestion')!.append(qualityPanel.suggestion);
+  qualityPanel.connect({ game, renderer, frames, notice: (text) => playerList.notice(text) });
   const speedrun = new SpeedrunStore(meta.id);
   const speedrunOverlay = new SpeedrunOverlay(game, speedrun, (id) => hud.itemIcon(id));
   const speedrunPanel = new SpeedrunPanel(game, speedrun, (id) => hud.itemIcon(id));
@@ -298,7 +264,7 @@ async function main(): Promise<void> {
   input.onRecord = () => { void recorder?.toggle(); };
 
   const handles = {
-    frames, perf, diag, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, questHud, questJournal, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
+    enter, loader, frames, perf, diag, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, questHud, questJournal, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
     iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { tekbloom: handles });
@@ -309,7 +275,8 @@ async function main(): Promise<void> {
   let lastRender = -Infinity;
   let lastCanvasSize = '';
   let lastSlot = game.selected_slot();
-  let wasReady = false;
+  /** The loading screen is up: the land is still being built. */
+  let loading = true, readyAt = 0;
 
   // Everything but drawing: input, the engine, co-op, panels, sounds, streaming work. A co-op tab whose
   // frames stopped (hidden, minimised) runs just this (net/ticker.ts), so a hidden host doesn't stop
@@ -404,7 +371,7 @@ async function main(): Promise<void> {
     if (!document.hidden) sound.poll(game, dt);
 
     diag.log.lap(STAGE.events);
-    stream.run(game, updateMs);
+    stream.run(game, updateMs, loading);
     diag.log.lap(STAGE.stream);
     drainMeshes(game, wasm.memory, renderer);
     renderer.falling.take(game, performance.now());
@@ -458,15 +425,20 @@ async function main(): Promise<void> {
     const ready = game.ready();
     seasonNow();
 
-    if (!wasReady) {
-      const loaded = game.chunks_loaded(), pending = game.chunks_pending();
-      menu.loading(ready ? 100 : Math.min(99, Math.round((loaded / Math.max(1, loaded + pending)) * 100)));
-      wasReady = ready;
+    if (loading) {
+      const loaded = game.chunks_loaded(), land = loaded / Math.max(1, loaded + game.chunks_pending()) / LAND_SHARE;
+      loader.set('land', land);
+      if (ready && !readyAt) readyAt = now;
+      if (readyAt && (land >= 1 || now - readyAt > LAND_WAIT_MS)) {
+        loading = false;
+        onReady();
+        void enter().then(() => warnings.forEach((text) => playerList.notice(text)));
+      }
     }
 
     const inPanel = panelOpen(), hideHud = menu.isOpen && !menu.previewing;
     const canvasSize = `${canvas.clientWidth}x${canvas.clientHeight}`;
-    const renderGap = !ready || menu.previewing || (!menu.isOpen && !inPanel) || canvasSize !== lastCanvasSize ? 0 : menu.isOpen ? 250 : 67;
+    const renderGap = loading ? 250 : menu.previewing || (!menu.isOpen && !inPanel) || canvasSize !== lastCanvasSize ? 0 : menu.isOpen ? 250 : 67;
     if (now - lastRender >= renderGap) {
       lastRender = now; lastCanvasSize = canvasSize;
       views.frame(); scope.update(); signFaces.update();
@@ -503,7 +475,7 @@ async function main(): Promise<void> {
       diag.log.lap(STAGE.scenery); diag.log.lap(STAGE.draw);
     }
     frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
-    qualityPanel.update(now, frameMs, ready && !menu.isOpen && !inPanel && !document.hidden);
+    qualityPanel.update(now, frameMs, !loading && !menu.isOpen && !inPanel && !document.hidden);
     if (!hideHud) {
       vignette.update(dt, game.camera_yaw(), game.camera_pitch(), game.eye_x(), game.eye_y(), game.eye_z());
       xray.update(); rest.update(); hunger.update();
@@ -549,16 +521,8 @@ async function main(): Promise<void> {
     return c;
   }
 
+  loader.set('open', 1);
+  loader.say('Building the land');
   requestAnimationFrame(frame);
   if (coop) beginCoop(coop);
-}
-
-if (isTouchDevice()) {
-  showDesktopOnly();
-} else {
-  main().catch((err: unknown) => {
-    console.error(err);
-    const text = document.getElementById('loading-text');
-    if (text) text.textContent = `Failed to start: ${err instanceof Error ? err.message : String(err)}`;
-  });
 }

@@ -1,4 +1,4 @@
-/* Menu pages (ui/menu.ts, markup in index.html): headings, lead and note lines, the first steps, key caps, the
+/* Menu pages (ui/menu.ts, markup in index.html): headings, lead and note lines, key caps, the
    settings sound row. The Controls page is controls.css. The frame and side column are menu.css. */
 
 .menu-page h2 {
@@ -21,10 +21,7 @@
   line-height: 1.5;
 }
 
-.lead:empty,
-#menu.first-visit .return-only,
-#menu.first-visit #menu-latest,
-#menu:not(.first-visit) .first-only {
+.lead:empty {
   display: none;
 }
 
@@ -33,20 +30,6 @@
   font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
-}
-
-.steps {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding-left: 22px;
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.steps li::marker {
-  color: var(--accent);
-  font-weight: 700;
 }
 
 kbd {

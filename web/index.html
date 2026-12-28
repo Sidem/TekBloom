@@ -71,8 +71,81 @@
         ]
       }
     </script>
+    <!-- The title screen's art, ahead of the big downloads. -->
+    <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="./src/art/title.webp" />
+    <!-- The loading screen (ui/loader.ts). Its styles and markup are here, not in a CSS file, so that it shows before any
+         other file has arrived. Everything that moves is a transform: those keep going while the page is busy loading. -->
+    <style>
+      html { background: #12181a; }
+      #loader {
+        position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+        background: radial-gradient(ellipse at 50% 42%, #22343a, #10171a 70%);
+        color: #fbf2dc; font-family: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+        user-select: none; transition: opacity 0.35s, background-color 0.35s;
+      }
+      #loader.over-title { background: rgba(10, 15, 18, 0.82); }
+      #loader.gone { opacity: 0; pointer-events: none; }
+      .ld-box { display: grid; justify-items: center; gap: 14px; width: min(360px, 84vw); text-align: center; }
+      .ld-mark { width: 92px; height: 92px; animation: ld-turn 1.8s cubic-bezier(0.6, 0, 0.2, 1) infinite; }
+      .ld-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 700; }
+      .ld-line { width: 100%; }
+      .ld-ride { height: 33px; overflow: hidden; -webkit-mask: linear-gradient(90deg, #0000, #000 12% 88%, #0000); mask: linear-gradient(90deg, #0000, #000 12% 88%, #0000); }
+      .ld-ride svg { display: block; width: 640px; height: 33px; margin-left: -320px; animation: ld-ride 8s linear infinite; }
+      .ld-belt { position: relative; height: 18px; overflow: hidden; border-radius: 5px; background: #263338; box-shadow: 0 0 0 2px #0b1012; }
+      .ld-lit { position: absolute; inset: 0; background: #fa9549; clip-path: inset(0 100% 0 0); transition: clip-path 0.25s; }
+      .ld-tread { position: absolute; inset: 0 0 0 -20px; opacity: 0.35; animation: ld-tread 0.5s linear infinite;
+        background: repeating-linear-gradient(90deg, #0b1012 0 8px, #0000 8px 20px); }
+      .ld-text { min-height: 1.4em; margin: 0; font-size: 14px; line-height: 1.4; color: #b9c3c4; font-variant-numeric: tabular-nums; }
+      .ld-more { display: grid; justify-items: center; gap: 14px; }
+      .ld-more:empty { display: none; }
+      #loader.failed .ld-line, #loader.waiting :is(.ld-line, .ld-mark, .ld-text) { display: none; }
+      #loader.failed .ld-mark { animation: none; opacity: 0.5; }
+      #loader.failed .ld-text { color: #ffb48a; }
+      @keyframes ld-turn { to { transform: rotate(72deg); } }
+      @keyframes ld-ride { to { transform: translateX(320px); } }
+      @keyframes ld-tread { to { transform: translateX(20px); } }
+      @media (prefers-reduced-motion: reduce) { .ld-mark, .ld-tread { animation: none; } .ld-ride svg { animation-duration: 24s; } }
+    </style>
+    <noscript><style>#loader { display: none; }</style></noscript>
   </head>
   <body>
+    <div id="loader">
+      <div class="ld-box">
+        <svg class="ld-mark" viewBox="-96 -96 192 192" aria-hidden="true">
+          <g fill="#FF7462"><path id="ld-f" d="M32.418 -53.077L37.618 -51.777L40.943 -19.612L27.486 -5.343A28 28 0 0 0 25.961 -10.489L33.975 -22.29Z"/><use href="#ld-f" transform="rotate(72)"/><use href="#ld-f" transform="rotate(144)"/><use href="#ld-f" transform="rotate(216)"/><use href="#ld-f" transform="rotate(288)"/></g>
+          <g fill="#FBF2DC"><path id="ld-p" d="M-37.618 -51.777C-31 -71 -20 -83 -3 -83C18 -83 31 -68 32.418 -53.077L33.975 -22.29L25.961 -10.489A28 28 0 0 0 3.412 -27.791L-6 -45Z"/><use href="#ld-p" transform="rotate(72)"/><use href="#ld-p" transform="rotate(144)"/><use href="#ld-p" transform="rotate(216)"/><use href="#ld-p" transform="rotate(288)"/></g>
+        </svg>
+        <strong id="ld-title" class="ld-title">TekBloom</strong>
+        <div class="ld-line" aria-hidden="true">
+          <div class="ld-ride"><svg viewBox="0 0 640 33">
+            <g transform="translate(26 0)"><path fill="#7fae4a" d="M14 0 28 8 14 16 0 8z"/><path fill="#7a5636" d="M0 8 14 16V32L0 24z"/><path fill="#5f4129" d="M28 8 14 16V32L28 24z"/></g>
+            <g transform="translate(106 0)"><path fill="#a9b0b5" d="M14 0 28 8 14 16 0 8z"/><path fill="#7d848a" d="M0 8 14 16V32L0 24z"/><path fill="#62696f" d="M28 8 14 16V32L28 24z"/></g>
+            <g transform="translate(186 0)"><path fill="#f0a06a" d="M14 0 28 8 14 16 0 8z"/><path fill="#c26f3f" d="M0 8 14 16V32L0 24z"/><path fill="#99532d" d="M28 8 14 16V32L28 24z"/></g>
+            <g transform="translate(266 0)"><path fill="#3d6a74" d="M14 0 28 8 14 16 0 8z"/><path fill="#24454d" d="M0 8 14 16V32L0 24z"/><path fill="#183239" d="M28 8 14 16V32L28 24z"/></g>
+            <g transform="translate(346 0)"><path fill="#7fae4a" d="M14 0 28 8 14 16 0 8z"/><path fill="#7a5636" d="M0 8 14 16V32L0 24z"/><path fill="#5f4129" d="M28 8 14 16V32L28 24z"/></g>
+            <g transform="translate(426 0)"><path fill="#a9b0b5" d="M14 0 28 8 14 16 0 8z"/><path fill="#7d848a" d="M0 8 14 16V32L0 24z"/><path fill="#62696f" d="M28 8 14 16V32L28 24z"/></g>
+            <g transform="translate(506 0)"><path fill="#f0a06a" d="M14 0 28 8 14 16 0 8z"/><path fill="#c26f3f" d="M0 8 14 16V32L0 24z"/><path fill="#99532d" d="M28 8 14 16V32L28 24z"/></g>
+            <g transform="translate(586 0)"><path fill="#3d6a74" d="M14 0 28 8 14 16 0 8z"/><path fill="#24454d" d="M0 8 14 16V32L0 24z"/><path fill="#183239" d="M28 8 14 16V32L28 24z"/></g>
+          </svg></div>
+          <div class="ld-belt"><div class="ld-tread"></div><div id="ld-lit" class="ld-lit"><div class="ld-tread"></div></div></div>
+        </div>
+        <p id="ld-text" class="ld-text" role="status">Loading</p>
+        <div id="ld-more" class="ld-more"></div>
+      </div>
+    </div>
+
+    <script>
+      // The game's own script didn't arrive, so nothing else could say so. (Vite drops an `onerror` on the tag itself.)
+      addEventListener('error', (e) => {
+        if (!e.target || e.target.tagName !== 'SCRIPT') return;
+        document.getElementById('loader').className = 'failed';
+        document.getElementById('ld-text').textContent = "The game didn't download. Check your connection and reload the page.";
+      }, true);
+    </script>
+
+    <!-- The title screen, where no world is loaded: ui/title.ts. -->
+    <div id="title" class="hidden"></div>
+
     <canvas id="game"></canvas>
 
     <div id="hud">
@@ -98,8 +171,9 @@
       <div id="resume-hint" class="hidden">Click to keep playing · Esc for the menu</div>
     </div>
 
-    <!-- Launcher and pause menu: ui/menu.ts. Each nav button's data-tab names the data-page it shows. -->
-    <div id="menu">
+    <!-- The pause menu, whose pages the title screen shares: ui/menu.ts. Each nav button's data-tab names the data-page it
+         shows; `in-game` parts need a running world, `title-only` ones show without. -->
+    <div id="menu" class="hidden">
       <div class="panel">
         <aside class="menu-side">
           <header class="brand">
@@ -108,16 +182,15 @@
               <span id="app-version" class="app-version" title="Game version"></span>
             </div>
           </header>
-          <div class="launch">
-            <button id="play" disabled>Play</button>
-            <div class="loading">
-              <div class="bar"><div id="loading-fill"></div></div>
-              <span id="loading-text">Loading engine...</span>
-            </div>
+          <button id="menu-back" type="button" class="secondary-btn title-only">‹ Back</button>
+          <div class="launch in-game">
+            <button id="play" type="button">Resume</button>
+            <button id="quit" type="button" class="secondary-btn">Save and quit</button>
+            <p id="menu-status" class="menu-warning"></p>
             <p class="world-info"><strong id="world-name"></strong><span id="world-detail"></span></p>
           </div>
           <nav class="menu-nav" aria-label="Menu">
-            <button type="button" data-tab="home" class="active" aria-current="true">Home</button>
+            <button type="button" data-tab="home" class="in-game active" aria-current="true">Home</button>
             <button type="button" data-tab="worlds">Worlds</button>
             <button type="button" data-tab="together">Play together</button>
             <button type="button" data-tab="settings">Settings</button>
@@ -139,25 +212,10 @@
           <section class="menu-page" data-page="home">
             <div id="perf-banner"></div>
             <div id="quality-suggestion"></div>
-            <h2 id="home-title">Welcome to TekBloom</h2>
+            <h2 id="home-title">Paused</h2>
             <p id="home-lead" class="lead"></p>
-            <div class="first-only">
-              <p class="lead">
-                A world of blocks to mine, reshape and slowly turn into a factory. There are no enemies and no rush:
-                play at your own pace, alone or with friends.
-              </p>
-              <h3>Your first minutes</h3>
-              <ol class="steps">
-                <li><b>Click Play.</b> Look around with the mouse, walk with <kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd> and jump with <kbd data-code="Space">Space</kbd>.</li>
-                <li class="tutorial-only"><b>Do what the card says.</b> Eleven short lessons, from a belt to your first automated line and a night's sleep. Each one opens the gate to the next.</li>
-                <li class="main-only"><b>Repair the iron line.</b> A conveyor belt came loose right in front of you — hold left mouse to pick it up, right-click the blue gap to replace it, and press <kbd data-code="KeyR">R</kbd> to turn it toward the furnace.</li>
-                <li class="main-only"><b>Craft &amp; automate.</b> Press <kbd data-code="KeyE">E</kbd> for your inventory and crafting; intermediate parts queue up automatically.</li>
-                <li class="main-only"><b>Follow your next step</b> on the left of the screen, or press <kbd data-code="ShiftLeft">Shift</kbd>+<kbd data-code="KeyH">H</kbd> for the full Quest Journal.</li>
-              </ol>
-            </div>
-            <div id="home-dash" class="return-only"></div>
-            <p class="note">Esc brings you back here. Your world saves by itself in this browser. Every key is under Controls.</p>
-            <div id="menu-latest"></div>
+            <div id="home-dash"></div>
+            <p class="note">Your world saves by itself in this browser. Every key is under Controls.</p>
           </section>
 
           <section class="menu-page hidden" data-page="worlds">
@@ -178,15 +236,15 @@
 
           <section class="menu-page hidden" data-page="settings">
             <h2>Settings</h2>
-            <p class="lead">Changes show on the game right away and are kept in this browser.</p>
+            <p class="lead in-game">Changes show on the game right away and are kept in this browser.</p>
             <div class="settings-tabs" role="tablist" aria-label="Settings groups">
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="view">View</button>
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="comfort">Comfort &amp; aim</button>
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="picture">Picture</button>
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="sky">Sky</button>
-              <button type="button" role="tab" class="secondary-btn settings-tab" data-group="speedrun">Speedrun</button>
-              <button type="button" role="tab" class="secondary-btn settings-tab" data-group="record">Record</button>
-              <button type="button" role="tab" class="secondary-btn settings-tab" data-group="saving">Saving</button>
+              <button type="button" role="tab" class="secondary-btn settings-tab in-game" data-group="speedrun">Speedrun</button>
+              <button type="button" role="tab" class="secondary-btn settings-tab in-game" data-group="record">Record</button>
+              <button type="button" role="tab" class="secondary-btn settings-tab in-game" data-group="saving">Saving</button>
             </div>
 
             <div class="settings-group" data-group="view">
@@ -209,12 +267,14 @@
             <div class="settings-group hidden" data-group="picture">
               <h3>Picture quality</h3>
               <div id="quality-settings"></div>
-              <h3>Colour-blind colours</h3>
-              <p class="note">The world, the hotbar and the inventory change at once; other lists catch up when the page loads again.</p>
-              <div id="tier-palette"></div>
-              <h3>Performance report</h3>
-              <p class="note">Game running slowly? Record a minute of play where it stutters and send us the file it saves. The file holds your computer's specs, browser, settings and timings, no names or saves, and nothing is sent by itself.</p>
-              <div id="perf-settings"></div>
+              <div class="in-game">
+                <h3>Colour-blind colours</h3>
+                <p class="note">The world, the hotbar and the inventory change at once; other lists catch up when the page loads again.</p>
+                <div id="tier-palette"></div>
+                <h3>Performance report</h3>
+                <p class="note">Game running slowly? Record a minute of play where it stutters and send us the file it saves. The file holds your computer's specs, browser, settings and timings, no names or saves, and nothing is sent by itself.</p>
+                <div id="perf-settings"></div>
+              </div>
             </div>
 
             <div class="settings-group hidden" data-group="speedrun">
@@ -273,6 +333,6 @@
       </div>
     </noscript>
 
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

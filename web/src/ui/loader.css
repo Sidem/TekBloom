@@ -1,0 +1,48 @@
+/* What the loading screen (ui/loader.ts) shows only once scripts run: the first keys and "Click to play". The screen itself is
+   styled in index.html, so that it needs no other file. */
+
+/* One thing to do at a time: the HUD, with its own prompts, waits for the click. */
+#loader.waiting:not(.gone) ~ #hud {
+  visibility: hidden;
+}
+
+/* The finished world shows through. */
+#loader.waiting {
+  background: radial-gradient(ellipse at center, rgba(10, 15, 18, 0.62), rgba(10, 15, 18, 0.2));
+  cursor: pointer;
+}
+
+.ld-play {
+  padding: 16px 40px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #1b1208;
+  font: 700 20px var(--font);
+  cursor: pointer;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.4);
+}
+
+.ld-play:hover {
+  filter: brightness(1.1);
+}
+
+.ld-keys {
+  display: flex;
+  gap: 26px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #b9c3c4;
+}
+
+.ld-keys > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.ld-keys kbd {
+  padding: 3px 8px;
+  font-size: 13px;
+  color: #fbf2dc;
+}

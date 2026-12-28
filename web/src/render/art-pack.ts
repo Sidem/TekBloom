@@ -8,6 +8,7 @@
 // A download that fails is tried again; if the pack still can't be read, the player is told (`report`), since the
 // engine's own textures would otherwise just look wrong.
 
+import { fetchCounted } from '../download';
 import glowUrl from '../art/pack_glow.png?url';
 import table from '../art/pack.json';
 import looksTable from '../art/pack_looks.json';
@@ -36,7 +37,7 @@ export interface ArtTextures {
 async function load<T>(url: string, read: (response: Response) => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetch(url, attempt > 1 ? { cache: 'reload' } : undefined);
+      const response = await fetchCounted(url, attempt > 1 ? { cache: 'reload' } : undefined);
       if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
       return await read(response);
     } catch (error) {
@@ -162,19 +163,27 @@ async function decodeWebpStack(urls: string[], rows: number): Promise<Uint8Array
   return out;
 }
 
+/** The pack downloaded and decoded, not yet merged: its colour rows and its glow rows. */
+export type ArtPack = [art: Uint8Array, grey: { data: Uint8Array }];
+
+/** Downloads and decodes the pack. Needs no engine, so it runs while the title screen shows (assets.ts). */
+export function loadArtPack(): Promise<ArtPack> {
+  // One stack: the pack's layers, then the looks', the order of the glow's rows too.
+  return Promise.all([
+    decodeWebpStack([...sliceUrls, ...looksUrls], (table.length + looksTable.length) * ART_SIZE),
+    decodePng(glowUrl),
+  ]);
+}
+
 /**
- * Loads the pack and merges it over the engine's layers; null when the pack can't be read (the engine's own are used,
+ * Merges the pack over the engine's layers; null when the pack can't be read (the engine's own are used,
  * and `report` gets a line for the player saying so).
  */
 export async function composeTextures(
-  engine: Uint8Array, engineSize: number, layers: number, report: (warning: string) => void,
+  engine: Uint8Array, engineSize: number, layers: number, report: (warning: string) => void, pack = loadArtPack(),
 ): Promise<ArtTextures | null> {
   try {
-    // One stack: the pack's layers, then the looks', the order of the glow's rows too.
-    const [art, grey] = await Promise.all([
-      decodeWebpStack([...sliceUrls, ...looksUrls], (table.length + looksTable.length) * ART_SIZE),
-      decodePng(glowUrl),
-    ]);
+    const [art, grey] = await pack;
     const layerTexels = ART_SIZE * ART_SIZE;
     const pixels = new Uint8Array(layers * layerTexels * 4);
     // Whole texels move as one 32-bit word each.

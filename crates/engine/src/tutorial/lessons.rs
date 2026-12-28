@@ -7,8 +7,9 @@
 //! away from the player), `o` iron ore in the ground, `K` a box of coal for belts (its generator stands cold). Every
 //! other small letter is a place a task names; `m` lies on ore. A letter may mark several cells: a line of belts.
 //!
-//! Invariants: a lesson's place is its number in saves: a change of order or yard raises the host's `TUTORIAL_EDITION`. The boxes hold enough and nothing that
-//! belongs to another lesson; `tests.rs` plays every lesson by its tasks alone. Text markup as in `opening/steps.rs`.
+//! Invariants: a lesson's place is its number in saves, so after a change of order or yard an unfinished older tutorial no
+//! longer fits its lessons (the title screen's Tutorial starts a new one). The boxes hold enough and nothing that belongs
+//! to another lesson; `tests.rs` plays every lesson by its tasks alone. Text markup as in `opening/steps.rs`.
 //! To add a lesson: a row here. A new kind of task: a `Goal`, its test in `Sim::goal_met`, its pointers in `guide.rs`.
 
 use crate::block::{

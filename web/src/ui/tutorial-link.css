@@ -6,11 +6,6 @@
   font-size: 14px;
 }
 
-#menu.in-tutorial .main-only,
-#menu:not(.in-tutorial) .tutorial-only {
-  display: none;
-}
-
 .tutorial-link.tutorial-new {
   border-color: var(--accent);
   color: var(--accent);

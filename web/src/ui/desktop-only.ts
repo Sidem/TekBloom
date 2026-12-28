@@ -1,6 +1,6 @@
 /* Desktop-only gate: the game needs a keyboard and a mouse, so phones and tablets get a notice instead of the
    game. `isTouchDevice` decides (a mobile user agent, or a touch screen as the main input, so touch laptops
-   still play); `showDesktopOnly` covers the page. main.ts checks it before loading the engine. */
+   still play); `showDesktopOnly` covers the page. start.ts checks it before loading the engine. */
 
 import './desktop-only.css';
 import { h } from './dom';
@@ -16,9 +16,7 @@ export function isTouchDevice(): boolean {
 }
 
 export function showDesktopOnly(): void {
-  document.getElementById('menu')?.remove();
-  document.getElementById('hud')?.remove();
-  document.getElementById('game')?.remove();
+  for (const id of ['loader', 'title', 'menu', 'hud', 'game']) document.getElementById(id)?.remove();
   const box = h('div', 'desktop-only');
   box.append(
     h('h1', '', 'TekBloom'),

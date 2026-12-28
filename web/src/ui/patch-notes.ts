@@ -1,5 +1,5 @@
 // "What's new" in the menu: the player-facing patch notes from `web/src/patch-notes.md` (bundled as text),
-// a teaser card of the latest update for the home page, and a dot on the menu button while the latest
+// and a mark on the buttons that open it while the latest
 // update is unread (the last one read is kept in localStorage). To add an update, write a
 // `## date · vX.Y.Z · title` section at the top of that file (older ones have no version); nothing here changes.
 // The game's version is `package.json`'s, put in by Vite (`vite.config.ts`); `web/test/version.test.mjs` checks that
@@ -7,7 +7,7 @@
 
 import './patch-notes.css';
 import source from '../patch-notes.md?raw';
-import { button, h } from './dom';
+import { h } from './dom';
 import { inlinePieces } from './inline-text';
 
 declare const __APP_VERSION__: string;
@@ -29,11 +29,10 @@ export class PatchNotes {
   readonly updates = parse(source);
   /** The full list, for the "What's new" page. */
   readonly el = h('div', 'notes');
-  /** The latest update as a card that opens the page (empty when there are none). */
-  readonly teaser = h('div', 'notes-teaser');
+  private other: HTMLElement | null = null;
 
-  /** `badge` gets a `has-new` class while the latest update is unread (`checkUnread`); `open` shows the page. */
-  constructor(private readonly badge: HTMLElement, open: () => void) {
+  /** `badge` gets a `has-new` class while the latest update is unread. */
+  constructor(private readonly badge: HTMLElement) {
     for (const u of this.updates) {
       const entry = h('article', 'notes-entry');
       const head = h('header', 'notes-head');
@@ -48,20 +47,20 @@ export class PatchNotes {
     more.target = '_blank';
     more.rel = 'noopener';
     this.el.append(more);
-
-    const latest = this.updates[0];
-    if (!latest) return;
-    const card = button('notes-card', '', open);
-    card.append(h('span', 'notes-card-label', `What's new · ${stamp(latest)}`), h('strong', '', latest.title));
-    this.teaser.append(card);
+    this.mark();
   }
 
-  /** Shows the dot if the latest update is unread. A new player has nothing to catch up on. */
-  checkUnread(firstVisit: boolean): void {
-    const latest = this.updates[0];
-    if (!latest) return;
-    if (firstVisit && load() === null) this.markRead();
-    this.badge.classList.toggle('has-new', load() !== key(latest));
+  /** The title screen's button gets the mark too, and names the update. A newcomer has nothing to catch up on. */
+  watchUnread(button: HTMLElement, newcomer: boolean): void {
+    this.other = button;
+    if (newcomer && load() === null) this.markRead();
+    this.mark();
+    if (this.updates[0] && button.classList.contains('has-new')) button.textContent = `What's new: ${this.updates[0].title}`;
+  }
+
+  private mark(): void {
+    const unread = this.updates.length > 0 && load() !== key(this.updates[0]);
+    for (const el of [this.badge, this.other]) el?.classList.toggle('has-new', unread);
   }
 
   /** The page was opened: the latest update is read. */
@@ -69,7 +68,7 @@ export class PatchNotes {
     const latest = this.updates[0];
     if (!latest) return;
     save(key(latest));
-    this.badge.classList.remove('has-new');
+    this.mark();
   }
 }
 

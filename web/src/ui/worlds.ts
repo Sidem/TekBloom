@@ -1,13 +1,13 @@
-// World management in the pause menu: the saved worlds (play, export, delete), a new-world form (name,
+// World management in the pause menu and on the title screen: the saved worlds (play, export, delete), a new-world form (name,
 // an optional seed and normal or creative mode, which can't change later) and importing `.ocworld` files. Storage and switching live in `save/`; this
-// panel draws the list and calls them. main.ts builds it into `#worlds`.
+// panel draws the list and calls them. title.ts and main.ts each build one into `#worlds`; the title screen passes `pick`,
+// since with no world running one opens without a reload.
 
 import './worlds.css';
 import { exportWorld, importWorld } from '../save/export';
 import { message, type Session, switchTo } from '../save/session';
-import { newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
+import { newTutorial, newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
 import { button, h } from './dom';
-import { tutorialWorld } from './tutorial-link';
 
 export class WorldsPanel {
   readonly el = h('section', 'worlds');
@@ -20,21 +20,19 @@ export class WorldsPanel {
   private readonly modeInput = h('select');
   private readonly file = h('input');
 
-  /** `session` is the world being played, or null when none could be opened. */
+  /** `session` is the world being played, or null on the title screen, where `pick` opens a world. */
   constructor(
     private readonly store: WorldStore,
     private readonly session: Session | null,
     notice = '',
     upgradeCard?: HTMLElement,
+    private readonly pick?: (meta: WorldMeta) => void,
   ) {
     const head = h('div', 'worlds-head');
     head.append(
       h('h2', '', 'Worlds'),
-      button('secondary-btn', 'New world', () => {
-        this.form.classList.remove('hidden');
-        this.nameInput.focus();
-      }),
-      button('secondary-btn', 'Tutorial', () => this.run(async () => this.open(await tutorialWorld(this.store)))),
+      button('secondary-btn', 'New world', () => this.startNew()),
+      button('secondary-btn', 'Tutorial', () => this.run(() => this.open(newTutorial()))),
       button('secondary-btn', 'Import', () => this.file.click()),
     );
     this.nameInput.placeholder = 'Name';
@@ -73,6 +71,12 @@ export class WorldsPanel {
     this.run(() => this.refresh());
   }
 
+  /** Opens the new-world form. */
+  startNew(): void {
+    this.form.classList.remove('hidden');
+    this.nameInput.focus();
+  }
+
   /** Shows a line under the list (errors and notices); empty hides it. */
   say(text: string): void {
     this.status.textContent = text;
@@ -101,7 +105,8 @@ export class WorldsPanel {
     task().catch((err: unknown) => this.say(message(err)));
   }
 
-  private open(meta: WorldMeta): Promise<void> {
+  private async open(meta: WorldMeta): Promise<void> {
+    if (this.pick) return this.pick(meta);
     this.say('Saving...');
     return switchTo(this.store, this.session, meta);
   }
@@ -110,7 +115,7 @@ export class WorldsPanel {
   private async import(file: File): Promise<void> {
     const fail = (why: string) => new Error(`Couldn't import ${file.name}: ${why}`);
     const bytes = await unpack(new Uint8Array(await file.arrayBuffer())).catch(() => {
-      throw fail('This is not an TekBloom world file.');
+      throw fail('This is not a TekBloom world file.');
     });
     const name = file.name.replace(/\.ocworld$/i, '') || 'Imported world';
     try {

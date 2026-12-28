@@ -1,4 +1,5 @@
-// "Play together" in the pause menu: the player's name, then by state:
+// "Play together" in the pause menu and on the title screen: the player's name, then by state:
+//   title   (no world loaded: `actions` is null) join from a pasted invite link or code
 //   solo    Host this world (opens it over WebRTC and shows the code and link), or join from a pasted
 //           invite link or code (saves this world, then reloads into the host's)
 //   host    the code and link to share, and who is here with their ping
@@ -33,7 +34,7 @@ export class CoopPanel {
 
   constructor(
     private coop: Coop | null,
-    private readonly actions: CoopActions,
+    private readonly actions: CoopActions | null,
   ) {
     const name = h('input', 'coop-name');
     name.value = playerName();
@@ -73,7 +74,7 @@ export class CoopPanel {
     if (this.ended) {
       this.body.replaceChildren(
         h('p', 'coop-ended', this.ended),
-        button('secondary-btn active', 'Back to my worlds', () => location.assign(soloUrl())),
+        button('secondary-btn active', 'Back to the title screen', () => location.assign(soloUrl())),
       );
     } else if (coop instanceof CoopHost) {
       this.body.replaceChildren(this.invite(coop.code), this.list(coop.players()));
@@ -92,11 +93,12 @@ export class CoopPanel {
   }
 
   private solo(): HTMLElement {
-    const wrap = h('div', 'coop-solo');
-    const host = button('secondary-btn active', 'Host this world', (b) => {
+    const { actions } = this;
+    const wrap = h('div', actions ? 'coop-solo' : 'coop-solo join-only');
+    const host = actions && button('secondary-btn active', 'Host this world', (b) => {
       b.disabled = true;
       this.say('Opening your world to others...');
-      this.actions
+      actions
         .host()
         .then((coop) => {
           this.say('');
@@ -115,15 +117,14 @@ export class CoopPanel {
       e.preventDefault();
       const room = roomOf(input.value);
       if (!room) return this.say("That isn't an invite link or a 6-character code.");
-      this.say('Saving your world...');
+      if (actions) this.say('Saving your world...');
       const url = new URL(soloUrl());
       url.searchParams.set('join', room);
-      this.actions
-        .leave()
+      (actions?.leave() ?? Promise.resolve())
         .then(() => location.assign(url))
         .catch((err: unknown) => this.say(message(err)));
     });
-    wrap.append(host, form);
+    wrap.append(host ?? h('p', 'coop-line', 'To host, open one of your worlds and choose Play together in its menu.'), form);
     return wrap;
   }
 

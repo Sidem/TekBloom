@@ -16,14 +16,15 @@ TypeScript + WebGL2 + DOM + Web Audio: a thin platform layer. Module lookup: `no
 - **One UI component, one file pair:** `ui/<name>.ts` plus `ui/<name>.css`, imported at the top of that
   TS file. Shared styles (`.hidden`, `.secondary-btn`, `.close-btn`, theme variables) live in `base.css`.
   Build DOM with `h()` / `button()` from `ui/dom.ts`.
-- **One `game` per page.** Switching worlds saves and reloads the page (`save/session.ts`), so panels
-  take `game` once in their constructor. Save bytes are the engine's (`game.save()`, `Game.load`); TS
+- **One `game` per page, and none before a world is picked.** `start.ts` shows the title screen (`ui/title.ts`), opens the
+  world behind the loading screen (`ui/loader.ts`) and calls `play` (`main.ts`). What needs no world is built in `shell.ts`.
+  Switching worlds saves and reloads the page (`save/session.ts`), so panels take `game` once in their constructor. Save bytes are the engine's (`game.save()`, `Game.load`); TS
   only stores them.
 - **Show, don't write** (`plan/decisions.jsonl` `D-006`): question every sentence a player must read; an icon, number, bar or colour first, words in tooltips.
 - Every file starts with a `//` or `/*` header comment (owns, how to extend — enforced by `check-map.mjs` and powering `plan.mjs map`).
 - Size budgets: 400/600 lines per TS file, 300/500 per CSS file (`npm run check` reports them).
 - The menu (`ui/menu.ts`) shows one page at a time; a new menu section is a page in `index.html`, not more
-  scrolling. Changes players notice get a line in `patch-notes.md` ("What's new").
+  scrolling. The title screen shows the same pages: mark what needs a world `in-game`. Changes players notice get a line in `patch-notes.md` ("What's new").
 
 ## API and bindings
 
@@ -37,7 +38,8 @@ TypeScript + WebGL2 + DOM + Web Audio: a thin platform layer. Module lookup: `no
 Prefer engine tests; use the browser for visual proof (`docs/WORKFLOW.md` section 2 has the details).
 Pure TS logic is tested in `web/test/*.test.mjs` (`node --test`, types stripped: no enums or parameter properties in what it imports).
 
-- `preview_start` name `tekbloom`, then drive `window.tekbloom.game` with `javascript_tool`.
+- `preview_start` name `tekbloom`, open `/?play` (the latest world, past the title screen; `save/launch.ts` lists the rest),
+  then drive `window.tekbloom.game` with `javascript_tool`. `document.getElementById('loader').remove()` clears "Click to play".
   `window.tekbloom` also exposes `renderer`, `sound`, `soundLab`, `inventory`, `machine` (panel:
   `open(x, y, z)`), `research`, `hints` and `session`. The frame loop opens panels from
   `game.take_panel_request()`; while rAF is paused, do it by hand.

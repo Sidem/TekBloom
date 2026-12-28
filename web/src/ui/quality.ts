@@ -1,6 +1,7 @@
 // "Picture quality" on the menu's settings page, and what Auto does while playing: it drives `AutoQuality` with played frames,
-// applies its steps, says so, and puts a suggestion on the launcher when it can do no more. It reuses the Comfort section's row styles
-// (comfort.css). Applying a setting to the renderer and engine is `apply`. To add a control: a row in the constructor.
+// applies its steps, says so, and puts a suggestion in the pause menu when it can do no more. It reuses the Comfort section's row styles
+// (comfort.css). The panel is built with the page, so the title screen has it too; `connect` hands it the world's renderer and
+// engine, which `apply` then sets. To add a control: a row in the constructor.
 
 import './quality.css';
 import type { Game } from '../wasm/engine.js';
@@ -11,7 +12,6 @@ import type { Renderer } from '../render/renderer';
 import { button, h } from './dom';
 
 export interface QualitySources {
-  store: QualityStore;
   game: Game;
   renderer: Renderer;
   frames: FrameTimes;
@@ -21,13 +21,13 @@ export interface QualitySources {
 
 export class QualityPanel {
   readonly el = h('div', 'comfort');
-  /** The suggestion on the launcher, when Auto ran out of things it may change. */
+  /** The suggestion in the pause menu, when Auto ran out of things it may change. */
   readonly suggestion = h('div', 'quality-suggestion hidden');
   private readonly sync: (() => void)[] = [];
   private readonly auto: AutoQuality;
+  private src: QualitySources | null = null;
 
-  constructor(private readonly src: QualitySources) {
-    const { store } = src;
+  constructor(private readonly store: QualityStore) {
     this.auto = new AutoQuality(levelOf(store.settings), LADDER.length - 1);
     this.el.append(
       this.choices('Sharpness', SCALES.map((s) => `${s}%`), () => SCALES.indexOf(store.settings.scale as (typeof SCALES)[number]), (i) => store.choose('scale', SCALES[i])),
@@ -73,16 +73,22 @@ export class QualityPanel {
     });
   }
 
+  /** A world opened: the settings apply to it from now on. */
+  connect(src: QualitySources): void {
+    this.src = src;
+    this.apply();
+  }
+
   /** Once per drawn frame. `playing`: nothing covers the game, so the frame says something about play. */
   update(now: number, scriptMs: number, playing: boolean): void {
-    const { store, frames } = this.src;
-    if (!playing || !store.settings.auto || frames.lastMs === 0) return;
+    const frames = this.src?.frames;
+    if (!frames || !playing || !this.store.settings.auto || frames.lastMs === 0) return;
     this.act(this.auto.frame(now, frames.lastMs, scriptMs));
   }
 
   private act(step: AutoStep): void {
-    const { store, notice } = this.src;
-    if (step === null) return;
+    const { store } = this, notice = this.src?.notice;
+    if (step === null || !notice) return;
     if (step === 'suggest-drawing' || step === 'suggest-script') {
       if (this.suggest(step === 'suggest-drawing')) notice('The game is still running slowly. Press Esc for a suggestion.');
       return;
@@ -97,7 +103,7 @@ export class QualityPanel {
    *  (2026-11-08, `scripts/frame-bench.mjs`): when drawing is the limit smooth edges cost more than distance does;
    *  when the script is the limit only a shorter distance helps. False when there is nothing to offer. */
   private suggest(drawing: boolean): boolean {
-    const { store } = this.src;
+    const { store } = this;
     const shorter = [...RADII].reverse().find((r) => r < store.settings.radius);
     if (drawing && store.settings.antialias) {
       this.offer('Turning off smooth edges would ease the load, but edges will look more jagged. It applies the next time you load the game.', 'Turn them off', () => store.set('antialias', false));
@@ -123,7 +129,8 @@ export class QualityPanel {
   }
 
   private apply(): void {
-    const { store, game, renderer } = this.src;
+    if (!this.src) return;
+    const { store } = this, { game, renderer } = this.src;
     renderer.setScale(store.settings.scale / 100);
     renderer.setGlow(store.settings.glow);
     renderer.setShadows(store.settings.shadows);

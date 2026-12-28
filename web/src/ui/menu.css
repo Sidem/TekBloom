@@ -1,5 +1,5 @@
-/* Launcher and pause menu (index.html #menu, ui/menu.ts): the frame, the side column (brand, Play, loading,
-   world, page buttons, links) and the page area; the clear backdrop while settings show; the narrow layout;
+/* The pause menu, whose pages the title screen shares (index.html #menu, ui/menu.ts): the frame, the side column (brand,
+   Resume, quit, world, page buttons, links) and the page area; what shows only in a world or only on the title screen; the clear backdrop while settings show; the narrow layout;
    the "click to keep playing" hint shown after Escape closes a panel. Page contents: menu-pages.css. */
 
 #resume-hint {
@@ -24,6 +24,16 @@
   background: radial-gradient(ellipse at center, rgba(10, 12, 18, 0.52), rgba(10, 12, 18, 0.82));
 }
 
+/* On the title screen (ui/title.ts) the pages show over it, without what needs a running world. */
+#menu.at-title {
+  z-index: 21;
+}
+
+#menu.at-title .in-game,
+#menu:not(.at-title) .title-only {
+  display: none;
+}
+
 #menu .panel {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
@@ -41,9 +51,9 @@
 .menu-side {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 13px;
   min-height: 0;
-  padding: 26px 18px 18px;
+  padding: 22px 18px 16px;
   overflow-y: auto;
   background: rgba(0, 0, 0, 0.22);
   border-right: 1px solid var(--panel-border);
@@ -83,7 +93,7 @@
   font: 700 17px var(--font);
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(250, 149, 73, 0.25);
-  transition: filter 0.15s, opacity 0.15s;
+  transition: filter 0.15s;
 }
 
 #play:hover:not(:disabled) {
@@ -93,39 +103,17 @@
 #play:disabled {
   opacity: 0.45;
   box-shadow: none;
-  cursor: progress;
+  cursor: default;
 }
 
-.loading {
-  display: grid;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.loading .bar {
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-
-#menu.ready .loading .bar,
-#loading-text:empty {
-  display: none;
-}
 .menu-warning {
   margin: 0;
   font-size: 12px;
   color: var(--accent);
 }
 
-#loading-fill {
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  transform: scaleX(0);
-  transition: transform 0.2s;
+.menu-warning:empty {
+  display: none;
 }
 
 .world-info {
@@ -150,7 +138,7 @@
 
 .menu-nav button {
   position: relative;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border: none;
   border-radius: 8px;
   background: none;

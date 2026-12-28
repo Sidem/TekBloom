@@ -1,0 +1,38 @@
+// What the page has before any world and keeps while one is played: the menu, the loading screen, the sound system, and the
+// settings that belong to the browser, with their panels on the menu's pages. start.ts builds it once; the title screen and
+// the game (main.ts) share it. A setting that works without a world gets its panel here, one that needs `game` in main.ts.
+
+import { SoundSystem } from './audio/sound';
+import { ComfortStore } from './comfort/settings';
+import { DEFAULT_RADIUS, QualityStore } from './render/quality';
+import { SkyStore } from './render/sky/settings';
+import { WorldStore } from './save/store';
+import { ComfortPanel } from './ui/comfort';
+import { Loader } from './ui/loader';
+import { Menu } from './ui/menu';
+import { QualityPanel } from './ui/quality';
+import { SkyPanel } from './ui/sky';
+import { SoundPanel } from './ui/sound-panel';
+
+export type Shell = Awaited<ReturnType<typeof makeShell>>;
+
+export async function makeShell(params: URLSearchParams) {
+  const loader = new Loader();
+  const menu = new Menu();
+  // A development review world (`?preview`) uses the real controls without reading or overwriting saved worlds.
+  const preview = import.meta.env.DEV && params.has('preview');
+  const store = preview ? null : await WorldStore.open().catch(() => null);
+  const rd = Number.parseInt(params.get('rd') ?? '', 10);
+  const quality = new QualityStore(params.has('rd') ? Math.min(24, Math.max(2, Number.isFinite(rd) ? rd : DEFAULT_RADIUS)) : null);
+  const comfort = new ComfortStore(), sky = new SkyStore(), sound = new SoundSystem();
+
+  const comfortPanel = new ComfortPanel(comfort), qualityPanel = new QualityPanel(quality);
+  const fill = (id: string, el: HTMLElement) => document.getElementById(id)!.append(el);
+  fill('menu-camera', comfortPanel.view);
+  fill('comfort', comfortPanel.screen);
+  fill('sky-settings', new SkyPanel(sky).el);
+  fill('quality-settings', qualityPanel.el);
+  fill('quality-suggestion', qualityPanel.suggestion);
+  fill('sound-panel', new SoundPanel(sound).el);
+  return { params, loader, menu, preview, store, quality, qualityPanel, comfort, sky, sound };
+}

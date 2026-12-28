@@ -127,7 +127,7 @@ impl Game {
     pub(crate) fn from_save(bytes: &[u8], view_radius: u32) -> Result<Game, String> {
         let mut r = ByteReader::new(bytes);
         if r.bytes(MAGIC.len()) != Some(MAGIC) {
-            return Err("This is not an TekBloom world file.".into());
+            return Err("This is not a TekBloom world file.".into());
         }
         let (Some(version), Some(worldgen)) = (r.u32(), r.u32()) else { return Err(DAMAGED.into()) };
         if version > SAVE_VERSION || worldgen > WORLDGEN_VERSION {

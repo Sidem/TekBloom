@@ -1,6 +1,6 @@
 /* Page basics shared by every panel: theme variables, reset, the game canvas, focus rings, and
    the shared .hidden, .secondary-btn and .close-btn classes, and the dialog box (.mp-backdrop, .mp). Imported first,
-   by main.ts. */
+   by start.ts. */
 
 :root {
   --accent: #fa9549;

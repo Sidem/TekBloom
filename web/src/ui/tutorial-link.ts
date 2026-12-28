@@ -1,12 +1,13 @@
-// The button under Play that leads into the tutorial world and out of it (engine `tutorial.rs`): "Play the tutorial" for a
+// The button under Resume that leads into the tutorial world and out of it (engine `tutorial.rs`): "Play the tutorial" for a
 // new player (it glows), gone once it was finished or a world of their own is saved (the Worlds page keeps a small
 // "Tutorial" button), and in the tutorial "Start my own world", which opens the player's
-// latest other world or a new one. Whether it was finished is kept per browser; a finished tutorial asked for again (from
-// the world list) starts over in a new world. Switching saves and reloads, like the world list (`save/session.ts`).
+// latest other world or a new one. Whether it was finished is kept per browser. Every tutorial button starts a new tutorial
+// world from the beginning; one under way goes on from Continue or the world list. Switching saves and reloads, like the
+// world list (`save/session.ts`).
 
 import './tutorial-link.css';
 import { FIRST_SEED, message, type Session, switchTo } from '../save/session';
-import { newTutorial, newWorld, TUTORIAL_EDITION, type WorldMeta, type WorldStore } from '../save/store';
+import { newTutorial, newWorld, type WorldMeta, type WorldStore } from '../save/store';
 import type { Game } from '../wasm/engine.js';
 import { button } from './dom';
 
@@ -22,7 +23,6 @@ export class TutorialLink {
     say: (text: string) => void,
   ) {
     const inside = game.is_tutorial();
-    document.getElementById('menu')!.classList.toggle('in-tutorial', inside); // its own first steps (index.html)
     this.el = button('secondary-btn tutorial-link', inside ? 'Start my own world' : 'Play the tutorial', () => {
       this.el.disabled = true;
       this.go(inside).catch((err: unknown) => {
@@ -47,18 +47,12 @@ export class TutorialLink {
   }
 
   private async go(out: boolean): Promise<void> {
-    await switchTo(this.store, this.session, out ? await this.ownWorld() : await tutorialWorld(this.store));
+    await switchTo(this.store, this.session, out ? await this.ownWorld() : newTutorial());
   }
 
   private async ownWorld(): Promise<WorldMeta> {
     return (await this.store.list()).find((w) => !w.tutorial) ?? newWorld('My world', FIRST_SEED);
   }
-}
-
-/** The tutorial to open: the one under way, or a new one after it was finished or its lessons changed. */
-export async function tutorialWorld(store: WorldStore): Promise<WorldMeta> {
-  const under = tutorialDone() ? undefined : (await store.list()).find((w) => w.edition === TUTORIAL_EDITION);
-  return under ?? newTutorial();
 }
 
 // Storage can be unavailable (private windows, blocked site data); the button then stays.

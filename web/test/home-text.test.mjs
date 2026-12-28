@@ -3,8 +3,8 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GREETINGS, greeting } from '../src/ui/greetings.ts';
-import { playTimeText, researchProgress, waitingText } from '../src/ui/home-text.ts';
+import { greeting, PAUSED } from '../src/ui/greetings.ts';
+import { lastPlayedText, playTimeText, researchProgress, waitingText } from '../src/ui/home-text.ts';
 import { tipParts } from '../src/ui/tip-text.ts';
 
 test('time played reads in the two units that matter', () => {
@@ -26,18 +26,22 @@ test('research progress counts units, or says the level of an endless tech', () 
   assert.equal(waitingText(4), '4 more waiting');
 });
 
-test('each greeting has a title and lead lines; the plain line comes first and a random number picks one', () => {
-  for (const [kind, { title, leads }] of Object.entries(GREETINGS)) {
-    assert.ok(title, kind);
-    assert.equal(new Set(leads).size, leads.length, `${kind}: no repeated line`);
-  }
-  assert.deepEqual(greeting('first'), ['Welcome to TekBloom', '']);
-  assert.equal(greeting('paused', 0)[1], 'Take your time. Press Esc or Resume when you are ready.');
-  const last = GREETINGS.back.leads.at(-1);
-  assert.equal(greeting('back', 0.999999)[1], last);
-  assert.equal(greeting('back', 1)[1], last, 'never past the end');
-  const seen = new Set(Array.from({ length: 40 }, (_, i) => greeting('paused', i / 40)[1]));
-  assert.equal(seen.size, GREETINGS.paused.leads.length, 'every line can come up');
+test('last played counts calendar days, then gives the date', () => {
+  const now = new Date(2026, 11, 28, 0, 30).getTime(), hour = 3_600_000;
+  assert.equal(lastPlayedText(now, now), 'today');
+  assert.equal(lastPlayedText(now - hour, now), 'yesterday', 'an hour ago, but before midnight');
+  assert.equal(lastPlayedText(now - 5 * 24 * hour, now), '5 days ago');
+  assert.match(lastPlayedText(new Date(2026, 2, 3).getTime(), now), /2026/);
+  assert.equal(lastPlayedText(now + 48 * hour, now), 'today', 'a clock set back');
+});
+
+test('the pause greeting: the plain line comes first and a random number picks one', () => {
+  assert.equal(new Set(PAUSED).size, PAUSED.length, 'no repeated line');
+  assert.equal(greeting(0), 'Take your time. Press Esc or Resume when you are ready.');
+  assert.equal(greeting(0.999999), PAUSED.at(-1));
+  assert.equal(greeting(1), PAUSED.at(-1), 'never past the end');
+  const seen = new Set(Array.from({ length: 40 }, (_, i) => greeting(i / 40)));
+  assert.equal(seen.size, PAUSED.length, 'every line can come up');
 });
 
 test('a short lead-in before a colon is the title; anything else is all body', () => {

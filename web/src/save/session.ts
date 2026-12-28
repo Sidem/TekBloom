@@ -1,11 +1,11 @@
-// The world being played: `openWorld` picks and loads it at startup, `Session` autosaves it, and
-// `switchTo` changes worlds. Autosaves run every minute and when the menu opens (gzipped), and when the
+// The world being played: `openWorld` loads the one picked (on the title screen or by the address, launch.ts), `Session`
+// autosaves it, and `switchTo` changes worlds. Autosaves run every minute and when the menu opens (gzipped), and when the
 // tab is hidden or closed (raw, since there may be no time to compress). A co-op client never saves: the
 // world is the host's. Each save also stores the player's notes: the prospected deposits and map pins
 // in the world's record, and the explored map (only when it changed) in its own slot; a session restores them, and an
-// exported file carries them (export.ts). Switching worlds saves, marks the other world as the latest and reloads the page
-// (without co-op parameters: `soloUrl`), which is simpler and leaner than swapping engines in place
-// (wasm memory never shrinks).
+// exported file carries them (export.ts). Switching worlds saves and reloads the page with `?play=<id>`, which is
+// simpler and leaner than swapping engines in place (wasm memory never shrinks). Quitting reloads it without (`soloUrl`),
+// which shows the title screen.
 
 import { Game } from '../wasm/engine.js';
 import type { Pins } from '../ui/pins';
@@ -21,26 +21,31 @@ export const FIRST_SEED = 1337;
 export interface Opened {
   game: Game;
   meta: WorldMeta;
-  /** True when the world came from a save (the menu offers "Continue"). */
+  /** True when the world came from a save. */
   restored: boolean;
   /** Something the player should know, such as the backup having been used. */
   notice: string;
 }
 
-/** Opens the most recently played world, or a new one for `?seed=` or when there are none. Throws a
- * message a player can read when the world can't be loaded; the menu then offers the others. Without
- * storage (`store` null: the browser refused it) the world is new and can't be saved. */
-export async function openWorld(store: WorldStore | null, seed: number | null, viewRadius: number): Promise<Opened> {
+/** The world for `?seed=`, or a first one. Without storage (`store` null: the browser refused it) its name says so. */
+export function firstWorld(store: WorldStore | null, seed: number | null): WorldMeta {
+  if (!store) return newWorld('Unsaved world', seed ?? FIRST_SEED);
+  return newWorld(seed === null ? 'My world' : `Seed ${seed}`, seed ?? FIRST_SEED);
+}
+
+/** Opens `meta`, new or saved, and makes it the latest world. Throws a message a player can read when it can't be
+ * loaded; the title screen then offers the others. Without storage it can't be saved. */
+export async function openWorld(store: WorldStore | null, meta: WorldMeta, viewRadius: number): Promise<Opened> {
   if (!store) {
     const notice = "This browser doesn't let the game store data, so this world won't be saved.";
-    const meta = newWorld('Unsaved world', seed ?? FIRST_SEED);
     return { game: freshGame(meta, viewRadius), meta, restored: false, notice };
   }
-  let meta = seed === null ? (await store.list())[0] : undefined;
-  if (!meta) {
-    meta = newWorld(seed === null ? 'My world' : `Seed ${seed}`, seed ?? FIRST_SEED);
-    await store.put(meta);
-  }
+  const opened = await openStored(store, meta, viewRadius);
+  await store.put({ ...meta, updated: latestStamp(await store.list()) });
+  return opened;
+}
+
+async function openStored(store: WorldStore, meta: WorldMeta, viewRadius: number): Promise<Opened> {
   if (meta.slot === null) return { game: freshGame(meta, viewRadius), meta, restored: false, notice: '' };
   try {
     return { game: await load(store, meta, meta.slot, viewRadius), meta, restored: true, notice: '' };
@@ -177,18 +182,19 @@ export class Session {
   }
 }
 
-/** Opens another world (new or saved): saves the current one, marks that one as the latest and reloads
- * the page, which then opens it. */
+/** Opens another world (new or saved) from a running one: saves this one and reloads the page into that one. */
 export async function switchTo(store: WorldStore, session: Session | null, meta: WorldMeta): Promise<void> {
   await session?.finish();
   await store.put({ ...meta, updated: latestStamp(await store.list()) });
-  location.assign(soloUrl());
+  const url = new URL(soloUrl());
+  url.searchParams.set('play', meta.id);
+  location.assign(url);
 }
 
-/** This page's address without the co-op parameters, so loading it plays the latest world alone. */
+/** This page's address without what opens a world straight away, so loading it shows the title screen. */
 export function soloUrl(): string {
   const url = new URL(location.href);
-  for (const name of ['host', 'join', 'relay']) url.searchParams.delete(name);
+  for (const name of ['host', 'join', 'relay', 'play', 'seed']) url.searchParams.delete(name);
   return url.href;
 }
 
