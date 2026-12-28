@@ -53,7 +53,7 @@ export function newWorld(name: string, seed: number, creative = false): WorldMet
 
 /** A new tutorial world (the first or the advanced one), at its first lesson. */
 export function newTutorial(advanced = false): WorldMeta {
-  return { ...newWorld(advanced ? 'Advanced tutorial' : 'Tutorial', 0), tutorial: true, advanced };
+  return { ...newWorld(advanced ? 'Advanced' : 'Basics', 0), tutorial: true, advanced };
 }
 
 export class WorldStore {

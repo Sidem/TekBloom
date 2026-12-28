@@ -1,4 +1,4 @@
-/* The two tutorials to choose from (ui/tutorials.ts), on the title screen and on the Worlds page. */
+/* The tutorials to choose from (ui/tutorials.ts), on the title screen and on the Worlds page, and the tag behind their names. */
 
 .tutorials {
   display: flex;
@@ -24,7 +24,6 @@
 .tutorial-choice strong {
   display: flex;
   align-items: center;
-  gap: 9px;
   font-size: 17px;
 }
 
@@ -33,7 +32,8 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-.tutorial-optional {
+.tutorial-tag {
+  margin-left: 8px;
   padding: 1px 8px;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.14);

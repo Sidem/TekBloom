@@ -108,7 +108,7 @@ export class Title {
       ];
     }
     return [
-      main('Continue', last.name, () => this.pick(last), `${playTimeText(last.playTime)} · ${lastPlayedText(last.updated)}`),
+      main('Continue', last.name, () => this.pick(last), `${last.tutorial ? 'Tutorial · ' : ''}${playTimeText(last.playTime)} · ${lastPlayedText(last.updated)}`),
       entry('New world', () => {
         this.page('worlds');
         this.worlds?.startNew();

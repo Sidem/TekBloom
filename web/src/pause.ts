@@ -45,7 +45,7 @@ export function wirePause(parts: PauseParts): { pause: () => void; enter: () => 
   const showWorldInfo = () => {
     const range = viewRadius() === DEFAULT_RADIUS ? '' : ` · render distance ${viewRadius()}`;
     const time = `Day ${game.day_number()}, ${clock(game.time_of_day())}`;
-    const seed = meta.tutorial ? '' : ` · seed ${meta.seed}`;
+    const seed = meta.tutorial ? ' · tutorial' : ` · seed ${meta.seed}`;
     menu.world(meta.name, `${time}${seed}${terrain}${range}`);
   };
   const resumeHint = document.getElementById('resume-hint')!;

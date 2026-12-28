@@ -8,7 +8,7 @@ import { exportWorld, importWorld } from '../save/export';
 import { message, type Session, switchTo } from '../save/session';
 import { newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
 import { button, h } from './dom';
-import { tutorialChoices } from './tutorials';
+import { tutorialChoices, tutorialTag } from './tutorials';
 
 export class WorldsPanel {
   readonly el = h('section', 'worlds');
@@ -94,7 +94,9 @@ export class WorldsPanel {
     const current = w.id === this.session?.meta.id;
     const li = h('li', current ? 'world current' : 'world');
     const text = h('div', 'world-text');
-    text.append(h('span', 'world-name', w.name), h('span', 'world-meta', describe(w)));
+    const name = h('span', 'world-name', w.name);
+    if (w.tutorial) name.append(tutorialTag());
+    text.append(name, h('span', 'world-meta', describe(w)));
     li.append(text);
     if (current) li.append(h('span', 'world-playing', 'Playing'));
     else li.append(button('secondary-btn', 'Play', () => this.run(() => this.open(w))));
@@ -140,8 +142,8 @@ export class WorldsPanel {
 /** "creative · seed 1337 · 12 min played · 25 Sep 2026, 14:03" (the time it was last saved or opened). */
 function describe(w: WorldMeta): string {
   const when = new Date(w.updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  const what = w.tutorial ? (w.advanced ? 'advanced tutorial' : 'tutorial') : `${w.creative ? 'creative · ' : ''}seed ${w.seed}`;
-  return `${what} · ${w.slot === null ? 'new' : `${duration(w.playTime)} played`} · ${when}`;
+  const what = w.tutorial ? '' : `${w.creative ? 'creative · ' : ''}seed ${w.seed} · `;
+  return `${what}${w.slot === null ? 'new' : `${duration(w.playTime)} played`} · ${when}`;
 }
 
 function duration(seconds: number): string {

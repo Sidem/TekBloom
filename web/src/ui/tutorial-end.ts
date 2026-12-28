@@ -11,6 +11,7 @@ import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
 import { keyLabels } from './keyboard-layout';
 import { rememberDone } from './tutorial-link';
+import { tutorialTag } from './tutorials';
 
 /** The screens the advanced tutorial taught, by the key (`KeyboardEvent.code`) that opens each. */
 const SCREENS = [
@@ -26,7 +27,7 @@ export class TutorialEnd {
   onClose: (resume: boolean) => void = () => {};
   private readonly el = h('div', 'tutorial-end hidden');
   private readonly start = button('te-start', 'Start a new world', () => this.go(newOwnWorld));
-  private readonly more = button('secondary-btn', 'Advanced tutorial', () => this.go(async () => newTutorial(true)));
+  private readonly more = button('secondary-btn', 'Advanced', () => this.go(async () => newTutorial(true)));
   private readonly back = button('secondary-btn hidden', '', () => this.go(playedWorld));
   private readonly note = h('p', 'te-note');
 
@@ -43,6 +44,7 @@ export class TutorialEnd {
       e.preventDefault();
       this.close(false);
     });
+    this.more.append(tutorialTag());
     document.body.append(this.el);
   }
 
@@ -84,7 +86,7 @@ export class TutorialEnd {
     this.note.textContent = advanced
       ? 'These keys work in every world.'
       : 'Coal, iron and copper lie near the start of every world. If you like, the advanced tutorial goes on with research, power, the map and blueprints.';
-    const title = advanced ? 'Advanced tutorial complete!' : 'Tutorial complete!';
+    const title = advanced ? 'Advanced tutorial complete!' : 'Basics tutorial complete!';
     this.el.replaceChildren(h('h2', '', title), tools, ...(advanced ? [keys] : []), this.note, buttons);
     this.el.classList.remove('hidden');
     this.start.focus();
