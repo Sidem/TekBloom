@@ -1,20 +1,32 @@
 // The end of the tutorial: after the camera's flight over the ores (engine `glance/tour.rs`) this card says it is done, shows
-// what the player can build now, and starts a world of their own. The view stays up over the yard behind it. "Stay and
+// what the player can build now, and starts a world of their own or the advanced tutorial (whose own card shows the keys of the
+// screens it taught, too). The view stays up over the yard behind it. "Stay and
 // build" (or Escape) brings the camera back to the player. It opens once, right after the last lesson; later the button
 // under Play does the same (tutorial-link.ts). It frees the mouse like any panel (listed in main.ts).
 
 import './tutorial-end.css';
 import { FIRST_SEED, message, type Session, switchTo } from '../save/session';
-import { newWorld, type WorldMeta, type WorldStore } from '../save/store';
+import { newTutorial, newWorld, type WorldMeta, type WorldStore } from '../save/store';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
+import { keyLabels } from './keyboard-layout';
 import { rememberDone } from './tutorial-link';
+
+/** The screens the advanced tutorial taught, by the key (`KeyboardEvent.code`) that opens each. */
+const SCREENS = [
+  ['KeyT', 'Research'],
+  ['KeyP', 'Power and machines'],
+  ['KeyM', 'Map'],
+  ['KeyB', 'Ghost mode'],
+  ['KeyL', 'Blueprints'],
+];
 
 export class TutorialEnd {
   /** Called after the screen closes. `resume` is true when play should continue. */
   onClose: (resume: boolean) => void = () => {};
   private readonly el = h('div', 'tutorial-end hidden');
   private readonly start = button('te-start', 'Start a new world', () => this.go(newOwnWorld));
+  private readonly more = button('secondary-btn', 'Advanced tutorial', () => this.go(async () => newTutorial(true)));
   private readonly back = button('secondary-btn hidden', '', () => this.go(playedWorld));
   private readonly note = h('p', 'te-note');
 
@@ -59,11 +71,21 @@ export class TutorialEnd {
       tool.append(icon, h('span', 'te-check', '✓'));
       tools.append(tool);
     }
+    const advanced = this.game.is_advanced_tutorial();
+    const keys = h('div', 'te-keys');
+    for (const [code, name] of advanced ? SCREENS : []) {
+      const key = h('div', 'te-key');
+      key.append(h('span', 'hint-cap', keyLabels.label(code)), h('span', '', name));
+      keys.append(key);
+    }
     const buttons = h('div', 'te-buttons');
-    if (this.session) buttons.append(this.start, this.back);
+    if (this.session) buttons.append(this.start, ...(advanced ? [] : [this.more]), this.back);
     buttons.append(button('secondary-btn', 'Stay and build here', () => this.close(true)));
-    this.note.textContent = 'Coal, iron and copper lie near the start of every world. What will you build?';
-    this.el.replaceChildren(h('h2', '', 'Tutorial complete!'), tools, this.note, buttons);
+    this.note.textContent = advanced
+      ? 'These keys work in every world.'
+      : 'Coal, iron and copper lie near the start of every world. If you like, the advanced tutorial goes on with research, power, the map and blueprints.';
+    const title = advanced ? 'Advanced tutorial complete!' : 'Tutorial complete!';
+    this.el.replaceChildren(h('h2', '', title), tools, ...(advanced ? [keys] : []), this.note, buttons);
     this.el.classList.remove('hidden');
     this.start.focus();
     if (this.store) playedWorld(this.store).then((w) => this.offerBack(w)).catch(() => {});
@@ -84,11 +106,11 @@ export class TutorialEnd {
   private go(pick: (store: WorldStore) => Promise<WorldMeta | undefined>): void {
     const { store, session } = this;
     if (!store || !session) return;
-    this.start.disabled = this.back.disabled = true;
+    this.start.disabled = this.more.disabled = this.back.disabled = true;
     pick(store)
       .then((world) => world && switchTo(store, session, world))
       .catch((err: unknown) => {
-        this.start.disabled = this.back.disabled = false;
+        this.start.disabled = this.more.disabled = this.back.disabled = false;
         this.note.textContent = message(err);
       });
   }

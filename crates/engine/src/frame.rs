@@ -257,6 +257,7 @@ impl Game {
         self.analytics.record(&self.sim.factory);
         self.watch_stalls();
         self.watch_needs();
+        self.watch_lesson();
     }
 
     /// How many times as fast the world runs here: the console's speed, or while every player rests the rest speed

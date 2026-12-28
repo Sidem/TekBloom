@@ -6,8 +6,9 @@
 import './worlds.css';
 import { exportWorld, importWorld } from '../save/export';
 import { message, type Session, switchTo } from '../save/session';
-import { newTutorial, newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
+import { newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
 import { button, h } from './dom';
+import { tutorialChoices } from './tutorials';
 
 export class WorldsPanel {
   readonly el = h('section', 'worlds');
@@ -19,6 +20,7 @@ export class WorldsPanel {
   /** Normal or creative; fixed for the life of the world. */
   private readonly modeInput = h('select');
   private readonly file = h('input');
+  private readonly tutorials = tutorialChoices((world) => this.run(() => this.open(world)));
 
   /** `session` is the world being played, or null on the title screen, where `pick` opens a world. */
   constructor(
@@ -32,9 +34,10 @@ export class WorldsPanel {
     head.append(
       h('h2', '', 'Worlds'),
       button('secondary-btn', 'New world', () => this.startNew()),
-      button('secondary-btn', 'Tutorial', () => this.run(() => this.open(newTutorial()))),
+      button('secondary-btn', 'Tutorials', () => this.tutorials.classList.toggle('hidden')),
       button('secondary-btn', 'Import', () => this.file.click()),
     );
+    this.tutorials.classList.add('hidden');
     this.nameInput.placeholder = 'Name';
     this.nameInput.maxLength = 40;
     this.seedInput.placeholder = 'Seed (optional)';
@@ -65,7 +68,7 @@ export class WorldsPanel {
       this.file.value = '';
       if (file) this.run(() => this.import(file));
     });
-    this.el.append(head, this.form, ...(upgradeCard ? [upgradeCard] : []), this.list, this.status, this.file);
+    this.el.append(head, this.form, this.tutorials, ...(upgradeCard ? [upgradeCard] : []), this.list, this.status, this.file);
     if (session) session.onError = (text) => this.say(text);
     this.say(notice);
     this.run(() => this.refresh());
@@ -137,7 +140,7 @@ export class WorldsPanel {
 /** "creative · seed 1337 · 12 min played · 25 Sep 2026, 14:03" (the time it was last saved or opened). */
 function describe(w: WorldMeta): string {
   const when = new Date(w.updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  const what = w.tutorial ? 'tutorial' : `${w.creative ? 'creative · ' : ''}seed ${w.seed}`;
+  const what = w.tutorial ? (w.advanced ? 'advanced tutorial' : 'tutorial') : `${w.creative ? 'creative · ' : ''}seed ${w.seed}`;
   return `${what} · ${w.slot === null ? 'new' : `${duration(w.playTime)} played`} · ${when}`;
 }
 

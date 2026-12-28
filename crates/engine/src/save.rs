@@ -81,7 +81,9 @@ pub mod notes;
 /// (`settlements/state.rs`).
 /// 131 = how long the first day waited and how far it got end the core (`sim/first_day.rs`; older worlds have none), in a
 /// tutorial world followed by where its yard lies and the lessons done (`tutorial.rs`, `Mode::Tutorial`), and when each milestone was reached on the play clock follows `play_ticks` (older saves keep their world ticks).
-pub const SAVE_VERSION: u32 = 131;
+/// 132 = a tutorial world also saves which course it is and what the player was seen doing (`tutorial/facts.rs`; older ones
+/// are the first course).
+pub const SAVE_VERSION: u32 = 132;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

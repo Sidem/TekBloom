@@ -1,6 +1,6 @@
 // The button under Resume that leads into the tutorial world and out of it (engine `tutorial.rs`): "Play the tutorial" for a
-// new player (it glows), gone once it was finished or a world of their own is saved (the Worlds page keeps a small
-// "Tutorial" button), and in the tutorial "Start my own world", which opens the player's
+// new player (it glows), gone once it was finished or a world of their own is saved (the Worlds page keeps
+// "Tutorials"), and in the tutorial "Start my own world", which opens the player's
 // latest other world or a new one. Whether it was finished is kept per browser. Every tutorial button starts a new tutorial
 // world from the beginning; one under way goes on from Continue or the world list. Switching saves and reloads, like the
 // world list (`save/session.ts`).

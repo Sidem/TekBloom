@@ -45,6 +45,7 @@ export async function importWorld(store: WorldStore, bytes: Uint8Array, name: st
     const meta: WorldMeta = {
       ...newWorld(name, game.seed(), game.is_creative()),
       tutorial: game.is_tutorial(),
+      advanced: game.is_advanced_tutorial(),
       playTime: game.play_seconds(),
       slot: 0,
       marks: Array.from(game.known_deposits()),

@@ -1,14 +1,15 @@
 //! The tutorial world (`TUTORIAL-WORLD`, docs/specs/beginner.md): a walled yard of lessons in a row, each a small unfinished
-//! piece of factory with a box of parts, behind a glass gate that opens when the lesson before it works.
+//! piece of factory with a box of parts, behind a glass gate that opens when the lesson before it works. There are two
+//! courses, each a world of its own: the first steps, and the advanced one (research and the screens).
 //!
-//! - `lessons.rs`: the lessons as data (a drawn map, what the boxes hold, the tasks and their words). `guide.rs`: what the
-//!   tip card, the floating prompt, the outlines and the ring show for the task at hand. `yard.rs`: builds it. This file:
-//!   progress and what is given again.
+//! - `lessons.rs`, `advanced.rs`: the lessons as data (a drawn map, what the boxes hold, the tasks and their words).
+//!   `guide.rs`: what the tip card, the floating prompt, the outlines and the ring show for the task at hand. `facts.rs`:
+//!   what only the player's hands and screens tell. `yard.rs`: builds it. This file: progress and what is given again.
 //! - The world is `Mode::Tutorial`, always the same `SEED` under a pinned generator `VERSION`, so the mining lesson can lie
 //!   on that world's own starter iron (a miner needs a real deposit). Nothing leads from it into another world.
 //!
-//! Core state (`Sim::tutorial`, saved with the mode): where the yard lies and how many lessons are done; it never goes
-//! back. The task at hand is not state: it is read from what stands and what the players hold, so doing things in another
+//! Core state (`Sim::tutorial`, saved with the mode): which course, where the yard lies, how many lessons are done and
+//! the facts seen; it never goes back. The task at hand is not state: it is read from what stands and what the players hold, so doing things in another
 //! order, or taking them apart again, always shows the right next step.
 //!
 //! Nobody can get stuck: until the last lesson is done what the yard came with can't be broken or turned (`yard_keeps`),
@@ -25,10 +26,14 @@ use crate::recipes::{burn_time, MACHINE_RECIPES, RECIPES};
 use crate::sim::Sim;
 use crate::worldgen::WorldGen;
 
+mod advanced;
+mod facts;
 mod guide;
 mod lessons;
 mod yard;
-pub(crate) use lessons::{Goal, Lesson, Task, LESSONS};
+pub use facts::Fact;
+pub(crate) use facts::Watch;
+pub(crate) use lessons::{Goal, Lesson, Task};
 
 pub(crate) const SEED: u32 = 1337;
 pub(crate) const VERSION: u32 = 17;
@@ -42,8 +47,12 @@ const CLEAR: i32 = 16;
 const FILL: i32 = 6;
 /// The gate reaches this far to both sides of the middle.
 const GATE: i32 = 1;
-/// The lesson whose ore (`m` on its map) lies on the starter iron.
-const MINING: usize = 2;
+/// The courses; `Tutorial::course` counts them.
+const COURSES: [&[Lesson]; 2] = [&lessons::LESSONS, &advanced::ADVANCED];
+/// The advanced one.
+pub(crate) const ADVANCED: u8 = 1;
+/// The mark that lies on the world's starter iron: open ore to mine, or hidden to be found.
+const ON_IRON: [char; 2] = ['m', 'i'];
 /// How often (ticks) the core looks whether the lesson is done.
 const LOOK: u64 = 15;
 /// How many ticks the evening of the last lesson moves on in one, until it is dark: the light goes in seconds.
@@ -54,7 +63,7 @@ const DUSK_RESERVE: u64 = DAY_TICKS / 4;
 const LIT: u32 = 8;
 
 /// The marks of what stands in a lesson from the start (`lessons.rs`).
-const GIVEN: &str = "SXOUKFCGPB^>v<";
+const GIVEN: &str = "SXOUKFECGPB^>v<";
 /// A line's source box is filled again while it runs or while fewer than this many of its item lie in the box at the end:
 /// ore flows past from the start without ever filling that box up.
 const CROWDED: u32 = 40;
@@ -69,6 +78,10 @@ pub struct Tutorial {
     dir: u8,
     /// Lessons done: the index of the one at hand.
     pub(crate) done: u8,
+    /// Which of the `COURSES`.
+    pub(crate) course: u8,
+    /// The facts seen, a bit each (`facts.rs`).
+    seen: u16,
 }
 
 impl Tutorial {
@@ -76,16 +89,30 @@ impl Tutorial {
         w.ivec3(self.origin);
         w.u8(self.dir);
         w.u8(self.done);
+        w.u8(self.course);
+        w.u16(self.seen);
     }
 
     pub(crate) fn read_state(r: &mut ByteReader) -> Option<Tutorial> {
-        let t = Tutorial { origin: r.ivec3()?, dir: r.u8()?, done: r.u8()? };
-        (t.dir < 4 && usize::from(t.done) <= LESSONS.len()).then_some(t)
+        let (origin, dir, done) = (r.ivec3()?, r.u8()?, r.u8()?);
+        let (course, seen) = if r.version >= 132 { (r.u8()?, r.u16()?) } else { (0, 0) };
+        let lessons = COURSES.get(usize::from(course))?;
+        (dir < 4 && usize::from(done) <= lessons.len()).then_some(Tutorial { origin, dir, done, course, seen })
+    }
+
+    /// The lessons of its course.
+    pub(crate) fn lessons(&self) -> &'static [Lesson] {
+        COURSES[usize::from(self.course)]
+    }
+
+    /// How far the yard runs.
+    fn long(&self) -> i32 {
+        self.lessons().len() as i32 * PITCH
     }
 
     /// The lesson at hand, None when all are done.
     pub(crate) fn lesson(&self) -> Option<&'static Lesson> {
-        LESSONS.get(usize::from(self.done))
+        self.lessons().get(usize::from(self.done))
     }
 
     /// The cell `r` to the right, `d` ahead and `y` above the yard's near middle.
@@ -96,7 +123,7 @@ impl Tutorial {
 
     /// The cell that lesson `lesson`'s map marks `mark`, above the ground.
     fn cell_in(&self, lesson: usize, mark: char) -> Option<IVec3> {
-        let (r, d) = LESSONS[lesson].find(mark)?;
+        let (r, d) = self.lessons()[lesson].find(mark)?;
         Some(self.at(r, d + lesson as i32 * PITCH, 1))
     }
 
@@ -126,19 +153,24 @@ impl Tutorial {
         let (fwd, right, rel) = (DIRS[dir], DIRS[(dir + 1) % 4], pos - self.origin);
         let (r, d) = (rel.x * right.x + rel.z * right.z, rel.x * fwd.x + rel.z * fwd.z);
         let side = WIDE / 2 + 1;
-        if r.abs() > side || !(-1..LESSONS.len() as i32 * PITCH).contains(&d) || rel.y > WALL {
+        if r.abs() > side || !(-1..self.long()).contains(&d) || rel.y > WALL {
             return false;
         }
         let (lesson, d) = (d.div_euclid(PITCH), d.rem_euclid(PITCH));
         // The bed's head is the cell ahead of its mark.
         let given = |(mark, mr, md)| mr == r && (GIVEN.contains(mark) && md == d || mark == 'B' && md + 1 == d);
-        rel.y <= 0 || r.abs() == side || d == DEEP || rel.y == 1 && LESSONS[lesson as usize].marks().any(given)
+        // An open gateway is no wall: what the player sets down there must come up again.
+        let open = lesson < i32::from(self.done) && r.abs() <= GATE;
+        rel.y <= 0
+            || r.abs() == side
+            || d == DEEP && !open
+            || rel.y == 1 && self.lessons()[lesson as usize].marks().any(given)
     }
 
     /// How the yard lies: its middle, the way it runs and the way to its right.
     pub(crate) fn lie(&self) -> (Vec3, Vec3, Vec3) {
         let dir = usize::from(self.dir);
-        let middle = self.at(0, LESSONS.len() as i32 * PITCH / 2, 1).as_vec3();
+        let middle = self.at(0, self.long() / 2, 1).as_vec3();
         (middle, DIRS[dir].as_vec3(), DIRS[(dir + 1) % 4].as_vec3())
     }
 
@@ -160,7 +192,7 @@ impl Sim {
         let Some(t) = self.tutorial else { return };
         let Some(lesson) = t.lesson() else { return };
         let look = self.tick.is_multiple_of(LOOK);
-        let last = usize::from(t.done) + 1 == LESSONS.len();
+        let last = usize::from(t.done) + 1 == t.lessons().len();
         if !look && !last {
             return;
         }
@@ -189,14 +221,22 @@ impl Sim {
         self.power_lesson(&next);
     }
 
+    /// The player did `fact`, as a task asked.
+    pub(crate) fn note_fact(&mut self, fact: Fact) {
+        if let Some(t) = &mut self.tutorial {
+            t.seen |= fact.bit();
+        }
+    }
+
     /// Whether what the task needs is neither held nor on its way, so the player can't do it.
     pub(crate) fn short_for(&self, goal: Goal) -> bool {
         let mut players = self.players.iter().flatten();
         match goal {
-            Goal::Craft(item) => {
+            Goal::Craft(item) | Goal::Left(item) => {
                 let recipe = RECIPES.iter().position(|r| r.output == item).unwrap_or(0) as u16;
                 let can = |inv| crate::crafting::plan(inv, &self.factory.research, false, recipe, 1).is_some();
-                !self.being_crafted(goal) && !players.any(|p| can(&p.inventory))
+                let has = |inv: &crate::inventory::Inventory| inv.count(item) > 0;
+                !self.being_crafted(goal) && !players.any(|p| has(&p.inventory) || can(&p.inventory))
             }
             Goal::Fuel(_) => {
                 let burns = |s: &crate::inventory::Stack| s.count > 0 && burn_time(s.item).is_some();
@@ -211,10 +251,13 @@ impl Sim {
     fn restock(&mut self, t: &Tutorial, lesson: &Lesson, goal: Goal) {
         let fetch = matches!(goal, Goal::Hold(item, _) if item.places().is_none());
         let short = fetch || self.short_for(goal);
-        for &(mark, item, n) in lesson.stock {
-            let Some(pos) = t.cell(mark) else { continue };
+        let places =
+            |&(mark, item, n): &(char, ItemId, u32)| t.cells(mark).into_iter().map(move |pos| (mark, pos, item, n));
+        for (mark, pos, item, n) in lesson.stock.iter().flat_map(places) {
             let end = t.cell('O').map_or(0, |end| self.factory.box_count(end, item));
-            let flows = matches!(mark, 'X' | 'K') && (matches!(goal, Goal::Get(..)) || end < CROWDED);
+            // The advanced lessons look at lines at work, for as long as the player looks.
+            let flows =
+                matches!(mark, 'X' | 'K') && (t.course == ADVANCED || matches!(goal, Goal::Get(..)) || end < CROWDED);
             let wanted = flows || short && (item.places().is_none() || burn_time(item).is_some());
             if wanted && self.factory.box_count(pos, item) == 0 {
                 if let Some(slots) = self.factory.box_slots_mut(pos) {
@@ -229,7 +272,7 @@ impl Sim {
         }
     }
 
-    /// The first task of `lesson` still to do. What was only to be fetched or made counts as done once a later task is, or
+    /// The first task of `lesson` still to do. What was only to be fetched, made, fed or taken in the left hand counts as done once a later task is, or
     /// is being crafted: the belts are gone from the pack when they lie in the line, the ingots when the plates are made.
     /// `None` once the line's box holds what it was built for, even if a fire went out since.
     pub(crate) fn task_at_hand(&self, t: &Tutorial, lesson: &'static Lesson) -> Option<usize> {
@@ -238,14 +281,21 @@ impl Sim {
             return None;
         }
         (0..met.len()).find(|&i| {
-            let fetch = matches!(lesson.tasks[i].goal, Goal::Hold(..) | Goal::Craft(_));
-            let later = || (i + 1..met.len()).any(|k| met[k] || self.being_crafted(lesson.tasks[k].goal));
+            let fetch =
+                matches!(lesson.tasks[i].goal, Goal::Hold(..) | Goal::Craft(_) | Goal::Left(_) | Goal::Load(..));
+            let begun = |goal| match goal {
+                Goal::Craft(_) => self.being_crafted(goal),
+                // It lies there, only not yet the right way round.
+                Goal::Run(mark, b, _) => t.cell(mark).is_some_and(|c| self.world.block_anywhere(c) == Some(b)),
+                _ => false,
+            };
+            let later = || (i + 1..met.len()).any(|k| met[k] || begun(lesson.tasks[k].goal));
             !(met[i] || fetch && later())
         })
     }
 
     pub(crate) fn being_crafted(&self, goal: Goal) -> bool {
-        let Goal::Craft(item) = goal else { return false };
+        let (Goal::Craft(item) | Goal::Left(item)) = goal else { return false };
         self.players.iter().flatten().any(|p| p.crafts.orders.iter().any(|o| o.output() == item))
     }
 
@@ -277,7 +327,30 @@ impl Sim {
             Goal::Recipe(mark, item) => f.panel(cell(mark)).is_some_and(|p| p.recipe == Some(recipe_for(item))),
             Goal::Get(mark, item, n) => f.box_count(cell(mark), item) >= n,
             Goal::Sleep => self.quests.has_flag(crate::quests::FLAG_SLEPT),
+            Goal::Do(fact) => t.seen & fact.bit() != 0,
+            Goal::Left(item) => {
+                let left = |p: &crate::sim::PlayerCore| p.inventory.offhand;
+                self.players.iter().flatten().map(left).any(|s| s.count > 0 && s.item == item)
+            }
+            // Chosen counts until it is learned, also while its last pack is worked on.
+            Goal::Study(tech) => f.research.current == Some(tech) || self.learned(tech),
+            Goal::Learn(tech) => self.learned(tech),
+            Goal::Load(mark, item) => {
+                let lab = f.panel(cell(mark));
+                lab.is_some_and(|p| p.progress > 0 || p.slots.iter().any(|s| s.1.count > 0 && s.1.item == item))
+            }
+            Goal::Full(pole) => {
+                let grids = f.power_grids();
+                grids.iter().any(|g| g.key == cell(pole) && g.demand > 0 && g.demand <= g.capacity)
+            }
+            Goal::Another(b) => f.processors().iter().any(|p| p.spec.block == b && !t.is_yard(p.pos)),
         }
+    }
+}
+
+impl Sim {
+    fn learned(&self, tech: u8) -> bool {
+        self.factory.research.state(tech) == crate::research::TechState::Done
     }
 }
 

@@ -1,3 +1,4 @@
+use super::lessons::LESSONS;
 use super::*;
 use crate::action::Action;
 use crate::block::{IRON_ORE, STONE_BRICKS, STORAGE, TORCH};
@@ -28,9 +29,13 @@ fn slot_of(sim: &Sim, item: ItemId) -> u8 {
 
 /// A tutorial world with wires as in the game: only what is clicked together (tests usually wire by reach).
 fn yard() -> Sim {
+    yard_of(0)
+}
+
+fn yard_of(course: u8) -> Sim {
     let mut sim = Sim::with_generator(generator(), 2);
     sim.factory.by_hand = true;
-    sim.build_tutorial();
+    sim.build_tutorial(course);
     sim
 }
 
@@ -85,18 +90,31 @@ fn follow(sim: &mut Sim, t: &Tutorial, goal: Goal) {
                 sim.apply(ME, Action::PlaceBlock { pos, slot, facing: t.facing(way), against: pos - UP });
             }
         }
-        Goal::Get(..) => {}
+        Goal::Get(..) | Goal::Learn(_) | Goal::Full(_) => {}
+        Goal::Do(fact) => sim.apply(ME, Action::TutorialFact(fact)),
+        Goal::Left(item) => {
+            sim.apply(ME, Action::SelectSlot { slot: slot_of(sim, item) });
+            sim.apply(ME, Action::Offhand { swap: true });
+        }
+        Goal::Study(tech) => sim.apply(ME, Action::SetResearch { tech }),
+        Goal::Load(mark, item) => sim.apply(ME, Action::Insert { pos: cell(mark), item }),
+        // The copy, set down by hand here; ghosts are the hands' business (`the_blueprint_lesson_works_with_real_hands`).
+        Goal::Another(b) => {
+            let (pos, slot) = (cell('F') - DIRS[usize::from(t.dir)] * 2, slot_of(sim, b.into()));
+            sim.apply(ME, Action::PlaceBlock { pos, slot, facing: t.dir, against: pos - UP });
+        }
         Goal::Sleep => sim.apply(ME, Action::Rest(Lying { at: cell('B'), pace: 1 })),
     }
 }
 
-#[test]
-fn following_the_tasks_finishes_every_lesson() {
-    let mut sim = yard();
-    for (i, lesson) in LESSONS.iter().enumerate() {
+/// Plays a whole course by its tasks alone, every gate opening in its turn.
+fn play(course: u8) -> Sim {
+    let mut sim = yard_of(course);
+    let lessons = COURSES[usize::from(course)];
+    for (i, lesson) in lessons.iter().enumerate() {
         let start = sim.tick;
         let gate = sim.tutorial.unwrap().at(0, (i as i32 + 1) * PITCH - 1, 1);
-        let last = i + 1 == LESSONS.len();
+        let last = i + 1 == lessons.len();
         assert_eq!(sim.world.block_anywhere(gate), Some(if last { STONE_BRICKS } else { FRAMED_GLASS }));
         let mut seen = Vec::new();
         while sim.tutorial.unwrap().done as usize == i {
@@ -121,6 +139,12 @@ fn following_the_tasks_finishes_every_lesson() {
         assert_eq!(sim.world.block_anywhere(gate), Some(if last { STONE_BRICKS } else { AIR }), "the gate opens");
     }
     assert!(sim.tutorial.unwrap().lesson().is_none());
+    sim
+}
+
+#[test]
+fn following_the_tasks_finishes_every_lesson() {
+    let mut sim = play(0);
     while crate::daytime::is_dark(sim.cal()) {
         run(&mut sim, 1);
     }
@@ -152,6 +176,7 @@ fn dusk_hurries_for_a_quick_player_too() {
     sim.codex.note(&[SimEvent::Crafted { player: ME, item: TORCH.into(), count: 4 }]);
     let torch = t.cell('t').unwrap();
     assert!(sim.world.set_block_anywhere(torch, TORCH));
+    sim.players[0].as_mut().unwrap().inventory.offhand = crate::inventory::Stack { item: TORCH.into(), count: 1 };
     let mut waited = 0;
     while !crate::daytime::is_dark(sim.cal()) {
         run(&mut sim, 1);
@@ -165,9 +190,18 @@ fn dusk_hurries_for_a_quick_player_too() {
 
 #[test]
 fn the_maps_are_sound_and_the_ore_is_real() {
+    for course in 0..COURSES.len() as u8 {
+        check_maps(course);
+    }
     let mut sim = yard();
+    let ore = sim.tutorial.unwrap().cell_in(2, 'm').unwrap() - UP;
+    assert_eq!(owner_of(&mut sim.world, ore).map(|d| d.ore()), Some(IRON_ORE));
+}
+
+fn check_maps(course: u8) {
+    let sim = yard_of(course);
     let t = sim.tutorial.unwrap();
-    for (i, l) in LESSONS.iter().enumerate() {
+    for (i, l) in t.lessons().iter().enumerate() {
         assert!(l.map.iter().all(|r| r.len() == WIDE as usize) && l.map.len() == DEEP as usize, "{}", l.name);
         for &(mark, ..) in l.stock {
             assert!(l.find(mark).is_some(), "{}: no {mark} on the map", l.name);
@@ -186,8 +220,6 @@ fn the_maps_are_sound_and_the_ore_is_real() {
             assert_ne!(sim.world.block_anywhere(pos), Some(AIR), "{}: {mark}", l.name);
         }
     }
-    let ore = t.cell_in(MINING, 'm').unwrap() - UP;
-    assert_eq!(owner_of(&mut sim.world, ore).map(|d| d.ore()), Some(IRON_ORE));
 }
 
 #[test]
@@ -208,8 +240,9 @@ fn the_guide_points_at_the_task_at_hand() {
     let mut g = Game::new_tutorial(3);
     g.sim.factory.by_hand = true;
     let t = g.sim.tutorial.unwrap();
+    assert_eq!(g.opening_head(), "Lesson 1 of 11 · First steps");
+    warm_up(&mut g);
     assert!(g.opening_step() > 0 && g.opening_text(0).contains("Belts carry"));
-    assert_eq!(g.opening_head(), "Lesson 1 of 11 · Belts");
     assert_eq!(g.quest_recommended(), -1, "no quests here");
     let supply = t.cell('S').unwrap();
     assert_eq!(g.opening_prompt(), Some((supply, PROMPT_OPEN)));
@@ -363,6 +396,13 @@ fn a_missed_outline_is_said_and_a_craft_under_way_too() {
     assert_eq!(g.guide_target(), "");
 }
 
+/// Past running and crouching, which open the first lesson.
+fn warm_up(g: &mut Game) {
+    for fact in [Fact::Ran, Fact::Crouched] {
+        g.sim.apply(ME, Action::TutorialFact(fact));
+    }
+}
+
 /// The local player's pack holds nothing but `item` × `n`, in hand.
 fn hand(g: &mut Game, item: ItemId, n: u32) {
     let inv = &mut g.sim.players[0].as_mut().unwrap().inventory;
@@ -433,3 +473,91 @@ fn belts_keep_both_fires_burning() {
     run(&mut sim, 600);
     assert_eq!(fires(&sim), [true, true]);
 }
+
+/// Ticks with the walking keys held so.
+fn walk(g: &mut Game, ticks: u32, sprint: bool, crouch: bool) {
+    g.set_move(1.0, 0.0, false, sprint, crouch);
+    g.run_ticks(ticks);
+    g.set_move(0.0, 0.0, false, false, false);
+    g.run_ticks(2);
+}
+
+#[test]
+fn running_and_crouching_come_first_and_count_only_when_asked() {
+    let mut g = Game::new_tutorial(3);
+    assert!(g.opening_text(0).contains("[Shift]"), "{}", g.opening_text(0));
+    assert!(g.opening_boxes().is_empty(), "one thing at a time");
+    walk(&mut g, 60, false, false);
+    walk(&mut g, 60, false, true);
+    assert!(g.opening_text(0).contains("[Shift]"), "walking and crouching are no running");
+    walk(&mut g, 60, true, false);
+    assert!(g.opening_text(0).contains("[C]"), "{}", g.opening_text(0));
+    walk(&mut g, 40, false, true);
+    assert!(g.opening_text(0).contains("Belts carry"), "{}", g.opening_text(0));
+    assert!(!g.opening_boxes().is_empty());
+}
+
+#[test]
+fn a_torch_goes_to_the_left_hand() {
+    let mut g = Game::new_tutorial(3);
+    g.sim.tutorial.as_mut().unwrap().done = 10;
+    let t = g.sim.tutorial.unwrap();
+    assert!(g.sim.world.set_block_anywhere(t.cell('t').unwrap(), TORCH));
+    let inv = &mut g.sim.players[0].as_mut().unwrap().inventory;
+    add_to_slots(&mut inv.slots, TORCH.into(), 3);
+    inv.selected = 4;
+    assert!(g.opening_text(0).contains("Take it in hand"), "{}", g.opening_text(0));
+    g.act(Action::SelectSlot { slot: 0 });
+    g.run_ticks(1);
+    assert!(g.opening_text(0).contains("[J]"), "{}", g.opening_text(0));
+    assert_eq!(g.guide_target(), "offhand:0");
+    g.act(Action::Offhand { swap: true });
+    g.run_ticks(1);
+    assert!(g.opening_text(0).contains("Off to bed"), "{}", g.opening_text(0));
+    // The torch on the wall is gone and the others are in the left hand: how to get them back.
+    assert!(g.sim.world.set_block_anywhere(t.cell('t').unwrap(), AIR));
+    assert!(g.opening_text(0).contains("in your left hand"), "{}", g.opening_text(0));
+    // All used up elsewhere: make more.
+    assert!(g.sim.world.set_block_anywhere(t.cell('t').unwrap(), TORCH));
+    g.sim.players[0].as_mut().unwrap().inventory.offhand = Default::default();
+    assert!(!g.tutorial_to_left_hand() && g.guide_craft() == vec![ItemId::block(TORCH).0]);
+}
+
+#[test]
+fn a_tutorial_saved_before_the_advanced_one_goes_on() {
+    let sim = {
+        let mut sim = yard();
+        sim.tutorial.as_mut().unwrap().done = 4;
+        sim
+    };
+    let t = sim.tutorial.unwrap();
+    let mut w = ByteWriter::default();
+    t.write_state(&mut w);
+    let old = &w.bytes[..w.bytes.len() - 3];
+    let mut r = ByteReader::new(old);
+    r.version = 131;
+    assert_eq!(Tutorial::read_state(&mut r), Some(t));
+    let mut r = ByteReader::new(&w.bytes);
+    assert_eq!(Tutorial::read_state(&mut r), Some(t));
+    let wrong = Tutorial { done: 6, course: ADVANCED, ..t };
+    let mut w = ByteWriter::default();
+    wrong.write_state(&mut w);
+    assert_eq!(Tutorial::read_state(&mut ByteReader::new(&w.bytes)), None, "a lesson that course doesn't have");
+}
+
+/// Playtest, 2026-12-28: a lesson's only machine set down in an open gateway counted as wall and never came up again.
+#[test]
+fn what_is_set_down_in_an_open_gateway_comes_up_again() {
+    let mut sim = yard();
+    let t = sim.tutorial.unwrap();
+    let gate = t.at(0, PITCH - 1, 1);
+    assert!(sim.yard_keeps(gate), "a closed gate stays");
+    sim.tutorial.as_mut().unwrap().done = 1;
+    sim.world.set_block_anywhere(gate, block::SMELTER);
+    assert!(!sim.yard_keeps(gate));
+    let beside = t.at(GATE + 1, PITCH - 1, 1);
+    assert!(sim.yard_keeps(beside) && sim.yard_keeps(gate - UP), "the wall and the ground stay");
+    assert!(sim.yard_keeps(t.at(0, 2 * PITCH - 1, 1)), "and so does the next gate");
+}
+
+mod advanced;

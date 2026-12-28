@@ -1,8 +1,10 @@
 // The guide's pointer on screen (ONB-PANEL): one pulsing ring round the button, slot or tile the engine asks for now
 // (`guide_target`, guide_target.rs), whichever panel it sits in. An element is found by its `data-guide` attribute, the
 // very name the engine gives, so a new target needs only that attribute; when several carry it (a recipe's tile and its
-// tab), the last one showing wins. It also tells the engine which panel is open (`set_open_panel`), so the tip's words
-// follow, and moves the inventory screen down (`guide-docked`) to leave room for the opening's card above it. A target
+// tab), the last one showing wins, unless one is the step after the others (`data-guide-next`: a tech's Research button
+// once its chip was clicked). It also tells the engine which panel is open (`set_open_panel`), so the tip's words follow,
+// and moves the inventory screen (in the tutorial any screen it names) down (`guide-docked`) to leave room for the card
+// above it. To teach another screen: a row in `named` (main.ts) and its name in the engine's `Panel::from_name`. A target
 // below the fold of its panel is scrolled into view once; the ring goes while the player scrolls it away. While an item's
 // page (`item-guide.ts`) covers the build menu, a recipe's ring sits on the button that leads back to the menu.
 
@@ -14,6 +16,12 @@ import { h } from './dom';
 export interface GuideScreen {
   readonly isOpen: boolean;
   guidePanel(): readonly [string, number, number, number];
+}
+
+/** Another screen the guide has words for, and the tab it shows if that matters. */
+export interface NamedScreen {
+  readonly isOpen: boolean;
+  readonly guideTab?: string;
 }
 
 /** How often the target is asked for and looked up, in ms; the ring itself follows its element every frame. */
@@ -30,6 +38,8 @@ export class GuideRing {
   constructor(
     private readonly game: Game,
     private readonly inventory: GuideScreen,
+    /** By the engine's names for them (`Panel::from_name`). */
+    private readonly named: Record<string, NamedScreen>,
     private readonly panelOpen: () => boolean,
     private readonly wanted: () => boolean,
   ) {
@@ -40,22 +50,23 @@ export class GuideRing {
   /** Once a frame, before the tips are drawn. */
   update(now: number): void {
     const inv = this.inventory.isOpen;
-    const panel = inv ? this.inventory.guidePanel() : ([this.panelOpen() ? 'other' : '', 0, 0, 0] as const);
+    const name = inv ? '' : this.screenName();
+    const panel = inv ? this.inventory.guidePanel() : ([name || (this.panelOpen() ? 'other' : ''), 0, 0, 0] as [string, number, number, number]);
     const key = panel.join();
     if (key !== this.panel) {
       this.panel = key;
       this.looked = -Infinity;
       this.game.set_open_panel(...panel);
-      document.body.classList.toggle('guide-docked', inv);
+      document.body.classList.toggle('guide-docked', inv || (name !== '' && this.game.is_tutorial()));
     }
     if (now - this.looked >= LOOK_MS) {
       this.looked = now;
       const target = this.wanted() ? this.game.guide_target() : '';
       this.found = target ? guideElement(target) : null;
       const what = this.found ? `${key} ${target}` : '';
-      if (inv && what !== this.shown) this.found?.scrollIntoView({ block: 'center' });
+      if ((inv || name) && what !== this.shown) this.found?.scrollIntoView({ block: 'center' });
       this.shown = what;
-      if (inv && this.found && !onTop(this.found)) this.found = null;
+      if ((inv || name) && this.found && !onTop(this.found)) this.found = null;
       if (inv && !this.found && target.startsWith('recipe:')) this.found = guideElement('build-menu');
     }
     const box = this.found?.getBoundingClientRect();
@@ -66,6 +77,14 @@ export class GuideRing {
     this.el.style.width = `${box.width}px`;
     this.el.style.height = `${box.height}px`;
   }
+
+  /** The named screen that is open, with its tab: `stats-power`. */
+  private screenName(): string {
+    for (const [name, screen] of Object.entries(this.named)) {
+      if (screen.isOpen) return screen.guideTab ? `${name}-${screen.guideTab}` : name;
+    }
+    return '';
+  }
 }
 
 /** Whether the middle of `el` can be seen and clicked: not scrolled out of its panel. */
@@ -74,9 +93,8 @@ function onTop(el: HTMLElement): boolean {
   return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
 }
 
-/** The last element on show that carries the name `target`, or null. */
+/** The last element on show that carries the name `target` (a `data-guide-next` one before all others), or null. */
 export function guideElement(target: string): HTMLElement | null {
-  const all = document.querySelectorAll<HTMLElement>(`[data-guide="${target}"]`);
-  for (let i = all.length - 1; i >= 0; i--) if (all[i].getClientRects().length > 0) return all[i];
-  return null;
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-guide="${target}"]`)].filter((el) => el.getClientRects().length > 0);
+  return all.find((el) => 'guideNext' in el.dataset) ?? all[all.length - 1] ?? null;
 }

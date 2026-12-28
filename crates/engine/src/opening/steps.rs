@@ -77,6 +77,8 @@ pub const PROMPT_COPPER: u8 = 8;
 pub const PROMPT_WIRE: u8 = 12;
 pub const PROMPT_BED: u8 = 13;
 pub const PROMPT_DRAG: u8 = 14;
+/// Hold Z on a line to copy it (the tutorial).
+pub const PROMPT_COPY_LINE: u8 = 15;
 
 impl Step {
     /// The HUD tip for this step (empty when done). `*words*` are highlighted and `[keys]` drawn as keys
@@ -169,6 +171,14 @@ pub enum Panel {
     Box,
     /// A machine beside the inventory.
     Machine,
+    Research,
+    Map,
+    /// The analytics: its Power tab, its Machines tab, any other.
+    Power,
+    Machines,
+    Stats,
+    /// The blueprints.
+    Library,
     /// Any other screen.
     Other,
 }
@@ -179,6 +189,12 @@ impl Panel {
             "build" => Panel::Build,
             "box" => Panel::Box,
             "machine" => Panel::Machine,
+            "research" => Panel::Research,
+            "map" => Panel::Map,
+            "stats-power" => Panel::Power,
+            "stats-machines" => Panel::Machines,
+            tab if tab.starts_with("stats") => Panel::Stats,
+            "blueprints" => Panel::Library,
             "other" => Panel::Other,
             _ => return None,
         })

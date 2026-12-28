@@ -57,6 +57,18 @@
   line-height: 18px;
 }
 
+.te-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 22px;
+}
+.te-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
 .te-note {
   margin: 0;
   color: var(--muted);

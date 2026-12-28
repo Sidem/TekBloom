@@ -5,11 +5,9 @@
 //! action no longer fits (the block changed, the slot is empty). Results leave as `SimEvent`s. To add an action: a
 //! variant here, its arm in `action/apply.rs` (`apply_to_player`, or `apply` without one) and bytes in `action/codec.rs`.
 
-use crate::block::BlockId;
 use crate::factory::{FloorStack, Job, Setup};
-use crate::helpers::drone::DroneOrder;
-use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
+use crate::{block::BlockId, helpers::drone::DroneOrder, item::ItemId};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
@@ -585,6 +583,8 @@ pub enum Action {
     PlacePass(crate::factory::PassPlan),
     /// Brings satellites down out of orbit (`satellites.rs`).
     Deorbit(crate::satellites::Deorbit),
+    /// The player did what a tutorial task asks for (`tutorial/facts.rs`).
+    TutorialFact(crate::tutorial::Fact),
 }
 
 mod apply;

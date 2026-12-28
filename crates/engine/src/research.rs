@@ -244,6 +244,12 @@ impl Research {
         self.current == Some(tech)
     }
 
+    /// Scene-building helper (the tutorial's yard): `units` of `tech` are done.
+    pub(crate) fn set_progress(&mut self, tech: u8, units: u32) {
+        self.progress[usize::from(tech)] = units.min(TECHS[usize::from(tech)].units);
+        self.refresh();
+    }
+
     /// Which machine recipes are unlocked, by `MACHINE_RECIPES` index (processors ask per item). Cached (it
     /// changes only when a tech finishes) and returned as a copy, so a tick works from one snapshot even
     /// while labs finish techs.

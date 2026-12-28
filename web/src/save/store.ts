@@ -42,6 +42,8 @@ export interface WorldMeta {
   creative?: boolean;
   /** The tutorial world (the engine's `is_tutorial`): always the same yard, so its seed means nothing. */
   tutorial?: boolean;
+  /** That world is the advanced tutorial (the engine's `is_advanced_tutorial`). */
+  advanced?: boolean;
 }
 
 /** A new, never-saved world. */
@@ -49,9 +51,9 @@ export function newWorld(name: string, seed: number, creative = false): WorldMet
   return { id: randomId(), name, seed, updated: Date.now(), playTime: 0, slot: null, creative };
 }
 
-/** A new tutorial world, at its first lesson. */
-export function newTutorial(): WorldMeta {
-  return { ...newWorld('Tutorial', 0), tutorial: true };
+/** A new tutorial world (the first or the advanced one), at its first lesson. */
+export function newTutorial(advanced = false): WorldMeta {
+  return { ...newWorld(advanced ? 'Advanced tutorial' : 'Tutorial', 0), tutorial: true, advanced };
 }
 
 export class WorldStore {

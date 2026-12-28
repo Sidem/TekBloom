@@ -1,7 +1,8 @@
 // The title screen (`#title` in index.html): what the page opens on, with no world loaded. The biggest button is the one most
 // players want: Continue with the world last played, or the tutorial for someone who never played. Below it a new world, the
 // other worlds, co-op and settings, which open the menu's pages over this screen (menu.ts `openAtTitle`). `choose` shows it
-// and resolves with the world to open; start.ts then loads it. To add an entry: a row in `entries`.
+// and resolves with the world to open; start.ts then loads it. "Tutorials" swaps the entries for the tutorials to choose from
+// (tutorials.ts). To add an entry: a row in `entries`.
 
 import './title.css';
 import art from '../art/title.webp?url';
@@ -15,6 +16,7 @@ import { lastPlayedText, playTimeText } from './home-text';
 import type { Menu, Page } from './menu';
 import { noStorage } from './no-storage';
 import { VERSION } from './patch-notes';
+import { tutorialChoices } from './tutorials';
 import { WorldsPanel } from './worlds';
 
 const LINKS = [
@@ -29,6 +31,8 @@ export class Title {
   private readonly notes = button('title-link title-notes', "What's new", () => this.page('notes'));
   private worlds: WorldsPanel | null = null;
   private pick: (meta: WorldMeta) => void = () => {};
+  /** Goes back from the tutorials to the entries, while they show. */
+  private leave: (() => void) | null = null;
 
   constructor(
     private readonly store: WorldStore | null,
@@ -46,7 +50,8 @@ export class Title {
     this.el.append(back, this.body, foot);
     menu.back.addEventListener('click', () => menu.closeAtTitle());
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || !menu.el.classList.contains('at-title')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (!menu.el.classList.contains('at-title')) return this.leave?.();
       if (!(e.target as HTMLElement | null)?.closest?.('input, textarea, select')) menu.closeAtTitle();
     });
   }
@@ -78,6 +83,7 @@ export class Title {
     this.body.querySelector('button')?.focus({ preventScroll: true });
 
     const world = await picked;
+    this.leave = null;
     this.menu.closeAtTitle();
     return { world, newcomer: !last };
   }
@@ -89,7 +95,6 @@ export class Title {
 
   private entries(last: WorldMeta | undefined, worlds: number): HTMLElement[] {
     const own = () => this.pick(firstWorld(this.store, null));
-    const tutorial = () => this.pick(newTutorial()); // from the beginning: one under way is Continue, or in the worlds
     const rest = [
       ...(worlds > 0 ? [entry('Worlds', () => this.page('worlds'), String(worlds))] : []),
       entry('Play together', () => this.page('together')),
@@ -97,7 +102,7 @@ export class Title {
     ];
     if (!last) {
       return [
-        main('Play the tutorial', 'Learn by building your first line', tutorial),
+        main('Play the tutorial', 'Learn by building your first line', () => this.pick(newTutorial())),
         entry('Start your own world', own),
         ...(worlds > 0 || !this.store ? rest : [entry('Import a world', () => this.page('worlds')), ...rest]),
       ];
@@ -109,8 +114,21 @@ export class Title {
         this.worlds?.startNew();
       }),
       ...rest,
-      entry('Tutorial', tutorial),
+      entry('Tutorials', () => this.tutorials()),
     ];
+  }
+
+  private tutorials(): void {
+    const from = document.activeElement as HTMLElement | null;
+    const entries = [...this.body.children];
+    this.leave = () => {
+      this.leave = null;
+      this.body.replaceChildren(...entries);
+      from?.focus({ preventScroll: true });
+    };
+    const choices = tutorialChoices((world) => this.pick(world));
+    this.body.replaceChildren(entries[0], h('h2', 'title-sub', 'Tutorials'), choices, entry('Back', () => this.leave?.()));
+    choices.querySelector('button')?.focus({ preventScroll: true });
   }
 
   private page(page: Page): void {

@@ -217,7 +217,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   const panels = [tutorialEnd, inventory, research, codex, questJournal, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
   const panelOpen = () => panels.some((p) => p.isOpen);
   const glanceCaption = new GlanceCaption(game, (id) => hud.itemIcon(id));
-  const guideRing = new GuideRing(game, inventory, panelOpen, () => !hints.openingSkipped);
+  const guideRing = new GuideRing(game, inventory, { research, map: worldMap, stats: analytics, blueprints }, panelOpen, () => !hints.openingSkipped);
 
   // ---- menu / pointer lock (pause.ts)
   const closers = [tutorialEnd, research, codex, questJournal, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];

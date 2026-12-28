@@ -331,6 +331,10 @@ impl Action {
                     }
                 }
             }
+            Action::TutorialFact(fact) => {
+                w.u8(133);
+                w.u8(fact as u8);
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

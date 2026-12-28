@@ -152,6 +152,7 @@ impl Sim {
             Action::LabelBox { pos, label } => self.factory.set_box_label(pos, label),
             Action::LockBoxSlot { pos, slot, on } => self.factory.lock_box_slot(pos, slot as usize, on),
             Action::LessonTaught { bit } => self.taught |= crate::lessons::mask(bit),
+            Action::TutorialFact(fact) => self.note_fact(fact),
             Action::ClearCover { pos } => {
                 // The bladerang may be anywhere on the player: a thrown one cuts on after a slot change.
                 if inv.count(BLADERANG) > 0 || inv.offhand.item == BLADERANG {

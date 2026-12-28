@@ -64,6 +64,11 @@
   height: auto;
 }
 
+.title-sub {
+  margin: 0;
+  font-size: 21px;
+}
+
 .title-lead {
   margin: -6px 0 20px;
   font-size: 16px;

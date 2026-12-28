@@ -5,15 +5,18 @@
 
 use wasm_bindgen::prelude::*;
 
-use super::{generator, Goal, Task, Tutorial, LESSONS, UP};
+use super::{generator, Fact, Goal, Task, Tutorial, ADVANCED, UP};
 use crate::block::{BlockId, AIR, BELT};
 use crate::ghost_mode::push_box;
-use crate::guide_target::{TARGET_PUT_IN, TARGET_RECIPE, TARGET_TAKE_ALL};
+use crate::guide_target::{
+    TARGET_MACHINES_TAB, TARGET_POWER_TAB, TARGET_PUT_IN, TARGET_RECIPE, TARGET_TAKE_ALL, TARGET_TECH,
+};
 use crate::item::{self, ItemId};
 use crate::math::IVec3;
 use crate::mode::Mode;
 use crate::opening::{
-    Panel, PROMPT_BED, PROMPT_DRAG, PROMPT_HOLD_LEFT, PROMPT_KEY_R, PROMPT_OPEN, PROMPT_RIGHT_CLICK, PROMPT_WIRE,
+    Panel, PROMPT_BED, PROMPT_COPY_LINE, PROMPT_DRAG, PROMPT_HOLD_LEFT, PROMPT_KEY_R, PROMPT_OPEN, PROMPT_RIGHT_CLICK,
+    PROMPT_WIRE,
 };
 use crate::Game;
 
@@ -25,13 +28,24 @@ const GAP_CYAN: i32 = 0x4cc9f0;
 const TAKE_ORANGE: i32 = 0xff8a2b;
 
 const FINISHED: &str = "*That was the whole tutorial.* Stay and build, or press [Esc] and choose *Start my own world*.";
+const FINISHED_ADVANCED: &str =
+    "*You know your way around.* Stay and build, or press [Esc] and choose *Start my own world*.";
 
 #[wasm_bindgen]
 impl Game {
     /// The tutorial world, always the same (`tutorial.rs`): the player stands at the start of its yard.
     pub fn new_tutorial(view_radius: u32) -> Game {
+        Game::new_course(0, view_radius)
+    }
+
+    /// The same for the advanced tutorial.
+    pub fn new_advanced_tutorial(view_radius: u32) -> Game {
+        Game::new_course(ADVANCED, view_radius)
+    }
+
+    fn new_course(course: u8, view_radius: u32) -> Game {
         let mut game = Game::with_generator(generator(), view_radius);
-        let (at, yaw) = game.sim.build_tutorial();
+        let (at, yaw) = game.sim.build_tutorial(course);
         game.teleport(f64::from(at.x) + 0.5, f64::from(at.y), f64::from(at.z) + 0.5);
         let body = game.body_mut();
         (body.yaw, body.pitch) = (yaw, -0.25);
@@ -42,6 +56,16 @@ impl Game {
         self.sim.mode == Mode::Tutorial
     }
 
+    /// Whether this is the advanced one.
+    pub fn is_advanced_tutorial(&self) -> bool {
+        self.sim.tutorial.is_some_and(|t| t.course == ADVANCED)
+    }
+
+    /// The host set a pin on the map (`tutorial/facts.rs`).
+    pub fn map_pinned(&mut self) {
+        self.note_pin();
+    }
+
     /// Whether every lesson of the tutorial is done.
     pub fn tutorial_finished(&self) -> bool {
         self.sim.tutorial.is_some_and(|t| t.lesson().is_none())
@@ -50,13 +74,14 @@ impl Game {
     /// What the lessons had the player set up, one item each in their order, for the end screen (`ui/tutorial-end.ts`).
     pub fn tutorial_tools(&self) -> Vec<u16> {
         let mut out: Vec<u16> = Vec::new();
-        for goal in LESSONS.iter().flat_map(|l| l.tasks).map(|t| t.goal) {
-            let block = match goal {
-                Goal::Set(_, b) | Goal::Run(_, b, _) => b,
-                Goal::Lay(..) => BELT,
+        let lessons = self.sim.tutorial.map_or(&[][..], |t| t.lessons());
+        for goal in lessons.iter().flat_map(|l| l.tasks).map(|t| t.goal) {
+            let item = match goal {
+                Goal::Set(_, b) | Goal::Run(_, b, _) => ItemId::from(b).0,
+                Goal::Lay(..) => ItemId::from(BELT).0,
+                Goal::Left(item) => item.0,
                 _ => continue,
             };
-            let item = ItemId::from(block).0;
             if !out.contains(&item) {
                 out.push(item);
             }
@@ -69,7 +94,7 @@ impl Game {
         match self.sim.tutorial {
             None => "Getting started".to_string(),
             Some(t) => match t.lesson() {
-                Some(l) => format!("Lesson {} of {} · {}", t.done + 1, LESSONS.len(), l.name),
+                Some(l) => format!("Lesson {} of {} · {}", t.done + 1, t.lessons().len(), l.name),
                 None => "All lessons done".to_string(),
             },
         }
@@ -94,10 +119,10 @@ impl Game {
     pub(crate) fn tutorial_text(&self) -> Option<String> {
         let t = self.sim.tutorial?;
         if t.lesson().is_none() {
-            return Some(FINISHED.to_string());
+            return Some(if t.course == ADVANCED { FINISHED_ADVANCED } else { FINISHED }.to_string());
         }
         let Some((_, task)) = self.tutorial_task() else { return Some("*Done!* The gate is open.".to_string()) };
-        if let Goal::Craft(item) = task.goal {
+        if let Goal::Craft(item) | Goal::Left(item) = task.goal {
             if self.sim.being_crafted(task.goal) {
                 let name = item::name(item);
                 let orders = self.sim.players.iter().flatten().flat_map(|p| &p.crafts.orders);
@@ -115,6 +140,9 @@ impl Game {
         if self.back_to_supply(&t, task.goal).is_some() && self.panel_kind() != Some(Panel::Box) {
             return Some("*Out of parts?* The box has more: [Right-click] it.".to_string());
         }
+        if let (Goal::Left(item), Some(_)) = (task.goal, self.tutorial_craft()) {
+            return Some(format!("*None left:* press [E] and click the glowing *{}*.", item::name(item)));
+        }
         if let Some((panel, text)) = task.open {
             if self.panel_kind() == Some(panel) {
                 return Some(text.to_string());
@@ -124,6 +152,12 @@ impl Game {
         if let Some((item, _)) = self.tutorial_places() {
             if self.inventory().count(item) == 0 && !self.supply_has(&t, item) {
                 let name = item::name(item);
+                let left = self.inventory().offhand;
+                if left.count > 0 && left.item == item {
+                    return Some(format!(
+                        "*The {name} is in your left hand:* pick an empty hotbar slot and press [J] to get it back."
+                    ));
+                }
                 if self.items.list.iter().any(|e| e.item == item) {
                     return Some(format!("*It came loose:* walk over the {name} to pick it up."));
                 }
@@ -132,8 +166,9 @@ impl Game {
                 ));
             }
         }
-        if self.panel_kind().is_some() {
-            return Some(format!("{} (Close this with [E] first.)", task.text));
+        if let Some(panel) = self.panel_kind() {
+            let key = if panel == Panel::Map { 'M' } else { 'E' };
+            return Some(format!("{} (Close this with [{key}] first.)", task.text));
         }
         if self.tutorial_hands_full() {
             return Some("*Free your hands first:* press [0]. Wires are pulled with empty hands.".to_string());
@@ -152,7 +187,21 @@ impl Game {
                 return Some(format!("*Where did the {name} go?* Hold [Left mouse] on it to pick it up again."));
             }
         }
-        Some(task.text.to_string())
+        Some(self.plan_text(task.goal).unwrap_or(task.text).to_string())
+    }
+
+    /// The way back into the Blueprints lesson for someone who left ghost mode, or put the copy away unplanned.
+    fn plan_text(&self, goal: Goal) -> Option<&'static str> {
+        let build = matches!(goal, Goal::Another(_));
+        if !(build || matches!(goal, Goal::Do(Fact::Copied | Fact::Planned))) || build && self.copy_planned() {
+            None
+        } else if !self.ghost_mode {
+            Some("*You left ghost mode:* press [B] to go back.")
+        } else if self.copy_in_hand() || goal == Goal::Do(Fact::Copied) {
+            build.then_some("*Plan it again:* look at the open ground and [Right-click].")
+        } else {
+            Some("*Nothing in hand:* look at the Smelter and hold [Z] until the whole line is gold, then let go.")
+        }
     }
 
     /// The box of parts, when the task's materials are used up and it holds new ones (`Sim::restock`).
@@ -189,6 +238,20 @@ impl Game {
         }
     }
 
+    /// The item the task needs in hand: to set down, or to move over to the left hand.
+    pub(crate) fn tutorial_in_hand(&self) -> Option<ItemId> {
+        match self.tutorial_task()?.1.goal {
+            Goal::Left(item) => Some(item),
+            _ => self.tutorial_places().map(|p| p.0),
+        }
+    }
+
+    /// The task is [J], with the item in hand.
+    pub(crate) fn tutorial_to_left_hand(&self) -> bool {
+        self.tutorial_task().is_some_and(|(_, task)| matches!(task.goal, Goal::Left(_)))
+            && self.tutorial_craft().is_none()
+    }
+
     fn stands(&self, c: IVec3, b: BlockId) -> bool {
         self.sim.world.block_anywhere(c) == Some(b)
     }
@@ -202,6 +265,7 @@ impl Game {
     pub(crate) fn tutorial_craft(&self) -> Option<ItemId> {
         match self.tutorial_task()?.1.goal {
             Goal::Craft(item) => Some(item),
+            Goal::Left(item) => (self.inventory().count(item) == 0).then_some(item),
             _ => None,
         }
     }
@@ -230,7 +294,9 @@ impl Game {
                 at(if picked { to } else { pole }).map(|c| (c, PROMPT_WIRE))
             }
             Goal::Sleep => at('B').filter(|_| self.rest_hands.lying_cell().is_none()).map(|c| (c, PROMPT_BED)),
-            Goal::Craft(_) | Goal::Get(..) => None,
+            Goal::Load(mark, _) => at(mark).map(|c| (c, PROMPT_OPEN)),
+            Goal::Do(Fact::Copied) => at('F').map(|c| (c, PROMPT_COPY_LINE)),
+            _ => None,
         }
     }
 
@@ -239,6 +305,10 @@ impl Game {
         let t = self.sim.tutorial?;
         let mut out = Vec::new();
         for task in t.lesson().map_or(&[][..], |l| l.tasks) {
+            // What a screen is to tell first isn't given away.
+            if matches!(task.goal, Goal::Do(_)) && !self.sim.goal_met(&t, task.goal) {
+                break;
+            }
             let (Goal::Set(mark, _) | Goal::Run(mark, ..) | Goal::Lay(mark, _)) = task.goal else { continue };
             for cell in t.cells(mark) {
                 if self.sim.world.block_anywhere(cell).is_none_or(|b| b == AIR) {
@@ -263,7 +333,15 @@ impl Game {
             (Panel::Machine, Goal::Fuel(mark)) if t.cell(mark) == Some(at) => {
                 self.fuel_to_put_in(at).map(|item| (TARGET_PUT_IN, i32::from(item.0)))
             }
-            (Panel::Build, Goal::Craft(item)) => Some((TARGET_RECIPE, i32::from(item.0))),
+            (Panel::Machine, Goal::Load(mark, item)) if t.cell(mark) == Some(at) => {
+                Some((TARGET_PUT_IN, i32::from(item.0)))
+            }
+            (Panel::Build, _) => self.tutorial_craft().map(|item| (TARGET_RECIPE, i32::from(item.0))),
+            (Panel::Research, Goal::Study(tech)) => Some((TARGET_TECH, i32::from(tech))),
+            (Panel::Power | Panel::Machines | Panel::Stats, Goal::Do(Fact::PowerTab)) => Some((TARGET_POWER_TAB, 0)),
+            (Panel::Power | Panel::Machines | Panel::Stats, Goal::Do(Fact::MachinesTab)) => {
+                Some((TARGET_MACHINES_TAB, 0))
+            }
             _ => None,
         }
     }

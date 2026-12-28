@@ -145,7 +145,9 @@ export class TechDetail {
     } else if (s.place > 0) {
       el.append(button('secondary-btn', 'Take out of queue', () => this.hooks.onUnqueue(t)));
     } else if (g.tech_available(t)) {
-      el.append(button('secondary-btn rd-go', 'Research', () => this.hooks.onResearch(t)), button('secondary-btn', 'Add to queue', () => this.hooks.onQueue(t)));
+      const go = button('secondary-btn rd-go', 'Research', () => this.hooks.onResearch(t));
+      [go.dataset.guide, go.dataset.guideNext] = [`tech:${t}`, ''];
+      el.append(go, button('secondary-btn', 'Add to queue', () => this.hooks.onQueue(t)));
     } else if (s.queueable) {
       el.append(button('secondary-btn rd-go', 'Queue with what it needs', () => this.hooks.onQueue(t)));
     } else {

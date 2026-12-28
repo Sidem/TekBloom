@@ -1,7 +1,9 @@
 // How a tip's text (the engine's `hint_text`, `lesson_text`) is shown: a lead-in before the first colon becomes the title,
 // `*words*` are highlighted and `[keys]` drawn as key caps. Used by the tip card in the game (hints.ts) and on the Home page
 // (home.ts). `tipParts` is pure (tested in web/test/home-text.test.mjs); `richText` only builds elements, never parses HTML.
-// (No imports, so the test can load it.)
+// Key names in tips are the US ones; `capText` prints what the player's keyboard has there (keyboard-layout.ts).
+
+import { keyLabels } from './keyboard-layout.ts';
 
 /** A lead-in this short before the first ": " is the tip's title. */
 const TITLE_MAX = 40;
@@ -16,6 +18,11 @@ export function tipParts(text: string): { title: string; body: string } {
   return { title: '', body: text };
 }
 
+/** A key cap's label for a key as tips name it (its US name, alone or behind `Shift+`): what the player's own keyboard prints there. */
+export function capText(key: string, label = (code: string) => keyLabels.label(code)): string {
+  return key.replace(/(^|\+)([A-Z])$/, (_, before: string, letter: string) => before + (label(`Key${letter}`) || letter));
+}
+
 /** Appends `text` to `el`, with `*words*` highlighted and `[keys]` as key caps. */
 export function richText(el: HTMLElement, text: string): void {
   const marks = /\*([^*]+)\*|\[([^\]]+)\]/g;
@@ -24,7 +31,7 @@ export function richText(el: HTMLElement, text: string): void {
     if (m.index > at) el.append(text.slice(at, m.index));
     const mark = document.createElement(m[1] !== undefined ? 'strong' : 'kbd');
     mark.className = m[1] !== undefined ? 'hint-em' : 'hint-cap';
-    mark.textContent = m[1] ?? m[2];
+    mark.textContent = m[1] ?? capText(m[2]);
     el.append(mark);
     at = m.index + m[0].length;
   }

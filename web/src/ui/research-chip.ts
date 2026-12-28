@@ -65,6 +65,7 @@ export function makeChip(game: Game, t: number, icon: (item: number) => HTMLCanv
   const el = h('button', 'rc') as HTMLButtonElement;
   el.type = 'button';
   el.dataset.tech = String(t);
+  el.dataset.guide = `tech:${t}`;
   const main = h('span', 'rc-main');
   const sub = h('span', 'rc-sub');
   const icons = h('span', 'rc-icons');

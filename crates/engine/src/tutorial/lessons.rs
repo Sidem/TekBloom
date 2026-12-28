@@ -1,13 +1,14 @@
-//! The tutorial's lessons as data. A lesson is a map (seen from above, the far row first, the player enters at the bottom),
+//! The tutorial's lessons as data (the first course; the advanced one is `advanced.rs`). A lesson is a map (seen from above, the far row first, the player enters at the bottom),
 //! what its boxes hold, and its tasks in order; it is done, and the next gate opens, when no task is left.
 //!
 //! The map's marks: `S` the box of parts, `X` a box that feeds the line, `O` and `U` the boxes it fills, `^ > v <` belts,
 //! `F` a smelter, `C` a constructor, `G` a generator, `P` a pole (put up when the lesson opens, wired to a
-//! burning `G` and the `C`), `B` a bed (its head
+//! burning `G`, the `C` and the `E`), `E` an electric smelter, `B` a bed (its head
 //! away from the player), `o` iron ore in the ground, `K` a box of coal for belts (its generator stands cold). Every
-//! other small letter is a place a task names; `m` lies on ore. A letter may mark several cells: a line of belts.
+//! other small letter is a place a task names; `m` lies on ore. A letter may mark several cells: a line of belts, or
+//! machines that are all set up alike.
 //!
-//! Invariants: a lesson's place is its number in saves, so after a change of order or yard an unfinished older tutorial no
+//! Invariants: a lesson's place in its course is its number in saves, so after a change of order or yard an unfinished older tutorial no
 //! longer fits its lessons (the title screen's Tutorial starts a new one). The boxes hold enough and nothing that belongs
 //! to another lesson; `tests.rs` plays every lesson by its tasks alone. Text markup as in `opening/steps.rs`.
 //! To add a lesson: a row here. A new kind of task: a `Goal`, its test in `Sim::goal_met`, its pointers in `guide.rs`.
@@ -18,6 +19,8 @@ use crate::block::{
 };
 use crate::item::{ItemId, COPPER_INGOT, IRON_INGOT, IRON_PLATE, IRON_ROD, STICK};
 use crate::opening::Panel;
+
+use super::facts::Fact;
 
 /// What a task asks for. The letters are marks on the lesson's map.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -44,6 +47,19 @@ pub(crate) enum Goal {
     Get(char, ItemId, u32),
     /// Lie in bed until morning.
     Sleep,
+    /// Do this once with hands or screens (`facts.rs`).
+    Do(Fact),
+    /// Hold it in the left hand.
+    Left(ItemId),
+    /// Choose this tech for the labs, and wait until it is learned.
+    Study(u8),
+    Learn(u8),
+    /// Give the lab a pack.
+    Load(char, ItemId),
+    /// The pole's grid gives all its machines ask for.
+    Full(char),
+    /// The player's own one of these works somewhere, besides those the yard came with.
+    Another(BlockId),
 }
 
 pub(crate) struct Task {
@@ -77,31 +93,36 @@ impl Lesson {
     }
 }
 
-const fn b(block: BlockId) -> ItemId {
+pub(super) const fn b(block: BlockId) -> ItemId {
     ItemId::block(block)
 }
 
-const fn task(goal: Goal, text: &'static str) -> Task {
+pub(super) const fn task(goal: Goal, text: &'static str) -> Task {
     Task { goal, text, open: None }
 }
 
-const fn boxed(goal: Goal, text: &'static str, open: &'static str) -> Task {
+pub(super) const fn boxed(goal: Goal, text: &'static str, open: &'static str) -> Task {
     Task { goal, text, open: Some((Panel::Box, open)) }
 }
 
-const fn at_machine(goal: Goal, text: &'static str, open: &'static str) -> Task {
-    Task { goal, text, open: Some((Panel::Machine, open)) }
+pub(super) const fn at_machine(goal: Goal, text: &'static str, open: &'static str) -> Task {
+    screen(goal, text, Panel::Machine, open)
 }
 
-const fn crafted(item: ItemId, text: &'static str, open: &'static str) -> Task {
+/// A task that goes on in a screen of the host.
+pub(super) const fn screen(goal: Goal, text: &'static str, panel: Panel, open: &'static str) -> Task {
+    Task { goal, text, open: Some((panel, open)) }
+}
+
+pub(super) const fn crafted(item: ItemId, text: &'static str, open: &'static str) -> Task {
     Task { goal: Goal::Craft(item), text, open: Some((Panel::Build, open)) }
 }
 
-const TAKE_ALL: &str = "*Press Take all:* everything goes into your pack. Then close the box with [E].";
+pub(super) const TAKE_ALL: &str = "*Press Take all:* everything goes into your pack. Then close the box with [E].";
 
 pub(crate) const LESSONS: [Lesson; 11] = [
     Lesson {
-        name: "Belts",
+        name: "First steps",
         map: [
             "...........",
             "......O....",
@@ -114,6 +135,8 @@ pub(crate) const LESSONS: [Lesson; 11] = [
         stock: &[('S', b(BELT), 4), ('X', b(IRON_ORE), 12)],
         makes: None,
         tasks: &[
+            task(Goal::Do(Fact::Ran), "*Run:* hold [Shift] while you walk with [W] [A] [S] [D]."),
+            task(Goal::Do(Fact::Crouched), "*Crouch:* hold [C]. You move slowly and never fall off an edge."),
             boxed(Goal::Hold(b(BELT), 2), "*Belts carry things:* [Right-click] the box to open it and take the belts.", TAKE_ALL),
             task(Goal::Run('b', BELT, '^'), "*Lay the corner first:* a belt runs the way you face. Stand in front of the outline at \
                 the corner, look ahead and [Right-click]. Wrong way round? Look at it and press [R]."),
@@ -346,6 +369,8 @@ pub(crate) const LESSONS: [Lesson; 11] = [
             boxed(Goal::Hold(STICK, 1), "*Night is coming:* take the sticks and the coal from the box.", TAKE_ALL),
             crafted(b(TORCH), "*Press [E]* and click the glowing *Torch*.", "*Click the Torch:* a stick and a piece of coal make four."),
             task(Goal::Set('t', TORCH), "*Light the place:* [Right-click] the outline with a Torch in hand."),
+            task(Goal::Left(b(TORCH)), "*Light to carry:* with a Torch in hand press [J]. Your left hand holds it and lights the way while \
+                your right hand works. Tools like the Scanner go there too."),
             task(Goal::Sleep, "*Off to bed:* once it is dark, [Right-click] the bed and *look up*. The night flies past."),
         ],
     },

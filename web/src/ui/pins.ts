@@ -62,8 +62,10 @@ export class Pins {
   /** Most pins kept per world: the engine draws that many as columns (telescope.ts). */
   private readonly limit: number;
   private readonly listeners: (() => void)[] = [];
+  private readonly game: Game;
 
   constructor(game: Game, saved: Pin[] | undefined) {
+    this.game = game;
     const ores = game.ore_guide().trim().split('\n').map((line) => line.split('\t'));
     this.kinds = [...ores.map(([id, color, name]) => ({ id: `ore-${id}`, label: name, color: hex(Number(color)) })), ...EXTRA_KINDS];
     this.limit = game.scope_pin_limit();
@@ -91,6 +93,7 @@ export class Pins {
   add(pin: Pin): void {
     if (this.pins.length >= this.limit) this.pins.shift();
     this.pins.push(pin);
+    this.game.map_pinned(); // a tutorial task's job is done
     this.changed();
   }
 

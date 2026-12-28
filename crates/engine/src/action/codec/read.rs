@@ -202,6 +202,7 @@ impl Action {
                 1 => crate::satellites::Deorbit::Kind(r.u8()?),
                 _ => return None,
             }),
+            133 => Action::TutorialFact(crate::tutorial::Fact::from_byte(r.u8()?)?),
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

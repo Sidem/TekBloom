@@ -20,6 +20,7 @@ export class OffhandSlot {
 
   constructor(private readonly game: Game, private readonly drawIcon: (item: number) => HTMLCanvasElement) {
     this.icon.width = this.icon.height = ICON_PX;
+    this.root.dataset.guide = 'offhand:0';
     this.root.append(h('span', 'key', 'J'), this.use, this.icon, this.count);
     this.root.title = 'Left hand: holds tools (scanner, drill, telescope, line hook) or lights · J swaps';
   }

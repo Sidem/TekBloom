@@ -185,3 +185,17 @@ fn the_tour_can_be_skipped_and_never_comes_after_loading() {
     g.skip_tour();
     assert!(g.take_tour_end() && !g.take_tour_end());
 }
+
+/// Its player has flown over the ores before: the end screen, and no flight.
+#[test]
+fn the_advanced_tutorial_ends_without_a_flight() {
+    let mut g = Game::new_advanced_tutorial(3);
+    run_until_ready(&mut g);
+    g.set_glance(true);
+    frames(&mut g, 10);
+    let lessons = g.sim.tutorial.expect("a tutorial").lessons().len() as u8;
+    g.sim.tutorial.as_mut().expect("a tutorial").done = lessons;
+    frames(&mut g, 5);
+    assert!(g.take_tour_end() && !g.take_tour_end() && !g.view_away());
+    g.end_tour();
+}

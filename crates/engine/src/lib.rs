@@ -364,6 +364,8 @@ pub struct Game {
     tracked_quest: Option<usize>,
     /// The panel the host shows over the world (`guide_target.rs`); never saved.
     open_panel: Option<guide_target::OpenPanel>,
+    /// What the tutorial watches the hands and screens for (`tutorial/facts.rs`); never saved.
+    lesson_watch: tutorial::Watch,
     /// Which town buildings stand complete (`town_preview.rs`); never saved.
     standing: town_preview::Standing,
     /// The map pins of the file this world was read from (`save/notes.rs`), for the host to take over.
@@ -510,6 +512,7 @@ impl Game {
             copper_patch: Default::default(),
             tracked_quest: None,
             open_panel: None,
+            lesson_watch: Default::default(),
             standing: Default::default(),
             file_pins: Vec::new(),
             orbit_fx: orbit_fx::OrbitFx::default(),

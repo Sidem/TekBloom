@@ -17,12 +17,17 @@ use crate::Game;
 
 /// What the host rings: the names its elements carry (`data-guide="<name>:<argument>"`). The box's Take all button, the
 /// machine's put-in button for an item, a hotbar slot on the HUD, a backpack slot in the open inventory, the recipe tile
-/// (or its tab) of an item.
+/// (or its tab) of an item; for the tutorial the left-hand slot, a tech on the research screen and two tabs of the
+/// analytics.
 pub const TARGET_TAKE_ALL: &str = "take-all";
 pub const TARGET_PUT_IN: &str = "put-in";
 pub const TARGET_HOTBAR: &str = "hotbar";
 pub const TARGET_PACK: &str = "pack";
 pub const TARGET_RECIPE: &str = "recipe";
+pub const TARGET_LEFT_HAND: &str = "offhand";
+pub const TARGET_TECH: &str = "tech";
+pub const TARGET_POWER_TAB: &str = "stats-power";
+pub const TARGET_MACHINES_TAB: &str = "stats-machines";
 
 /// How near a patch or a spot the player is asked to take the thing in hand; farther off they are still walking.
 const HAND_RANGE: f64 = 12.0;
@@ -57,7 +62,7 @@ impl Game {
     /// The item `step` sets down when it is in the pack, not in hand, and the place is near.
     fn to_take_in_hand(&self, step: Step) -> Option<ItemId> {
         let (item, near): (ItemId, _) = if self.is_tutorial() {
-            (self.tutorial_places()?.0, true)
+            (self.tutorial_in_hand()?, true)
         } else {
             let item = match step {
                 Step::Place => BELT,
@@ -124,6 +129,9 @@ impl Game {
         }
         if panel.is_none() && self.tutorial_hands_full() {
             return Some((TARGET_HOTBAR, NO_SLOT as i32)); // the empty-hands stop beside the slots
+        }
+        if panel.is_none() && self.tutorial_to_left_hand() {
+            return Some((TARGET_LEFT_HAND, 0));
         }
         let panel = panel?;
         if self.is_tutorial() {

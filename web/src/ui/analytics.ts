@@ -68,6 +68,7 @@ export class AnalyticsPanel {
     this.tabs.forEach((t, i) => {
       t.button = button('an-tab', t.label, () => this.show(i));
       t.button.setAttribute('role', 'tab');
+      t.button.dataset.guide = `stats-${t.id}:0`;
       nav.append(t.button);
     });
     const scales = h('div', 'an-scales');
@@ -101,6 +102,11 @@ export class AnalyticsPanel {
 
   get isOpen(): boolean {
     return !this.backdrop.classList.contains('hidden');
+  }
+
+  /** The tab showing, for the guide (guide-ring.ts). */
+  get guideTab(): string {
+    return TABS[this.active].id;
   }
 
   open(): void {

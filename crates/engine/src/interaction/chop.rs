@@ -2,14 +2,13 @@
 //! trunk near the ground they swing every `SWING_SECONDS`, sending `Action::ChopTree` with where the swing lands and
 //! the side the player stands on (the tree falls the other way). The trunk under the crosshair is worked out once
 //! per target block (`chop_trunk`), from the loaded blocks; the HUD shows how far the felling has got
-//! (`chop_progress`) and where its mark is (`chop_mark`): a target on the bark, there from the first look at a tree in
-//! reach (the first swing counts wherever it lands, so until then it faces the player). `ChopHits` keeps how often
-//! and when the local player struck it, for the burst and the "aim here" prompt.
+//! (`chop_progress`) and where its mark is (`chop_mark`): a target on the bark, there once the tree was swung at (the
+//! first swing counts wherever it lands). `ChopHits` keeps how often and when the local player struck it, for the
+//! burst and the "aim here" prompt.
 
 use super::aim;
 use crate::action::Action;
 use crate::block::{self, AIR};
-use crate::food::fruit::fruit_tree;
 use crate::math::{IVec3, Vec3};
 use crate::raycast::RayHit;
 use crate::sim::{mark_of, trunk, work_needed, Trunk, LOW, SWING_SECONDS};
@@ -33,8 +32,6 @@ pub(crate) struct ChopMark {
 const LEARNED: u32 = 3;
 /// How long a strike shows, in ticks.
 const BURST_TICKS: u64 = 24;
-/// How high above the ground the mark of a tree not yet swung at sits.
-const FIRST_UP: f64 = 1.1;
 
 impl Game {
     /// The trunk of the grown tree the crosshair is on, worked out again when the targeted block changes.
@@ -76,25 +73,12 @@ impl Game {
         Some((self.sim.felling.work(t.foot) as f32 / work_needed(&t, log).max(1) as f32).min(1.0))
     }
 
-    /// The mark on the tree under the crosshair; none while a fruit tree has fruit to shake down first.
+    /// The mark on the tree under the crosshair, from its first swing on.
     pub(crate) fn chop_mark(&mut self) -> Option<ChopMark> {
         let t = self.chop_trunk()?.clone();
-        let seed = self.sim.world.generator().seed();
-        let centre = Vec3::new(t.centre[0] as f64, 0.0, t.centre[1] as f64);
-        if let Some(k) = self.sim.felling.marks(t.foot) {
-            let at = mark_of(seed, &t, k);
-            return Some(ChopMark { at, out: outward(at, centre) });
-        }
-        if let Some(tree) = fruit_tree(self.target.map_or(AIR, |h| h.id)) {
-            let early = crate::opening::hut_tree(self.sim.opening) == Some(t.foot);
-            if self.sim.fruit.crop(tree, t.foot, self.sim.cal(), seed, early).hanging > 0 {
-                return None;
-            }
-        }
-        let out = outward(self.body().pos, centre);
-        let r = t.radius as f64;
-        let at = Vec3::new(centre.x + out[0] as f64 * r, t.low as f64 + FIRST_UP, centre.z + out[1] as f64 * r);
-        Some(ChopMark { at, out })
+        let k = self.sim.felling.marks(t.foot)?;
+        let at = mark_of(self.sim.world.generator().seed(), &t, k);
+        Some(ChopMark { at, out: outward(at, Vec3::new(t.centre[0] as f64, 0.0, t.centre[1] as f64)) })
     }
 
     /// The local player struck a mark.
@@ -131,3 +115,6 @@ fn outward(p: Vec3, centre: Vec3) -> [f32; 2] {
     let len = (x * x + z * z).sqrt().max(1e-3);
     [x / len, z / len]
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,8 @@
 //! The end of the tutorial (`tutorial.rs`): when the last lesson is done the camera rises over the yard and flies from ore
 //! to ore, so the player sees what a world of their own holds; the host then shows its end screen (`tutorial-end.ts`).
 //!
+//! The advanced tutorial has the end screen only.
+//!
 //! Presentation only, never saved, part of `glance.rs`: a tour is a list of stops, the last of which holds until the
 //! player goes back (`end_tour`). It is given only when the tutorial is finished in this session. A press of the jump key
 //! or a click brings the end screen at once, while the camera flies on behind it. The night ends at first light, when ore
@@ -146,7 +148,11 @@ impl Game {
         }
         if self.glance.tour_due && self.glance.allowed && self.rest_hands.lying_cell().is_none() {
             self.glance.tour_due = false;
-            self.glance.tour = self.plan_tour(eye);
+            if self.is_advanced_tutorial() {
+                self.glance.ended = true; // whoever did that one has seen the ores
+            } else {
+                self.glance.tour = self.plan_tour(eye);
+            }
         }
         let ahead = eye + self.body().look_dir() * 20.0;
         let tour = self.glance.tour.as_mut()?;

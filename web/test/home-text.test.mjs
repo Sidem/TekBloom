@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { greeting, PAUSED } from '../src/ui/greetings.ts';
 import { lastPlayedText, playTimeText, researchProgress, waitingText } from '../src/ui/home-text.ts';
-import { tipParts } from '../src/ui/tip-text.ts';
+import { presetLabel } from '../src/ui/keyboard-layout.ts';
+import { capText, tipParts } from '../src/ui/tip-text.ts';
 
 test('time played reads in the two units that matter', () => {
   assert.equal(playTimeText(0), 'Under a minute');
@@ -49,4 +50,13 @@ test('a short lead-in before a colon is the title; anything else is all body', (
   assert.deepEqual(tipParts('Just a sentence with no lead-in'), { title: '', body: 'Just a sentence with no lead-in' });
   assert.equal(tipParts('Press *E*: opens things').title, '', 'a lead-in with markup is not a title');
   assert.equal(tipParts(`${'x'.repeat(41)}: too long to be a title`).title, '');
+});
+
+test('a tip prints the cap the player\'s keyboard has at that place', () => {
+  const on = (id) => (code) => presetLabel(id, code) ?? '';
+  assert.equal(capText('Z', on('qwertz')), 'Y', 'hold to copy a line, on a German keyboard');
+  assert.equal(capText('Z', on('qwerty')), 'Z');
+  assert.equal(capText('W', on('azerty')), 'Z');
+  assert.equal(capText('Shift+Z', on('qwertz')), 'Shift+Y');
+  for (const word of ['Right-click', 'Shift', 'Space', '1', 'Left mouse']) assert.equal(capText(word, on('azerty')), word);
 });

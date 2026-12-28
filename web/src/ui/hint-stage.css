@@ -30,7 +30,7 @@
   font-size: 22px;
 }
 
-/* Over the inventory: a wide, low card at the top, with the screen moved down to make room. */
+/* Over the inventory, and in the tutorial over the screens it teaches: a wide, low card at the top, with the screen moved down to make room. */
 .guide-docked .hint-stage {
   top: 10px;
   bottom: auto;
@@ -52,7 +52,7 @@
   font-size: 19px;
 }
 
-.guide-docked:has(.hint-stage .hint:not(.hidden)) .inv-backdrop {
+.guide-docked:has(.hint-stage .hint:not(.hidden)) :is(.inv-backdrop, .mp-backdrop) {
   padding-top: 118px;
 }
 

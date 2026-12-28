@@ -25,6 +25,9 @@ const PROMPT_RANGE: f64 = 24.0;
 /// A starter patch's prompt shows from farther: the patches lie a walk away (`worldgen/strata.rs`, `STARTERS_V4`).
 const PATCH_RANGE: f64 = 160.0;
 
+/// A patch this far off is worth running to.
+const RUN_RANGE: f64 = 16.0;
+
 fn is_patch(kind: u8) -> bool {
     kind == PROMPT_COAL || kind == PROMPT_IRON || kind == PROMPT_COPPER
 }
@@ -109,6 +112,9 @@ impl Game {
         };
         if let Some((cell, _)) = self.scene_marker(s).filter(|m| self.lies_far(m.0, m.1)) {
             text += &self.bearing(cell);
+            if s == Step::PlaceCoal && (cell.as_vec3() - self.body().pos).length() > RUN_RANGE {
+                text += " Hold [Shift] to run."; // the first long walk
+            }
         }
         text
     }
@@ -145,7 +151,7 @@ impl Game {
         self.guide_craft_items().iter().map(|id| id.0).collect()
     }
 
-    /// Which panel the host has open ("build", "box", "machine", "other", or "" for none: `opening::Panel`) and the box or
+    /// Which panel the host has open (a name of `Panel::from_name`, or "" for none) and the box or
     /// machine it shows, so tips and the ring follow it.
     pub fn set_open_panel(&mut self, kind: &str, x: i32, y: i32, z: i32) {
         self.open_panel = Panel::from_name(kind).map(|kind| OpenPanel { kind, at: IVec3::new(x, y, z) });
