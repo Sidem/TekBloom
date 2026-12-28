@@ -85,6 +85,7 @@ import { GlanceCaption } from './ui/glance-caption';
 import { TutorialEnd } from './ui/tutorial-end';
 import { TutorialLink } from './ui/tutorial-link';
 import { WorldsPanel } from './ui/worlds';
+import { pagesMoveBanner } from './ui/pages-move';
 import { WorldUpgrade } from './ui/world-upgrade';
 
 const MOUSE_SENSITIVITY = 0.0022; // radians per pixel at 100% (the comfort setting scales it)
@@ -117,7 +118,8 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   if (store && session) document.getElementById('data-settings')!.append(new LeavePrompt(game, store, session).row);
   let tutorialLink: TutorialLink | null = null;
   if (store) {
-    const worldsPanel = new WorldsPanel(store, session, opened.notice, upgrade.card);
+    const banners = [...(shell.pagesMoved ? [pagesMoveBanner({ store, session })] : []), upgrade.card];
+    const worldsPanel = new WorldsPanel(store, session, opened.notice, banners);
     upgrade.onStatus = (text) => worldsPanel.say(text);
     worlds.replaceChildren(worldsPanel.el);
     if (session) menu.play.after((tutorialLink = new TutorialLink(game, store, session, (text) => menu.warn(text))).el);

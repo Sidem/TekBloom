@@ -1,0 +1,42 @@
+/* Legacy GitHub Pages migration banner (ui/pages-move.ts). */
+
+.pages-move {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: rgba(16, 22, 26, 0.86);
+}
+
+.pages-move strong {
+  font-size: 13px;
+}
+
+.pages-move-body,
+.pages-move-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.pages-move-status:empty {
+  display: none;
+}
+
+.pages-move-status {
+  color: var(--text);
+}
+
+.pages-move-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.pages-move-link {
+  text-decoration: none;
+}

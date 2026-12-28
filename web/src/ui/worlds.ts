@@ -27,7 +27,7 @@ export class WorldsPanel {
     private readonly store: WorldStore,
     private readonly session: Session | null,
     notice = '',
-    upgradeCard?: HTMLElement,
+    banners?: HTMLElement | HTMLElement[],
     private readonly pick?: (meta: WorldMeta) => void,
   ) {
     const head = h('div', 'worlds-head');
@@ -68,7 +68,8 @@ export class WorldsPanel {
       this.file.value = '';
       if (file) this.run(() => this.import(file));
     });
-    this.el.append(head, this.form, this.tutorials, ...(upgradeCard ? [upgradeCard] : []), this.list, this.status, this.file);
+    const extra = banners ? (Array.isArray(banners) ? banners : [banners]) : [];
+    this.el.append(head, this.form, this.tutorials, ...extra, this.list, this.status, this.file);
     if (session) session.onError = (text) => this.say(text);
     this.say(notice);
     this.run(() => this.refresh());

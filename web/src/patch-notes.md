@@ -4,6 +4,14 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-28 · v0.28.0 · Advanced tutorial and move to itch.io
+- There's a second, optional tutorial now — **Advanced** — with five short lessons covering research, finding ore, power, the Machines tab and blueprints. It's offered once you finish **Basics**, and both live under Tutorials on the title screen and Worlds page.
+- The Basics tutorial now opens with running (Shift) and crouching (C), and its night lesson puts a torch in your left hand (J).
+- Tree chopping targets appear once you strike a tree, instead of before.
+- Tips now name the keys printed on your own keyboard layout instead of always showing US keys.
+- Fixed a bug where a machine placed in an open gateway of the tutorial yard couldn't be picked back up.
+- TekBloom's main home is now itch.io: new visitors on the old GitHub Pages link are sent straight there, while returning players who still have worlds saved on GitHub Pages get a one-click button to export them and move over.
+
 ## 2026-12-28 · v0.27.0 · Title screen and a real loading screen
 - The game opens on a title screen now, and no world is loaded until you pick one. Before, it went straight into the last world you played, which was confusing if you wanted another one or had never played at all. The big button continues your last world, or starts the tutorial if you're new.
 - There's a proper loading screen, with a bar that shows how far it is. Before, the page could look broken for a while, since you saw the menu and a half-built world while everything was still loading.

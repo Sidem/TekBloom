@@ -15,6 +15,7 @@ import { button, h } from './dom';
 import { lastPlayedText, playTimeText } from './home-text';
 import type { Menu, Page } from './menu';
 import { noStorage } from './no-storage';
+import { pagesMoveBanner } from './pages-move';
 import { VERSION } from './patch-notes';
 import { tutorialChoices } from './tutorials';
 import { WorldsPanel } from './worlds';
@@ -37,6 +38,8 @@ export class Title {
   constructor(
     private readonly store: WorldStore | null,
     private readonly menu: Menu,
+    private readonly pagesMoved = false,
+    private readonly ready?: () => Promise<unknown>,
   ) {
     const back = h('div', 'title-art');
     back.style.backgroundImage = `url("${art}")`;
@@ -62,7 +65,8 @@ export class Title {
     const last = continueWorld(all);
     const picked = new Promise<WorldMeta>((done) => (this.pick = done));
     const { store } = this;
-    this.worlds = store && new WorldsPanel(store, null, '', undefined, (meta) => this.pick(meta));
+    const moveCard = this.pagesMoved ? pagesMoveBanner({ store, session: null, ready: this.ready }) : undefined;
+    this.worlds = store && new WorldsPanel(store, null, '', moveCard, (meta) => this.pick(meta));
     document.getElementById('worlds')!.replaceChildren(
       this.worlds?.el ?? noStorage("This browser doesn't let the game store data, so worlds can't be saved here."),
     );
@@ -75,6 +79,7 @@ export class Title {
     heading.append(img);
     this.body.replaceChildren(
       heading,
+      ...(this.pagesMoved ? [pagesMoveBanner({ store, session: null, ready: this.ready })] : []),
       ...(last ? [] : [h('p', 'title-lead', 'Mine, build and automate a world of blocks, at your own pace.')]),
       ...(notice ? [h('p', 'title-notice', notice)] : []),
       ...this.entries(last, all.length),

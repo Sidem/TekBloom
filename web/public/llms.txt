@@ -4,8 +4,7 @@
 
 ## Canonical Links
 
-- Play in browser (GitHub Pages): https://sidem.github.io/TekBloom/
-- Play on itch.io: https://hexlife.itch.io/tekbloom
+- Play in browser (itch.io): https://hexlife.itch.io/tekbloom
 - Source code & issues (GitHub, MIT License): https://github.com/Sidem/TekBloom
 - Gameplay manual (controls, worlds, co-op): https://github.com/Sidem/TekBloom/blob/main/docs/PLAYING.md
 - Factory guide (deposits, machines, power, research, eras): https://github.com/Sidem/TekBloom/blob/main/docs/FACTORY.md

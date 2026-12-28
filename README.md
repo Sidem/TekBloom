@@ -4,7 +4,7 @@
 then automate it with miners, belts, smelters, power lines, trains and drones. Peaceful, open-ended, co-op for 1–4
 players.
 
-**Play: <https://sidem.github.io/TekBloom/>**.
+**Play: <https://hexlife.itch.io/tekbloom>**.
 
 ## Run, build, check
 
@@ -36,7 +36,7 @@ Open <http://localhost:5173>. `?seed=1234` starts a world with that seed; `?play
 - **Tests without a browser:** headless scenario tests drive the full `Game`; the running game is scriptable through
   `window.tekbloom.game` (recipes in `docs/WORKFLOW.md`).
 
-Pushing to `main` runs `.github/workflows/pages.yml` (build, `npm run check`, publish): **a push deploys the live site.**
+Pushing to `main` runs `.github/workflows/pages.yml` (build, checks, publish to itch.io and the GitHub Pages redirect/migration host): **a push deploys the live site.**
 
 Licensed under [MIT](LICENSE). TekBloom is independent and not affiliated with Mojang, Microsoft or Coffee Stain;
 "Minecraft" and "Satisfactory" only describe the genre.

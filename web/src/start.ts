@@ -10,15 +10,15 @@ import type { Coop } from './net/coop';
 import { startCoop } from './net/session';
 import { continueWorld } from './save/latest';
 import { type Launch, readLaunch } from './save/launch';
+import { hasSavedWorlds, isPagesHost, ITCH_URL, pagesAction } from './save/pages-redirect';
 import { firstWorld, message, openWorld, type Opened, soloUrl } from './save/session';
-import type { WorldMeta, WorldStore } from './save/store';
+import { type WorldMeta, WorldStore } from './save/store';
 import { makeShell } from './shell';
 import { isTouchDevice, showDesktopOnly } from './ui/desktop-only';
 import { Title } from './ui/title';
 
-async function start(): Promise<void> {
-  const params = new URLSearchParams(location.search);
-  const shell = await makeShell(params);
+async function start(params: URLSearchParams, initialStore?: WorldStore | null, pagesMoved = false): Promise<void> {
+  const shell = await makeShell(params, initialStore, pagesMoved);
   const { loader, menu, store, quality } = shell;
   if (!hasWebGl2()) return loader.fail('This browser can\'t draw the game: it needs WebGL2. Turn on hardware acceleration, or try another browser.');
 
@@ -28,7 +28,7 @@ async function start(): Promise<void> {
   const loading = loadAssets();
   loading.catch(() => {}); // reported below, once someone waits for it
 
-  const title = new Title(store, menu);
+  const title = new Title(store, menu, pagesMoved, () => loading);
   let direct = launch.direct, notice = '';
   for (;;) {
     let world: WorldMeta | null = null, newcomer = false;
@@ -95,13 +95,33 @@ function hasWebGl2(): boolean {
   return gl !== null;
 }
 
-if (isTouchDevice()) {
-  showDesktopOnly();
-} else {
-  start().catch((err: unknown) => {
-    console.error(err);
-    const loader = document.getElementById('loader')!;
-    loader.className = 'failed';
-    document.getElementById('ld-text')!.textContent = `The game couldn't start: ${message(err)}`;
-  });
+/** Checks the legacy GitHub Pages redirect before downloading assets or showing the mobile gate. */
+async function boot(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  let initialStore: WorldStore | null | undefined;
+  let pagesMoved = false;
+  if (isPagesHost(location.hostname) && !(import.meta.env.DEV && params.has('preview'))) {
+    initialStore = await WorldStore.open().catch(() => null);
+    const worlds = initialStore ? await initialStore.list().catch(() => []) : [];
+    const action = pagesAction(location.hostname, params, hasSavedWorlds(worlds));
+    if (action === 'redirect') {
+      const text = document.getElementById('ld-text');
+      if (text) text.textContent = 'Redirecting to itch.io...';
+      location.replace(ITCH_URL);
+      return;
+    }
+    pagesMoved = action === 'migrate';
+  }
+  if (isTouchDevice()) {
+    showDesktopOnly();
+    return;
+  }
+  await start(params, initialStore, pagesMoved);
 }
+
+boot().catch((err: unknown) => {
+  console.error(err);
+  const loader = document.getElementById('loader')!;
+  loader.className = 'failed';
+  document.getElementById('ld-text')!.textContent = `The game couldn't start: ${message(err)}`;
+});

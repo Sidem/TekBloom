@@ -16,12 +16,12 @@ import { SoundPanel } from './ui/sound-panel';
 
 export type Shell = Awaited<ReturnType<typeof makeShell>>;
 
-export async function makeShell(params: URLSearchParams) {
+export async function makeShell(params: URLSearchParams, initialStore?: WorldStore | null, pagesMoved = false) {
   const loader = new Loader();
   const menu = new Menu();
   // A development review world (`?preview`) uses the real controls without reading or overwriting saved worlds.
   const preview = import.meta.env.DEV && params.has('preview');
-  const store = preview ? null : await WorldStore.open().catch(() => null);
+  const store = preview ? null : initialStore !== undefined ? initialStore : await WorldStore.open().catch(() => null);
   const rd = Number.parseInt(params.get('rd') ?? '', 10);
   const quality = new QualityStore(params.has('rd') ? Math.min(24, Math.max(2, Number.isFinite(rd) ? rd : DEFAULT_RADIUS)) : null);
   const comfort = new ComfortStore(), sky = new SkyStore(), sound = new SoundSystem();
@@ -34,5 +34,5 @@ export async function makeShell(params: URLSearchParams) {
   fill('quality-settings', qualityPanel.el);
   fill('quality-suggestion', qualityPanel.suggestion);
   fill('sound-panel', new SoundPanel(sound).el);
-  return { params, loader, menu, preview, store, quality, qualityPanel, comfort, sky, sound };
+  return { params, loader, menu, preview, store, pagesMoved, quality, qualityPanel, comfort, sky, sound };
 }
