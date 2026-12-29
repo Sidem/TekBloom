@@ -18,6 +18,7 @@ use crate::item::TELESCOPE;
 use crate::math::Vec3;
 use crate::Game;
 
+pub use ground::column_top;
 use ground::Aim;
 
 /// The zoom steps, as a multiple of the normal view, and the one a telescope starts at.

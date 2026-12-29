@@ -134,7 +134,6 @@ pub use process::{
     GRADER_MIN_DEPTH, GRADER_MIN_WIDTH,
 };
 pub use process::{BENCH_INPUTS, BENCH_POSTS, BENCH_STEP_TICKS, PUZZLES, PUZZLE_ROWS};
-use quarry::Quarry;
 use rail::Rail;
 use router::{Router, RouterKind};
 use sensor::Sensor;
@@ -172,7 +171,11 @@ pub use process::{
 };
 #[cfg(test)]
 pub use process::{ProcessSpec, Status as ProcessStatus, SPECS};
-pub use quarry::{max_depth_for, survey, DigBox, QuarryMode, DEFAULT_DEPTH, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH};
+#[cfg(test)]
+pub use quarry::QuarryStatus;
+pub use quarry::{
+    max_depth_for, survey, DigBox, Quarry, QuarryMode, DEFAULT_DEPTH, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, QUARRIABLE,
+};
 pub use rail::{
     dir_of, fit as fit_track, is_dock, rail_faults, rail_node_stands, write_node, write_track, yaw_of, Curve, DockFit,
     Fault, Fit, SplitWhy, Track, MAX_LINKS, MAX_SPAN,

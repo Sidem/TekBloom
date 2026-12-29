@@ -15,6 +15,7 @@ import './minimap.css';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
 import { drawMark, drawPin, type Pin, type Pins } from './pins';
+import { ME, OTHER, playerArrow } from './player-arrow';
 import { Compass, COMPASS_PX } from './compass';
 import { CHIP_PX, SeasonChip } from './season-chip';
 import { WEATHER_CHIP_PX, WeatherChip } from './weather-chip';
@@ -37,10 +38,10 @@ export class Minimap {
   /** Deposit and machine marks, drawn at the screen's resolution over the image. */
   private readonly overlay = h('canvas', 'mm-marks');
   private readonly marks: CanvasRenderingContext2D;
-  private readonly me = h('div', 'mm-arrow mm-me');
+  private readonly me = playerArrow('mm-arrow', ME, 0.95, true);
   /** Shown while the map is off. */
   private readonly restore = button('mm-restore', '', () => this.toggle());
-  private readonly others: HTMLDivElement[] = [];
+  private readonly others: SVGSVGElement[] = [];
   private readonly compass: Compass;
   private readonly chip: SeasonChip;
   private readonly weather: WeatherChip;
@@ -198,12 +199,12 @@ export class Minimap {
   private placeOthers(marks: Float32Array): void {
     const count = marks.length / 3;
     while (this.others.length < count) {
-      const a = h('div', 'mm-arrow mm-other');
+      const a = playerArrow('mm-arrow', OTHER, 0.7, false);
       this.el.append(a);
       this.others.push(a);
     }
     const scale = FRAME_PX / this.size;
-    const rim = FRAME_PX / 2 - 8;
+    const rim = FRAME_PX / 2 - 10;
     this.others.forEach((a, i) => {
       a.classList.toggle('hidden', i >= count);
       if (i >= count) return;

@@ -272,8 +272,8 @@ pub const SCANNER_RECIPE: Recipe = Recipe {
     group: Group::Tools,
     count: 1,
     inputs: &[(IRON_PLATE, 4), (COPPER_WIRE, 6), (SCREW, 4)],
-    blurb: "Hold it and right-click to list the ore deposits within 48 blocks: what, how deep, which way \
-            and how big. Never wears out.",
+    blurb: "Press G and the ore within 48 blocks lights up through the ground: what it is, where, how deep and \
+            roughly how big. U marks a deposit. Never wears out.",
 };
 
 pub const CORE_DRILL_RECIPE: Recipe = Recipe {

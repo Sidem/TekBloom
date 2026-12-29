@@ -27,7 +27,8 @@ import type { MapFilter } from './map-filter';
 import { fillPinList } from './map-pin-list';
 import { PinEditor } from './map-pin-editor';
 import { OreGuide } from './ore-guide';
-import { arrow, drawMark, drawPin, hex, type Pin, type Pins } from './pins';
+import { drawMark, drawPin, hex, type Pin, type Pins } from './pins';
+import { drawArrow, ME, OTHER } from './player-arrow';
 
 /** Blocks per screen pixel at each zoom step. */
 const ZOOMS = [0.25, 0.5, 1, 2, 4, 8, 16];
@@ -43,6 +44,9 @@ const HOVER_REACH = 8;
 const SITE_ALPHA = 0.4;
 /** Screen px kept clear around the machines "Show on map" fits into view. */
 const FOCUS_PAD = 48;
+
+/** The local player's arrow is the first thing to find on the map: larger than the others'. */
+const ME_SCALE = 1.35;
 
 export class WorldMap {
   /** Called after the map closes. `resume` is true when play should continue (M, or a click outside). */
@@ -246,8 +250,8 @@ export class WorldMap {
     }
     const px = this.game.player_x(), pz = this.game.player_z();
     const others = this.game.minimap_players();
-    for (let i = 0; i < others.length; i += 3) arrow(c, ...at(px + others[i], pz + others[i + 1]), others[i + 2], dpr, '#fa9549');
-    arrow(c, ...at(px, pz), this.game.yaw(), dpr, '#ffffff');
+    for (let i = 0; i < others.length; i += 3) drawArrow(c, ...at(px + others[i], pz + others[i + 1]), others[i + 2], dpr, OTHER, false);
+    drawArrow(c, ...at(px, pz), this.game.yaw(), dpr * ME_SCALE, ME, true);
   }
 
   private listen(): void {

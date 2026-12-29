@@ -204,7 +204,8 @@ impl DigBox {
             QuarryMode::Ramp => {
                 let max_d = self.layers().saturating_sub(1);
                 let Some(road) = self.ramp_depth(row, col) else { return true };
-                road >= max_d || layer < road
+                // Its last block stands on the bottom layer, one step above the floor.
+                road > max_d || layer < road
             }
             QuarryMode::Hillside => {
                 let highwall = ((layer / HILLSIDE_STEP) as i32).min((w - 3).max(0));

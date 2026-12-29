@@ -1,17 +1,17 @@
 //! The advanced tutorial's lessons (`Tutorial::course` 1), for players who can build a line: research, and the screens that
-//! say what is going on (map, power, machines, blueprints). Rows as in `lessons.rs`, whose rules hold here too.
+//! say what is going on (map, power, machines, blueprints), with an ore mine between them (`mine.rs`). Rows as in `lessons.rs`, whose rules hold here too.
 //!
-//! What this yard has besides (`yard.rs`): `i` lies on the world's starter iron, hidden under the grass for the scanner to
-//! find; `E` is an electric smelter; the tech of the Research lesson lacks one pack, and ghost mode's is done.
+//! What this yard has besides (`yard.rs`): it lies over a vein for the scanner to find; `E` is an electric smelter; the tech of the Research lesson lacks one pack, and ghost mode's is done.
 
 use super::facts::Fact;
 use super::lessons::{at_machine, b, boxed, crafted, screen, task, Goal, Lesson, TAKE_ALL};
+use super::mine::MINE;
 use crate::block::{BELT, COAL_ORE, GENERATOR, IRON_ORE, LAB, SMELTER, STORAGE};
 use crate::item::{COPPER_WIRE, IRON_INGOT, IRON_PLATE, RED_PACK, SCANNER, SCREW};
 use crate::opening::Panel;
 use crate::research::ids::ORE_SCANNING;
 
-pub(super) const ADVANCED: [Lesson; 5] = [
+pub(super) const ADVANCED: [Lesson; 6] = [
     Lesson {
         name: "Research",
         map: [
@@ -45,7 +45,7 @@ pub(super) const ADVANCED: [Lesson; 5] = [
         map: [
             "...........",
             "...........",
-            ".....i.....",
+            "...........",
             "...........",
             "...........",
             "..S........",
@@ -64,6 +64,7 @@ pub(super) const ADVANCED: [Lesson; 5] = [
                 "*Mark a place:* click the map where you want a pin, then *Add pin*. Pins show on your compass and minimap."),
         ],
     },
+    MINE,
     Lesson {
         name: "Power",
         map: [

@@ -186,6 +186,11 @@ impl DepositState {
         }
     }
 
+    /// Every block generation made into this deposit, mined since or not.
+    pub fn members(&self) -> &[IVec3] {
+        &self.members
+    }
+
     pub fn grade(&self) -> u32 {
         self.deposit.tier().grade()
     }

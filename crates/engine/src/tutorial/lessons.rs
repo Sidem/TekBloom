@@ -1,4 +1,4 @@
-//! The tutorial's lessons as data (the first course; the advanced one is `advanced.rs`). A lesson is a map (seen from above, the far row first, the player enters at the bottom),
+//! The tutorial's lessons as data (the first course; the advanced one is `advanced.rs` and `mine.rs`). A lesson is a map (seen from above, the far row first, the player enters at the bottom),
 //! what its boxes hold, and its tasks in order; it is done, and the next gate opens, when no task is left.
 //!
 //! The map's marks: `S` the box of parts, `X` a box that feeds the line, `O` and `U` the boxes it fills, `^ > v <` belts,
@@ -58,6 +58,11 @@ pub(crate) enum Goal {
     Load(char, ItemId),
     /// The pole's grid gives all its machines ask for.
     Full(char),
+    /// Set the quarry there as the ore mine's lesson asks, and wait until its pit is open (`mine.rs`).
+    Pit(char),
+    Dug,
+    /// A belt and a column of lifts from its end up the wall, both facing this way, in one drag.
+    Climb(char, char, char),
     /// The player's own one of these works somewhere, besides those the yard came with.
     Another(BlockId),
 }

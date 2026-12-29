@@ -9,7 +9,7 @@ import { button, h } from './dom';
 
 const CHOICES = [
   { line: 'Belts, mining, power and your first production line', advanced: false },
-  { line: 'Research, power, the map and blueprints', advanced: true },
+  { line: 'Research, an ore mine, power and blueprints', advanced: true },
 ];
 
 /** The tag behind a tutorial's name. */

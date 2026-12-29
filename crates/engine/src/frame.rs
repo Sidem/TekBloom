@@ -231,6 +231,7 @@ impl Game {
         self.update_target();
         self.update_mining(TICK as f32);
         self.update_placing(TICK as f32);
+        self.place_crafted();
         self.update_left_hand(TICK as f32);
         self.update_building();
         self.update_gather();

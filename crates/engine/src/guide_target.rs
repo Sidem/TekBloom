@@ -17,8 +17,8 @@ use crate::Game;
 
 /// What the host rings: the names its elements carry (`data-guide="<name>:<argument>"`). The box's Take all button, the
 /// machine's put-in button for an item, a hotbar slot on the HUD, a backpack slot in the open inventory, the recipe tile
-/// (or its tab) of an item; for the tutorial the left-hand slot, a tech on the research screen and two tabs of the
-/// analytics.
+/// (or its tab) of an item; for the tutorial the left-hand slot, a tech on the research screen, two tabs of the
+/// analytics, and a mode, the width and the depth on the quarry console.
 pub const TARGET_TAKE_ALL: &str = "take-all";
 pub const TARGET_PUT_IN: &str = "put-in";
 pub const TARGET_HOTBAR: &str = "hotbar";
@@ -28,6 +28,9 @@ pub const TARGET_LEFT_HAND: &str = "offhand";
 pub const TARGET_TECH: &str = "tech";
 pub const TARGET_POWER_TAB: &str = "stats-power";
 pub const TARGET_MACHINES_TAB: &str = "stats-machines";
+pub const TARGET_QUARRY_MODE: &str = "quarry-mode";
+pub const TARGET_QUARRY_WIDTH: &str = "quarry-width";
+pub const TARGET_QUARRY_DEPTH: &str = "quarry-depth";
 
 /// How near a patch or a spot the player is asked to take the thing in hand; farther off they are still walking.
 const HAND_RANGE: f64 = 12.0;

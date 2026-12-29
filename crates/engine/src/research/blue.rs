@@ -150,8 +150,8 @@ pub(super) const BLUE: [Tech; 16] = [
     },
     Tech {
         name: "Advanced Scanning",
-        blurb: "The Scanner Mk2, built from a scanner, circuits and steel: 96 blocks of range, an ore filter, ore \
-                units and mining time per deposit, and a pointer to the nearest match.",
+        blurb: "The Scanner Mk2, built from a scanner, circuits and steel: 96 blocks of range, the true shape of every \
+                deposit down to its blocks, how much ore is left, and an ore filter.",
         ring: Ring::Blue,
         wedge: Wedge::Survey,
         deed: None,

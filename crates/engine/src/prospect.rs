@@ -1,5 +1,5 @@
-//! Prospecting: the scanner lists the ore deposits around the local player, and the core drill gives
-//! exact figures for the deposits under one column.
+//! Prospecting: the scanner lights up the ore deposits around the local player (`view.rs`: what that looks like), and
+//! the core drill gives exact figures for the deposits under one column.
 //!
 //! Invariants: both are queries, never actions. They read the core and survey untracked deposits into
 //! throwaway copies (`DepositState::survey`), so the state hash never moves and co-op peers hear of
@@ -9,7 +9,7 @@
 //!
 //! Driven by `G` (`left_hand.rs`, the device in the left hand or else the right): a scanner pings on each press, always
 //! a new reading (the host's sweep sound), and again every `SCAN_COOLDOWN` while `G` stays held, a new reading then
-//! only when the deposits found change; it never pings by itself (playtest 2026-11-29). A core drill samples the ground
+//! only when the deposits found change (`pings` counts them all: the host's wave of light); it never pings by itself (playtest 2026-11-29). A core drill samples the ground
 //! while `G` is held. An ore in the right hand limits the list to that ore for either scanner (`api/prospect.rs`). To add a figure:
 //! append it to its record, bump `*_FIELDS`, and read it in `ui/prospect.ts`.
 //!
@@ -23,13 +23,15 @@ use crate::block::{
     self, BlockId, BAUXITE_ORE, CLAY, COAL_ORE, COPPER_ORE, GAS_SHALE, IRON_ORE, KAOLIN, LIMESTONE, OIL_SAND,
     QUARTZ_ORE, URANIUM_ORE,
 };
-use crate::deposits::{Deposit, DepositKey, DepositState};
+use crate::deposits::{Deposit, DepositState};
 use crate::item::{ItemId, SCANNER, SCANNER_MK2};
 use crate::math::{sort_small_by_key, IVec3, Vec3};
 use crate::sound;
 use crate::tools::{self, ToolKind};
 use crate::worldgen::{Bearing, WORLD_HEIGHT};
 use crate::Game;
+
+pub mod view;
 
 /// Each scanner, how far it finds deposits (whose centre must lie within this many blocks horizontally) and
 /// whether it has the advanced readout. To add a scanner: an item, a `ToolKind::Scanner` row in `tools.rs`
@@ -64,8 +66,9 @@ const LARGEST: [f32; 3] = [460.0, 54.6, 12.2];
 
 /// Scan record: ore, tier, dx, dz (from the player's feet), depth below the feet, size band (0 small,
 /// 1 medium, 2 large), ore units left (about, rounded to whole units; exact once the deposit is worked),
-/// minutes a full-speed mine (the tier's draw cap) takes to work it out.
-pub const SCAN_FIELDS: usize = 8;
+/// minutes a full-speed mine (the tier's draw cap) takes to work it out, how big it is on one scale for every tier
+/// (`view::rank`, 1 to 5), its place in the scan (`view::deposit_blocks`).
+pub const SCAN_FIELDS: usize = 10;
 /// Core-sample record: ore, tier, blocks left, blocks at first, units left, top y, bottom y.
 pub const DRILL_FIELDS: usize = 7;
 pub const READING_SCAN: u8 = 1;
@@ -84,10 +87,14 @@ pub struct Prospect {
     pub range: i32,
     /// Bumped with every new reading.
     pub seq: u32,
+    /// Bumped with every ping of a scanner, a new reading or not.
+    pub pings: u32,
+    /// Whether an advanced scanner took the latest scan.
+    pub advanced: bool,
     /// The ore an advanced scanner's list is limited to (`None`: every ore).
     pub filter: Option<BlockId>,
     /// The deposits the latest scan found: a ping that finds the same ones keeps the reading.
-    found: Vec<DepositKey>,
+    found: Vec<Found>,
     cooldown: f32,
     /// The block being drilled and the seconds spent on it.
     drill: Option<(IVec3, f32)>,
@@ -118,6 +125,8 @@ pub struct Found {
     pub band: u8,
     /// Ore units left (an estimate from the shape unless the deposit is tracked).
     pub units: u32,
+    /// The share of its blocks it still holds.
+    pub left: f32,
 }
 
 /// Exact figures for one deposit under a drilled column.
@@ -154,24 +163,29 @@ impl Game {
         let at = self.body().pos.floor();
         let range = scan_range_of(held).unwrap_or(SCANNERS[0].1);
         let found = self.scan(at, range);
-        let keys: Vec<DepositKey> = found.iter().map(|f| f.deposit.key).collect();
-        let p = &self.prospect;
-        if !fresh && p.kind == READING_SCAN && p.range == range && p.found == keys {
+        let p = &mut self.prospect;
+        p.pings = p.pings.wrapping_add(1);
+        let same =
+            p.found.len() == found.len() && p.found.iter().zip(&found).all(|(a, b)| a.deposit.key == b.deposit.key);
+        if !fresh && p.kind == READING_SCAN && p.range == range && same {
             return;
         }
-        self.prospect.range = range;
-        self.prospect.found = keys;
-        let r = &mut self.prospect.records;
+        p.range = range;
+        p.advanced = is_advanced(held);
+        let r = &mut p.records;
         r.clear();
-        for Found { deposit: d, band, units } in found {
+        for (nth, f) in found.iter().enumerate() {
+            let &Found { deposit: d, band, units, .. } = f;
             self.minimap.known.remember(&d);
             let (dx, dz, depth) = (d.center.x - at.x, d.center.z - at.z, at.y - d.center.y);
             let minutes = (units as f64 / (d.tier().draw_cap() * 60.0)).round() as i32;
             r.extend_from_slice(&[d.ore() as i32, d.tier() as i32, dx, dz, depth, band as i32]);
-            r.extend_from_slice(&[units as i32, minutes]);
+            r.extend_from_slice(&[units as i32, minutes, view::rank(f), nth as i32]);
         }
+        p.found = found;
         self.new_reading(READING_SCAN, at);
     }
+
     /// Every deposit, not worked out, whose centre lies within `range` blocks horizontally of `at`:
     /// lodes first, then veins, then outcrops, each nearest first.
     pub(crate) fn scan(&mut self, at: IVec3, range: i32) -> Vec<Found> {
@@ -187,7 +201,7 @@ impl Game {
                 Some(st) => (st.remaining_blocks as f32 / st.initial_blocks.max(1) as f32, st.remaining_units() as u32),
                 None => (1.0, estimated_units(&d)),
             };
-            found.push(Found { band: band(&d, left), deposit: d, units });
+            found.push(Found { band: band(&d, left), deposit: d, units, left });
         }
         sort_small_by_key(&mut found, |f| (f.deposit.tier(), flat_dist2(f.deposit.center, at)));
         found

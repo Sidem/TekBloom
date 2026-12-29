@@ -2,7 +2,7 @@
 // target (post.ts, with Glow or own antialiasing; else the canvas): chunk meshes (terrain.ts: cubes, trunks, cutout
 // cubes, leaf cards; frustum-culled, front to back), instanced boxes (boxes.ts), grass, the sky (sky.ts: drawn at the far
 // plane after the opaque world, so it shades only what it shows), water and the other see-through passes, smoke, halos,
-// fire, rain and the overlays (outlines.ts); then the bloom and composite (post.ts). Chunk meshes live in
+// fire, rain, a lit scan (scan-pass.ts) and the overlays (outlines.ts); then the bloom and composite (post.ts). Chunk meshes live in
 // chunk-meshes.ts. `gpu` (gpu-timer.ts) times the passes when asked. To add a pass: its module, a call here in order,
 // and a `gpu.mark` before it.
 
@@ -28,6 +28,7 @@ import { FarTerrainPass } from './far-terrain';
 import { Overlays } from './outlines';
 import { PostPass } from './post';
 import { MultiDrawBatch } from './quad-pool';
+import { ScanPass } from './scan-pass';
 import * as S from './shaders';
 import { ShadowPass } from './shadows';
 import { ShaftsPass } from './shafts';
@@ -75,6 +76,7 @@ export class Renderer {
   private readonly sky: SkyPass;
   private readonly volClouds: VolCloudsPass;
   private readonly water: WaterPass;
+  private readonly scan: ScanPass;
   private readonly overlays: Overlays;
   private readonly shadows: ShadowPass;
   readonly post: PostPass;
@@ -158,6 +160,7 @@ export class Renderer {
     this.animals = new AnimalPass(gl, this.linearOn);
     this.farTerrain = new FarTerrainPass(gl, this.linearOn);
     this.voxelRt = new VoxelTracePass(gl);
+    this.scan = new ScanPass(gl, this.linearOn);
     this.overlays = new Overlays(gl);
     this.shadows = new ShadowPass(gl, this.chunks, this.boxes, this.batch);
     this.ssao = new SsaoPass(gl);
@@ -508,6 +511,7 @@ export class Renderer {
     drawCalls += this.fire.draw(this.view, this.proj, f.renderTime, fog.range, f.fire, f.fireCount, f.fireFloats);
     if (!f.underwater) drawCalls += this.precip.draw(this.viewProj, f.eye, sky, drawn, this.skySettings.precip, now, wv);
     t.mark('overlays');
+    drawCalls += this.scan.draw(this.viewProj, f.eye, f.scan);
     drawCalls += this.overlays.draw(this.viewProj, f, f.eye);
     gl.bindVertexArray(null);
     if (post) {

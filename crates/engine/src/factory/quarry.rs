@@ -275,6 +275,10 @@ impl Quarry {
 }
 
 impl Factory {
+    pub fn quarries(&self) -> &[Quarry] {
+        &self.quarries
+    }
+
     /// Blocks quarries within `range` of `eye` are digging: x, y, z and progress in thousandths each.
     pub fn quarry_cracks(&self, eye: Vec3, range: f64) -> Vec<i32> {
         let digging = self.quarries.iter().filter(|q| q.status == QuarryStatus::Digging && q.progress > 0);

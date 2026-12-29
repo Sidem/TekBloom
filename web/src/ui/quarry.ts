@@ -135,6 +135,7 @@ export class QuarryPanel {
     for (const m of MODES) {
       const b = button('qy-mode', m.label, () => this.apply({ mode: m.id }));
       b.title = m.tip;
+      b.dataset.guide = `quarry-mode:${m.id}`;
       b.setAttribute('aria-pressed', 'false');
       this.modeBtns.push(b);
       modes.append(b);
@@ -324,6 +325,7 @@ export class QuarryPanel {
   private dimRow(labelText: string, min: number, max: number, step: number, key: 'width' | 'depth'): DimInputs {
     const set = (v: number) => this.apply({ [key]: v });
     const row = h('div', 'gr-dim-row');
+    row.dataset.guide = `quarry-${key}:0`; // guide-ring.ts
     const label = h('span', 'gr-dim-label', labelText);
     const input = document.createElement('input');
     Object.assign(input, { type: 'range', className: 'gr-range', min: String(min), max: String(max), step: String(step) });

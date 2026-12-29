@@ -1,0 +1,46 @@
+/* The pieces shared by the scan card, tags and pointer (scan-bits.ts). */
+
+.scan-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.scan-size {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+
+.scan-size i {
+  width: 4px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.scan-size i:nth-child(1) { height: 5px; }
+.scan-size i:nth-child(2) { height: 7px; }
+.scan-size i:nth-child(3) { height: 9px; }
+.scan-size i:nth-child(4) { height: 11px; }
+.scan-size i:nth-child(5) { height: 13px; }
+
+.scan-size i.on {
+  background: rgb(255, 196, 92);
+}
+
+.scan-arrow {
+  display: inline-block;
+  width: 16px;
+  text-align: center;
+  color: rgb(120, 230, 140);
+}
+
+.scan-figure {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.scan-depth {
+  color: rgb(150, 205, 255);
+}

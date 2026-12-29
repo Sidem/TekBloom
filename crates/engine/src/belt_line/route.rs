@@ -192,6 +192,7 @@ impl Game {
     /// dragged line. A line of one cell on a ghost removes it, as a click does without the line tool.
     pub(super) fn queue_ghosts(&mut self, cells: &[LineCell]) {
         let item = self.inventory().selected_stack().item;
+        self.settle_lack();
         if let [c] = cells {
             if self.sim.ghosts.covering(c.pos).is_some() {
                 self.act(Action::RemoveGhost { pos: c.pos });
@@ -215,7 +216,7 @@ impl Game {
             }
             let it = c.item(item);
             if let Some(slot) = slot_of(it) {
-                queue.push(super::Build { pos: c.pos, dir: c.build_facing(), item: it, slot: slot as u8, pass });
+                queue.push(super::build::Build { pos: c.pos, dir: c.build_facing(), item: it, slot: slot as u8, pass });
             }
         }
         queue.reverse();

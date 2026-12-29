@@ -2,11 +2,11 @@
 //! piece of factory with a box of parts, behind a glass gate that opens when the lesson before it works. There are two
 //! courses, each a world of its own: the first steps, and the advanced one (research and the screens).
 //!
-//! - `lessons.rs`, `advanced.rs`: the lessons as data (a drawn map, what the boxes hold, the tasks and their words).
+//! - `lessons.rs`, `advanced.rs`, `mine.rs`: the lessons as data (a drawn map, what the boxes hold, the tasks and their words).
 //!   `guide.rs`: what the tip card, the floating prompt, the outlines and the ring show for the task at hand. `facts.rs`:
 //!   what only the player's hands and screens tell. `yard.rs`: builds it. This file: progress and what is given again.
-//! - The world is `Mode::Tutorial`, always the same `SEED` under a pinned generator `VERSION`, so the mining lesson can lie
-//!   on that world's own starter iron (a miner needs a real deposit). Nothing leads from it into another world.
+//! - The world is `Mode::Tutorial`, always the same `SEED` under a pinned generator `VERSION`, so the mining lessons can lie
+//!   on that world's own starter iron and on a vein of its own (a miner needs a real deposit). Nothing leads from it into another world.
 //!
 //! Core state (`Sim::tutorial`, saved with the mode): which course, where the yard lies, how many lessons are done and
 //! the facts seen; it never goes back. The task at hand is not state: it is read from what stands and what the players hold, so doing things in another
@@ -15,7 +15,7 @@
 //! Nobody can get stuck: until the last lesson is done what the yard came with can't be broken or turned (`yard_keeps`),
 //! and what a lesson hands out is handed out again when it was used up for something else (`restock`).
 
-use crate::block::{self, BlockId, AIR, BELT, FRAMED_GLASS};
+use crate::block::{self, BlockId, AIR, BELT, FRAMED_GLASS, LIFT};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::daytime::DAY_TICKS;
 use crate::factory::{DIRS, ROLE_FUEL};
@@ -30,6 +30,7 @@ mod advanced;
 mod facts;
 mod guide;
 mod lessons;
+mod mine;
 mod yard;
 pub use facts::Fact;
 pub(crate) use facts::Watch;
@@ -51,8 +52,6 @@ const GATE: i32 = 1;
 const COURSES: [&[Lesson]; 2] = [&lessons::LESSONS, &advanced::ADVANCED];
 /// The advanced one.
 pub(crate) const ADVANCED: u8 = 1;
-/// The mark that lies on the world's starter iron: open ore to mine, or hidden to be found.
-const ON_IRON: [char; 2] = ['m', 'i'];
 /// How often (ticks) the core looks whether the lesson is done.
 const LOOK: u64 = 15;
 /// How many ticks the evening of the last lesson moves on in one, until it is dark: the light goes in seconds.
@@ -97,6 +96,8 @@ impl Tutorial {
         let (origin, dir, done) = (r.ivec3()?, r.u8()?, r.u8()?);
         let (course, seen) = if r.version >= 132 { (r.u8()?, r.u16()?) } else { (0, 0) };
         let lessons = COURSES.get(usize::from(course))?;
+        // The advanced yard lay elsewhere and had a lesson less: such a world counts as finished.
+        let done = if r.version < 133 && course == ADVANCED { lessons.len() as u8 } else { done };
         (dir < 4 && usize::from(done) <= lessons.len()).then_some(Tutorial { origin, dir, done, course, seen })
     }
 
@@ -121,10 +122,10 @@ impl Tutorial {
         self.origin + DIRS[(dir + 1) % 4] * r + DIRS[dir] * d + UP * y
     }
 
-    /// The cell that lesson `lesson`'s map marks `mark`, above the ground.
+    /// The (lowest) cell that lesson `lesson`'s map marks `mark`, above the ground or in its pit (`mine.rs`).
     fn cell_in(&self, lesson: usize, mark: char) -> Option<IVec3> {
         let (r, d) = self.lessons()[lesson].find(mark)?;
-        Some(self.at(r, d + lesson as i32 * PITCH, 1))
+        Some(self.at(r, d + lesson as i32 * PITCH, *mine::levels(mark).start()))
     }
 
     /// The same for the lesson at hand.
@@ -137,7 +138,8 @@ impl Tutorial {
     pub(crate) fn cells(&self, mark: char) -> Vec<IVec3> {
         let near = i32::from(self.done) * PITCH;
         let marks = self.lesson().into_iter().flat_map(|l| l.marks());
-        marks.filter(|m| m.0 == mark).map(|(_, r, d)| self.at(r, d + near, 1)).collect()
+        let here = marks.filter(|m| m.0 == mark);
+        here.flat_map(|(_, r, d)| mine::levels(mark).map(move |y| self.at(r, d + near, y))).collect()
     }
 
     /// The cells of a line of belts running `way` in the order they carry.
@@ -184,7 +186,9 @@ impl Tutorial {
 impl Sim {
     /// Whether `pos` is a piece of the tutorial's yard that stays as it is until the last lesson is done.
     pub(crate) fn yard_keeps(&self, pos: IVec3) -> bool {
-        self.tutorial.is_some_and(|t| t.lesson().is_some() && t.is_yard(pos))
+        // It came with nothing at or under its ground: a machine there is the player's.
+        let own = |t: &Tutorial| pos.y <= t.origin.y && self.factory.has_machine_at(pos);
+        self.tutorial.is_some_and(|t| t.lesson().is_some() && t.is_yard(pos) && !own(&t))
     }
 
     /// Hurries the last evening, and every so often restocks the lesson at hand or, when it works, opens the gate.
@@ -195,6 +199,9 @@ impl Sim {
         let last = usize::from(t.done) + 1 == t.lessons().len();
         if !look && !last {
             return;
+        }
+        if look {
+            self.mind_quarries(&t);
         }
         if let Some(i) = self.task_at_hand(&t, lesson) {
             if lesson.tasks[i].goal == Goal::Sleep && !crate::daytime::is_dark(self.cal()) {
@@ -274,13 +281,15 @@ impl Sim {
 
     /// The first task of `lesson` still to do. What was only to be fetched, made, fed or taken in the left hand counts as done once a later task is, or
     /// is being crafted: the belts are gone from the pack when they lie in the line, the ingots when the plates are made.
+    /// Digging is over for good once the pit is open.
     /// `None` once the line's box holds what it was built for, even if a fire went out since.
     pub(crate) fn task_at_hand(&self, t: &Tutorial, lesson: &'static Lesson) -> Option<usize> {
         let met: Vec<bool> = lesson.tasks.iter().map(|task| self.goal_met(t, task.goal)).collect();
         if matches!(lesson.tasks.last(), Some(Task { goal: Goal::Get(..), .. })) && met.last() == Some(&true) {
             return None;
         }
-        (0..met.len()).find(|&i| {
+        let dug = lesson.tasks.iter().zip(&met).rposition(|(task, &met)| task.goal == Goal::Dug && met);
+        (dug.unwrap_or(0)..met.len()).find(|&i| {
             let fetch =
                 matches!(lesson.tasks[i].goal, Goal::Hold(..) | Goal::Craft(_) | Goal::Left(_) | Goal::Load(..));
             let begun = |goal| match goal {
@@ -342,6 +351,11 @@ impl Sim {
             Goal::Full(pole) => {
                 let grids = f.power_grids();
                 grids.iter().any(|g| g.key == cell(pole) && g.demand > 0 && g.demand <= g.capacity)
+            }
+            Goal::Pit(mark) => f.quarry(cell(mark)).is_some_and(|q| self.digs_the_pit(t, q)),
+            Goal::Dug => self.pit_open(t),
+            Goal::Climb(belt, lifts, way) => {
+                self.runs(t, cell(belt), BELT, way) && t.cells(lifts).into_iter().all(|c| self.runs(t, c, LIFT, way))
             }
             Goal::Another(b) => f.processors().iter().any(|p| p.spec.block == b && !t.is_yard(p.pos)),
         }

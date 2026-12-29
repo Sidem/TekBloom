@@ -29,9 +29,14 @@ impl Game {
     }
 
     /// The belt line being dragged out (belt_line.rs): 4 numbers per cell (x, y, z, 1 if it will be
-    /// built, 0 past the belts in hand); empty when there is none.
+    /// built, 0 if left out, 0xRRGGBB if it is upgraded or made first); empty when there is none.
     pub fn line_cells(&self) -> Vec<i32> {
         self.planned_cells()
+    }
+
+    /// What a belt line just built is having made or goes without, to say once ("" most of the time).
+    pub fn take_line_notice(&mut self) -> String {
+        std::mem::take(&mut self.line.notice)
     }
 
     /// Boxes to outline while placing, 7 numbers each: lowest and highest cells, then a colour (0xRRGGBB;

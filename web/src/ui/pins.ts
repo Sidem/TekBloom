@@ -2,8 +2,8 @@
 // plus a few words), kept with the world's record in the browser (save/session.ts), never in the save:
 // like prospected deposits, pins are the player's memory, not the world. Pin kinds are the ores of the
 // engine's ore guide (`ore_guide`, so names and colours stay the engine's) plus Home and Note.
-// `drawMark` / `drawPin` / `arrow` draw the engine's map marks, pins and players on a canvas for the minimap and the
-// map. Which pins and marks show is map-filter.ts's call; hovering one is map-info.ts. To add a pin kind: a row in
+// `drawMark` / `drawPin` draw the engine's map marks and pins on a canvas for the minimap and the map (players:
+// player-arrow.ts). Which pins and marks show is map-filter.ts's call; hovering one is map-info.ts. To add a pin kind: a row in
 // `EXTRA_KINDS` (it gets a filter chip by itself).
 
 import type { Game } from '../wasm/engine.js';
@@ -316,24 +316,6 @@ function drawSpaceMark(c: CanvasRenderingContext2D, x: number, y: number, shape:
   }
   c.fill();
   c.stroke();
-}
-
-/** A player arrow at canvas point (x, y), turned by `yaw` (0 faces north, up the map). */
-export function arrow(c: CanvasRenderingContext2D, x: number, y: number, yaw: number, dpr: number, color: string): void {
-  c.save();
-  c.translate(x, y);
-  c.rotate(yaw);
-  c.beginPath();
-  c.moveTo(0, -8 * dpr);
-  c.lineTo(6 * dpr, 7 * dpr);
-  c.lineTo(0, 3 * dpr);
-  c.lineTo(-6 * dpr, 7 * dpr);
-  c.closePath();
-  c.fillStyle = color;
-  c.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-  c.fill();
-  c.stroke();
-  c.restore();
 }
 
 /** A pin whose point is at (x, y): a round head on a short stem, and its label when given. */

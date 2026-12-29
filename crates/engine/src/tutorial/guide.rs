@@ -5,11 +5,12 @@
 
 use wasm_bindgen::prelude::*;
 
-use super::{generator, Fact, Goal, Task, Tutorial, ADVANCED, UP};
-use crate::block::{BlockId, AIR, BELT};
+use super::{generator, mine, Fact, Goal, Task, Tutorial, ADVANCED, UP};
+use crate::block::{BlockId, AIR, BELT, LIFT};
 use crate::ghost_mode::push_box;
 use crate::guide_target::{
-    TARGET_MACHINES_TAB, TARGET_POWER_TAB, TARGET_PUT_IN, TARGET_RECIPE, TARGET_TAKE_ALL, TARGET_TECH,
+    TARGET_MACHINES_TAB, TARGET_POWER_TAB, TARGET_PUT_IN, TARGET_QUARRY_DEPTH, TARGET_QUARRY_MODE, TARGET_QUARRY_WIDTH,
+    TARGET_RECIPE, TARGET_TAKE_ALL, TARGET_TECH,
 };
 use crate::item::{self, ItemId};
 use crate::math::IVec3;
@@ -66,6 +67,11 @@ impl Game {
         self.note_pin();
     }
 
+    /// The host marked the deposit at (x, y, z) in a scan.
+    pub fn deposit_marked(&mut self, x: i32, y: i32, z: i32) {
+        self.note_mark(IVec3::new(x, y, z));
+    }
+
     /// Whether every lesson of the tutorial is done.
     pub fn tutorial_finished(&self) -> bool {
         self.sim.tutorial.is_some_and(|t| t.lesson().is_none())
@@ -79,6 +85,7 @@ impl Game {
             let item = match goal {
                 Goal::Set(_, b) | Goal::Run(_, b, _) => ItemId::from(b).0,
                 Goal::Lay(..) => ItemId::from(BELT).0,
+                Goal::Climb(..) => ItemId::from(LIFT).0,
                 Goal::Left(item) => item.0,
                 _ => continue,
             };
@@ -167,7 +174,11 @@ impl Game {
             }
         }
         if let Some(panel) = self.panel_kind() {
-            let key = if panel == Panel::Map { 'M' } else { 'E' };
+            let key = match panel {
+                Panel::Map => "M",
+                Panel::Quarry => "Esc",
+                _ => "E",
+            };
             return Some(format!("{} (Close this with [{key}] first.)", task.text));
         }
         if self.tutorial_hands_full() {
@@ -187,7 +198,8 @@ impl Game {
                 return Some(format!("*Where did the {name} go?* Hold [Left mouse] on it to pick it up again."));
             }
         }
-        Some(self.plan_text(task.goal).unwrap_or(task.text).to_string())
+        let climb = self.climb_step().and_then(|s| s.words);
+        Some(self.plan_text(task.goal).or(climb).unwrap_or(task.text).to_string())
     }
 
     /// The way back into the Blueprints lesson for someone who left ghost mode, or put the copy away unplanned.
@@ -234,6 +246,7 @@ impl Game {
                 let (gap, _) = self.line_gap(&t, mark, way)?;
                 (!self.stands(gap, BELT)).then_some((BELT.into(), gap))
             }
+            Goal::Climb(..) => self.climb_step().and_then(|s| Some((s.item?, s.cell))),
             _ => None,
         }
     }
@@ -293,6 +306,8 @@ impl Game {
                 let picked = self.selected_pole() == at(pole);
                 at(if picked { to } else { pole }).map(|c| (c, PROMPT_WIRE))
             }
+            Goal::Pit(mark) => at(mark).map(|c| (c, PROMPT_OPEN)),
+            Goal::Climb(..) => self.climb_step().map(|s| (s.cell, s.prompt)),
             Goal::Sleep => at('B').filter(|_| self.rest_hands.lying_cell().is_none()).map(|c| (c, PROMPT_BED)),
             Goal::Load(mark, _) => at(mark).map(|c| (c, PROMPT_OPEN)),
             Goal::Do(Fact::Copied) => at('F').map(|c| (c, PROMPT_COPY_LINE)),
@@ -305,12 +320,16 @@ impl Game {
         let t = self.sim.tutorial?;
         let mut out = Vec::new();
         for task in t.lesson().map_or(&[][..], |l| l.tasks) {
-            // What a screen is to tell first isn't given away.
-            if matches!(task.goal, Goal::Do(_)) && !self.sim.goal_met(&t, task.goal) {
+            // What a screen is to tell first isn't given away, and nothing goes into a pit that is still dug.
+            if matches!(task.goal, Goal::Do(_) | Goal::Dug) && !self.sim.goal_met(&t, task.goal) {
                 break;
             }
-            let (Goal::Set(mark, _) | Goal::Run(mark, ..) | Goal::Lay(mark, _)) = task.goal else { continue };
-            for cell in t.cells(mark) {
+            let (mark, more) = match task.goal {
+                Goal::Set(mark, _) | Goal::Run(mark, ..) | Goal::Lay(mark, _) => (mark, None),
+                Goal::Climb(belt, lifts, _) => (belt, Some(lifts)),
+                _ => continue,
+            };
+            for cell in t.cells(mark).into_iter().chain(more.into_iter().flat_map(|m| t.cells(m))) {
                 if self.sim.world.block_anywhere(cell).is_none_or(|b| b == AIR) {
                     // The miner is set on its ore: that block shows the outline.
                     push_box(&mut out, &[if mark == 'm' { cell - UP } else { cell }], GAP_CYAN);
@@ -337,6 +356,14 @@ impl Game {
                 Some((TARGET_PUT_IN, i32::from(item.0)))
             }
             (Panel::Build, _) => self.tutorial_craft().map(|item| (TARGET_RECIPE, i32::from(item.0))),
+            (Panel::Quarry, Goal::Pit(mark)) => {
+                let q = self.sim.factory.quarry(t.cell(mark)?)?;
+                Some(match () {
+                    _ if q.mode != mine::MODE => (TARGET_QUARRY_MODE, mine::MODE as i32),
+                    _ if q.width != mine::WIDTH => (TARGET_QUARRY_WIDTH, 0),
+                    _ => (TARGET_QUARRY_DEPTH, 0),
+                })
+            }
             (Panel::Research, Goal::Study(tech)) => Some((TARGET_TECH, i32::from(tech))),
             (Panel::Power | Panel::Machines | Panel::Stats, Goal::Do(Fact::PowerTab)) => Some((TARGET_POWER_TAB, 0)),
             (Panel::Power | Panel::Machines | Panel::Stats, Goal::Do(Fact::MachinesTab)) => {

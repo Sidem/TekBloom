@@ -181,7 +181,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   const blueprints = new BlueprintPanel(game, library, (id) => hud.itemIcon(id));
   const sites = new SitePanel(game), drone = new DronePanel(game, (id) => hud.itemIcon(id));
   const craftQueue = new CraftQueueView(game, (id) => hud.itemIcon(id));
-  const prospect = new ProspectPanel(game);
+  const prospect = new ProspectPanel(game, renderer, (id) => hud.itemIcon(id));
   prospect.onReading = () => sound.cue('scan');
   const pins = new Pins(game, meta.pins);
   const logbook = new LogbookPanel(game, pins);
@@ -219,7 +219,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   const panels = [tutorialEnd, inventory, research, codex, questJournal, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
   const panelOpen = () => panels.some((p) => p.isOpen);
   const glanceCaption = new GlanceCaption(game, (id) => hud.itemIcon(id));
-  const guideRing = new GuideRing(game, inventory, { research, map: worldMap, stats: analytics, blueprints }, panelOpen, () => !hints.openingSkipped);
+  const guideRing = new GuideRing(game, inventory, { research, map: worldMap, stats: analytics, blueprints, quarry: quarryPanel }, panelOpen, () => !hints.openingSkipped);
 
   // ---- menu / pointer lock (pause.ts)
   const closers = [tutorialEnd, research, codex, questJournal, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
@@ -458,7 +458,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
         time: game.sun_time(), days: game.day_number() - 1 + game.time_of_day(),
         weather: weatherNow(now), wind, seasonFoliage, seasonGround,
         lineCells: game.line_cells(), quarryBoxes: quarryPanel.quarryBox() ?? game.placement_box(),
-        cracks: game.quarry_cracks(), chopMark: game.chop_mark_at(),
+        cracks: game.quarry_cracks(), chopMark: game.chop_mark_at(), scan: prospect.frame(now),
         underwater: game.eye_in_water(), satellites: game.sky_satellites(),
         // Zero-copy views into `wasm.memory.buffer` come last so no earlier wasm allocation in this frame can detach them.
         ...boxViews(game, wasm.memory, instanceFloats),
@@ -485,7 +485,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
       nameTags.update(labels, game.label_count(), renderer, (id) => coop?.name(id));
       hud.update(now, { frames, frameMs, workMs: stream.ms, ...renderer.stats });
       speedrunOverlay.update(); guideRing.update(now); glanceCaption.update();
-      hints.update(); questHud.update(); todo.update(); planCard.update(now); craftQueue.update(); prospect.update();
+      playerList.notice(game.take_line_notice()); hints.update(); questHud.update(); todo.update(); planCard.update(now); craftQueue.update(); prospect.update(now);
     }
     if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) {
       speedrunPanel.refresh(); recorderPanel.refresh();

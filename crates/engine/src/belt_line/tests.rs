@@ -282,7 +282,10 @@ fn without_underpasses_the_line_is_built_but_the_tunnel_is_left_out() {
     g.assign_passes();
     let flags: Vec<i32> = g.planned_cells().chunks(4).map(|c| c[3]).collect();
     assert_eq!(flags, [1, 1, 0, 0, 1, 1]);
-    assert!(g.belt_line_label().contains("1 underpass") && g.belt_line_label().contains("1 underpass missing"));
+    assert!(
+        g.belt_line_label().contains("1 underpass")
+            && g.belt_line_label().contains("missing: research Underpasses first")
+    );
 }
 
 /// Belts `0..n` along x at y 70, a lone Mk2 at the far end, all registered in the factory.
@@ -505,7 +508,7 @@ fn dragging_a_mk2_belt_line_down_a_cliff_uses_mk2_lifts_from_stock() {
     stock(&mut g, &[(0, ItemId::block(FAST_BELT), 10), (1, LIFT_MK2, 5)], 0);
     let (start, end) = (IVec3::new(-2, 204, 0), IVec3::new(4, 201, 0));
     g.line.start = Some((start, EAST));
-    let lifts = g.stocked_lifts(ItemId::block(FAST_BELT));
+    let lifts = g.lifts_allowed(ItemId::block(FAST_BELT));
     g.line.cells = super::plan(|p| g.sim.world.get_block(p), start, end, EAST, lifts).0;
     g.assign_passes();
     let planned = g.line.cells.clone();
@@ -589,7 +592,7 @@ fn dragging_down_a_tunnel_wall_builds_drops_facing_away_from_the_wall_without_a_
     stock(&mut g, &[(0, BELT.into(), 10), (1, ItemId::block(block::LIFT), 10)], 0);
     let (start, end) = (IVec3::new(0, 206, 0), IVec3::new(0, 201, 0));
     let ctx = path::Context { start_wall: Some(NORTH), belt_dir: &|_| None, lift_at: &|_| None };
-    let lifts = g.stocked_lifts(BELT.into());
+    let lifts = g.lifts_allowed(BELT.into());
     g.line.cells = path::plan_with(|p| g.sim.world.get_block(p), &ctx, start, end, EAST, lifts).0;
     g.assign_passes();
     // Clicked the north wall while facing east: mounts flush against the north wall, facing south (away from it).
@@ -665,7 +668,7 @@ fn ghost_mode_drag_down_a_wall_plants_and_builds_downward_drops_with_one_lift_in
     stock(&mut g, &[(0, BELT.into(), 1), (1, ItemId::block(block::LIFT), 1)], 0);
     g.toggle_ghost_mode();
     let ctx = path::Context { start_wall: Some(NORTH), belt_dir: &|_| None, lift_at: &|_| None };
-    let lifts = g.stocked_lifts(BELT.into());
+    let lifts = g.lifts_allowed(BELT.into());
     g.line.cells =
         path::plan_with(|p| g.sim.world.get_block(p), &ctx, IVec3::new(0, 205, 0), IVec3::new(0, 201, 0), NORTH, lifts)
             .0;
@@ -686,4 +689,35 @@ fn ghost_mode_drag_down_a_wall_plants_and_builds_downward_drops_with_one_lift_in
         let b = g.sim.factory.belt_at(IVec3::new(0, y, 0));
         assert_eq!((b.shape, b.dir), (Shape::Drop, SOUTH));
     }
+}
+
+#[test]
+fn a_cancelled_line_leaves_nothing_behind_when_the_button_is_let_go() {
+    let mut g = Game::new(2024, 3);
+    run_until_ready(&mut g);
+    belt_test_slab(&mut g);
+    stock(&mut g, &[(0, BELT.into(), 10)], 0);
+    let east = std::f64::consts::FRAC_PI_2;
+    g.set_look(east, -1.3);
+    g.run_ticks(1);
+    // The host reports both buttons every frame.
+    let hold = |g: &mut Game, using: bool, mining: bool| {
+        for _ in 0..12 {
+            g.set_using(using);
+            g.set_mining(mining);
+            g.run_ticks(1);
+        }
+    };
+    hold(&mut g, true, false);
+    g.set_look(east, -0.15);
+    hold(&mut g, true, false);
+    assert!(g.line.cells.len() > 2);
+    hold(&mut g, true, true);
+    hold(&mut g, true, false);
+    assert!(g.line.cells.is_empty(), "still cancelled while the button stays down");
+    hold(&mut g, false, false);
+    assert_eq!((g.sim.factory.count(factory::Kind::Belt), g.item_total(BELT)), (0, 10));
+    g.set_look(east, -1.3);
+    hold(&mut g, true, false);
+    assert!(!g.line.cells.is_empty(), "the next press starts a line again");
 }

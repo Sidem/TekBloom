@@ -8,9 +8,13 @@
 use super::Goal;
 use crate::action::Action;
 use crate::block::SMELTER;
+use crate::math::IVec3;
 use crate::opening::Panel;
 use crate::prospect::READING_SCAN;
 use crate::Game;
+
+/// A marked deposit this near the mine's miner is its vein (a scan gives the middle of one).
+const VEIN_NEAR: i32 = 8;
 
 /// The bit in `Tutorial::seen`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -32,9 +36,11 @@ pub enum Fact {
     Planned = 9,
     /// Opened the blueprint library.
     Library = 10,
+    /// Marked the vein under the ore mine's lesson in a scan.
+    Marked = 11,
 }
 
-const ALL: [Fact; 11] = [
+const ALL: [Fact; 12] = [
     Fact::Ran,
     Fact::Crouched,
     Fact::Scanned,
@@ -46,6 +52,7 @@ const ALL: [Fact; 11] = [
     Fact::Copied,
     Fact::Planned,
     Fact::Library,
+    Fact::Marked,
 ];
 
 impl Fact {
@@ -74,6 +81,8 @@ pub(crate) struct Watch {
     held: u32,
     /// The host set a pin on the map.
     pinned: bool,
+    /// The deposit last marked in a scan. It stays marked, so marking it early counts too.
+    marked: Option<IVec3>,
 }
 
 impl Game {
@@ -110,12 +119,22 @@ impl Game {
             Fact::Copied => self.copy_in_hand(),
             Fact::Planned => self.copy_planned(),
             Fact::Library => shows(Panel::Library),
+            Fact::Marked => {
+                let miner = self.sim.tutorial.and_then(|t| t.cell('y'));
+                let near = |(at, ore): (IVec3, IVec3)| (at.x - ore.x).abs().max((at.z - ore.z).abs()) <= VEIN_NEAR;
+                miner.zip(self.lesson_watch.marked).is_some_and(near)
+            }
         }
     }
 
     /// The host set a pin on the map.
     pub(crate) fn note_pin(&mut self) {
         self.lesson_watch.pinned = true;
+    }
+
+    /// The player marked the deposit at `at` in a scan.
+    pub(crate) fn note_mark(&mut self, at: IVec3) {
+        self.lesson_watch.marked = Some(at);
     }
 
     /// A blueprint with a smelter in it is in hand: the lesson's line, not a stray belt of it.

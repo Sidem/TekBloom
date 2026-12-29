@@ -85,7 +85,7 @@ export class TutorialEnd {
     buttons.append(button('secondary-btn', 'Stay and build here', () => this.close(true)));
     this.note.textContent = advanced
       ? 'These keys work in every world.'
-      : 'Coal, iron and copper lie near the start of every world. If you like, the advanced tutorial goes on with research, power, the map and blueprints.';
+      : 'Coal, iron and copper lie near the start of every world. If you like, the advanced tutorial goes on with research, an ore mine under the ground, power and blueprints.';
     const title = advanced ? 'Advanced tutorial complete!' : 'Basics tutorial complete!';
     this.el.replaceChildren(h('h2', '', title), tools, ...(advanced ? [keys] : []), this.note, buttons);
     this.el.classList.remove('hidden');

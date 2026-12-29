@@ -3,7 +3,8 @@
 //! same level, up to the reach of the best underpass, and [`dive`] turns the last belt into an entry and
 //! puts an exit there. [`assign`] then picks which underpass each pair is: the lowest one that covers the
 //! width, is at least the belt's Mk (so it isn't slower than the line) and that the inventory holds a pair
-//! of; a pair it has none of is `short`, drawn red and left out when the line is built ([`affordable`]).
+//! of; a pair it has none of is `short`: made by hand for the line if it can be (`craft.rs`), else drawn red and left out
+//! when the line is built ([`affordable`]).
 //! Too wide to go under, or no free cell before the path ends: the line stops there, with the obstacle
 //! marked red (`BeltLine::blocked`).
 //!
@@ -140,18 +141,6 @@ pub(super) fn assign_lifts(cells: &mut [LineCell], belt_tier: u8, mut have: [u32
 }
 
 impl Game {
-    /// How many lifts of at least the held belt's Mk the inventory holds (unlimited in ghost mode if any is carried).
-    pub(super) fn stocked_lifts(&self, held: ItemId) -> usize {
-        let belt_tier = tiers::placed_by(held).map_or(0, |(_, t)| t) as usize;
-        let family = tiers::family(LIFT).map_or(&[][..], |f| f.items);
-        let count: usize = family.iter().skip(belt_tier).map(|&it| self.inventory().count(it) as usize).sum();
-        if self.ghost_mode && count > 0 {
-            usize::MAX / 2
-        } else {
-            count
-        }
-    }
-
     /// Picks the underpasses and lifts of the dragged line from what the inventory holds (every frame while dragging).
     pub(super) fn assign_passes(&mut self) {
         let held = self.inventory().selected_stack().item;
@@ -169,6 +158,7 @@ impl Game {
             *n = free(self.inventory().count(item));
         }
         assign_lifts(&mut self.line.cells, belt_tier, have_lifts);
+        self.plan_crafts();
     }
 
     /// The HUD card of a belt line being dragged (not an upgrade): belts, underpasses, what is missing.
@@ -178,9 +168,7 @@ impl Game {
         let belts = cells.iter().filter(|c| c.piece == Piece::Belt).count();
         let is_pass = |c: &&LineCell| matches!(c.piece, Piece::Entry(_));
         let passes = cells.iter().filter(is_pass).count();
-        let short = cells.iter().filter(is_pass).filter(|c| c.short).count();
         let lifts = cells.iter().filter(|c| c.piece == Piece::Lift).count();
-        let short_lifts = cells.iter().filter(|c| c.piece == Piece::Lift && c.short).count();
         let sloped = cells.iter().filter(|c| matches!(c.shape, Shape::Up | Shape::Down)).count();
         let have = self.inventory().count(self.inventory().selected_stack().item) as usize;
         let title = if self.line.route == super::Route::Found { "Auto-route" } else { "Belt line" };
@@ -201,15 +189,10 @@ impl Game {
         if have < belts && !self.ghost_mode {
             s += &format!(" · you have {have}");
         }
-        if short > 0 {
-            s += &format!(" · {} missing (red), left out", plural(short, "underpass", "underpasses"));
+        if self.line.blocked.is_some() && self.line.lifts_wanted == 0 {
+            s += " · too big to pass (red)";
         }
-        if short_lifts > 0 {
-            s += &format!(" · {} missing (red), left out", plural(short_lifts, "lift", "lifts"));
-        }
-        if self.line.blocked.is_some() {
-            s += " · too wide to go under (red)";
-        }
+        s += &self.lack_rows();
         let verb = if self.ghost_mode { "Plant ghosts" } else { "Build" };
         let keys = crate::factory::hud_keys(&[("Release RMB", verb), ("LMB", "Cancel")]);
         format!("{s}\n{keys}")

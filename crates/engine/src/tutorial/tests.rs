@@ -90,7 +90,25 @@ fn follow(sim: &mut Sim, t: &Tutorial, goal: Goal) {
                 sim.apply(ME, Action::PlaceBlock { pos, slot, facing: t.facing(way), against: pos - UP });
             }
         }
-        Goal::Get(..) | Goal::Learn(_) | Goal::Full(_) => {}
+        Goal::Pit(mark) => sim.apply(
+            ME,
+            Action::SetQuarry {
+                pos: cell(mark),
+                width: mine::WIDTH,
+                depth: mine::DIG,
+                paused: sim.factory.quarry(cell(mark)).unwrap().paused,
+                mode: mine::MODE as u8,
+            },
+        ),
+        // What one drag builds (`the_lifts_go_up_the_wall_in_one_drag`).
+        Goal::Climb(belt, lifts, way) => {
+            let up = t.cells(lifts).into_iter().map(|c| (c, block::LIFT));
+            for (pos, b) in std::iter::once((cell(belt), BELT)).chain(up) {
+                let slot = slot_of(sim, b.into());
+                sim.apply(ME, Action::PlaceBlock { pos, slot, facing: t.facing(way), against: pos - UP });
+            }
+        }
+        Goal::Get(..) | Goal::Learn(_) | Goal::Full(_) | Goal::Dug => {}
         Goal::Do(fact) => sim.apply(ME, Action::TutorialFact(fact)),
         Goal::Left(item) => {
             sim.apply(ME, Action::SelectSlot { slot: slot_of(sim, item) });
@@ -539,10 +557,18 @@ fn a_tutorial_saved_before_the_advanced_one_goes_on() {
     assert_eq!(Tutorial::read_state(&mut r), Some(t));
     let mut r = ByteReader::new(&w.bytes);
     assert_eq!(Tutorial::read_state(&mut r), Some(t));
-    let wrong = Tutorial { done: 6, course: ADVANCED, ..t };
+    let wrong = Tutorial { done: 7, course: ADVANCED, ..t };
     let mut w = ByteWriter::default();
     wrong.write_state(&mut w);
     assert_eq!(Tutorial::read_state(&mut ByteReader::new(&w.bytes)), None, "a lesson that course doesn't have");
+    // The advanced yard moved when it got its mine: an older one is over, and the player keeps the world.
+    let old = Tutorial { done: 2, course: ADVANCED, ..t };
+    let mut w = ByteWriter::default();
+    old.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    r.version = 132;
+    assert_eq!(Tutorial::read_state(&mut r).map(|t| t.lesson().is_none()), Some(true));
+    assert_eq!(Tutorial::read_state(&mut ByteReader::new(&w.bytes)), Some(old));
 }
 
 /// Playtest, 2026-12-28: a lesson's only machine set down in an open gateway counted as wall and never came up again.

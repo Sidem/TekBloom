@@ -136,7 +136,7 @@ function drawSoftTarget(gl: WebGL2RenderingContext, line: LineProgram, corners: 
   return 2;
 }
 
-/** Draws the outlines of `cells` (x, y, z, then 0 short, 1 built or 0xRRGGBB upgraded) relative to `eye`; returns the draw calls. */
+/** Draws the outlines of `cells` (x, y, z, then 0 short, 1 built or 0xRRGGBB upgraded or made first) relative to `eye`; returns the draw calls. */
 function drawLineCells(
   gl: WebGL2RenderingContext,
   line: LineProgram,

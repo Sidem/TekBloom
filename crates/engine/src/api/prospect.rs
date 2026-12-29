@@ -1,10 +1,12 @@
 //! Prospecting readings for the host (`web/src/ui/prospect.ts`): the latest scan or core sample as
-//! flat records (their layout is in `prospect.rs`), where it was taken, and deposit names.
+//! flat records (their layout is in `prospect.rs`), where it was taken, deposit names, and what the scan looks like in the
+//! world (`prospect/view.rs`, drawn by `web/src/render/scan-pass.ts`).
 
 use wasm_bindgen::prelude::*;
 
 use crate::block::{self, BlockId};
 use crate::deposits::Tier;
+use crate::prospect::view::{self, BLOCK_FIELDS, SHAPE_FIELDS, WAVE_SPOKES};
 use crate::prospect::{is_advanced, scan_range_of, DRILL_FIELDS, READING_DRILL, READING_SCAN, SCANNERS, SCAN_FIELDS};
 use crate::tools::{self, ToolKind};
 use crate::Game;
@@ -14,6 +16,54 @@ impl Game {
     /// Changes whenever a new reading arrives.
     pub fn prospect_seq(&self) -> u32 {
         self.prospect.seq
+    }
+
+    /// Changes with every ping of a scanner, also one that finds what the last did (`G` held).
+    pub fn scan_pings(&self) -> u32 {
+        self.prospect.pings
+    }
+
+    /// Whether the latest scan was an advanced scanner's: true shapes, and `scan_blocks`.
+    pub fn scan_detailed(&self) -> bool {
+        self.prospect.advanced
+    }
+
+    /// Seconds the latest scan stays lit in the world.
+    pub fn scan_lit_seconds(&self) -> f32 {
+        view::lit_seconds(self.prospect.advanced)
+    }
+
+    /// How the deposits of `prospect_records` look in the world, in its order, `scan_shape_fields` numbers each
+    /// (layout: `prospect/view.rs`). Reads the ground round each: ask once a reading.
+    pub fn scan_shapes(&self) -> Vec<f32> {
+        let (p, ore) = (&self.prospect, self.scan_filter());
+        if p.kind != READING_SCAN {
+            return Vec::new();
+        }
+        self.scan_shapes_of(|nth| ore == 0 || p.records[nth * SCAN_FIELDS] == ore as i32)
+    }
+
+    pub fn scan_shape_fields(&self) -> u32 {
+        SHAPE_FIELDS as u32
+    }
+
+    /// The ground the scan's wave runs over: heights along `scan_wave_spokes` spokes from the origin to the range.
+    pub fn scan_wave(&self) -> Vec<f32> {
+        self.scan_wave_ground()
+    }
+
+    pub fn scan_wave_spokes(&self) -> u32 {
+        WAVE_SPOKES as u32
+    }
+
+    /// The blocks left in the `nth` deposit of the scan (a record's last number), `scan_block_fields` numbers each: x, y,
+    /// z, open sides. Empty for a basic scanner's scan. May generate chunks: ask once a deposit.
+    pub fn scan_blocks(&mut self, nth: usize) -> Vec<i32> {
+        self.deposit_blocks(nth)
+    }
+
+    pub fn scan_block_fields(&self) -> u32 {
+        BLOCK_FIELDS as u32
     }
 
     /// 1 scan, 2 core sample (0 before the first).

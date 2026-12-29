@@ -179,6 +179,8 @@ pub enum Panel {
     Stats,
     /// The blueprints.
     Library,
+    /// The quarry console.
+    Quarry,
     /// Any other screen.
     Other,
 }
@@ -195,6 +197,7 @@ impl Panel {
             "stats-machines" => Panel::Machines,
             tab if tab.starts_with("stats") => Panel::Stats,
             "blueprints" => Panel::Library,
+            "quarry" => Panel::Quarry,
             "other" => Panel::Other,
             _ => return None,
         })

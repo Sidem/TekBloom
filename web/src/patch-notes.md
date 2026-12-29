@@ -4,6 +4,15 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-29 · v0.29.0 · A scanner that shows you the ore, and your first mine
+- The scanner shows ore in the world now. Before, it was a list of text, which made it hard to tell where to dig. A scan sends a wave over the ground, and the deposits glow through it in the color of their ore, with a ring as wide as the deposit, a beam down to it and a tag with its size and distance. The scanner Mk2 also shows the true shape and how much ore is left.
+- The Advanced tutorial has a new lesson about mining under the ground: scan for a coal vein, dig down to it with a quarry, put a miner on it, bring power down and lift the coal up to the surface. If you had an Advanced tutorial under way it counts as finished now, so start a new one to play the lesson.
+- Belt lines craft the belt lifts and underpasses they need, if you have the materials. Those parts are amber while you drag, and they place themselves once they're made. If something can't be crafted, the line tells you what's missing or which research you need. Before, it just stopped at the cliff.
+- The arrow that shows where you are is bigger and brighter on the minimap and the large map.
+- Green upgrade kits are green in your hand, they were white before.
+- The haul ramp of a quarry goes all the way down. The last step was two blocks high, so you couldn't walk back up.
+- Canceling a belt line with the left mouse button doesn't leave a single belt behind anymore.
+
 ## 2026-12-28 · v0.28.0 · Advanced tutorial and move to itch.io
 - There's a second, optional tutorial now — **Advanced** — with five short lessons covering research, finding ore, power, the Machines tab and blueprints. It's offered once you finish **Basics**, and both live under Tutorials on the title screen and Worlds page.
 - The Basics tutorial now opens with running (Shift) and crouching (C), and its night lesson puts a torch in your left hand (J).

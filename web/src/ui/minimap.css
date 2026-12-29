@@ -30,20 +30,8 @@
 
 .mm-arrow {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 12px;
-  height: 14px;
-  margin: -7px 0 0 -6px;
-  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
-}
-
-.mm-me {
-  background: #fff;
-}
-
-.mm-other {
-  background: var(--accent);
+  inset: 0;
+  margin: auto; /* its middle on the map's; minimap.ts turns and moves it */
 }
 
 .mm-north {

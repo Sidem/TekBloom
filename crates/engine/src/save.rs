@@ -83,7 +83,8 @@ pub mod notes;
 /// tutorial world followed by where its yard lies and the lessons done (`tutorial.rs`, `Mode::Tutorial`), and when each milestone was reached on the play clock follows `play_ticks` (older saves keep their world ticks).
 /// 132 = a tutorial world also saves which course it is and what the player was seen doing (`tutorial/facts.rs`; older ones
 /// are the first course).
-pub const SAVE_VERSION: u32 = 132;
+/// 133 = the advanced tutorial has the ore mine and lies elsewhere (same bytes; older ones count as finished).
+pub const SAVE_VERSION: u32 = 133;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

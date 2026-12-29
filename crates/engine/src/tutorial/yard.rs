@@ -5,8 +5,8 @@
 //! and the course. To add something that stands from the start: its mark in `build_lesson` and in `GIVEN`.
 
 use super::{
-    recipe_for, Goal, Lesson, Tutorial, ADVANCED, CLEAR, COURSES, DEEP, DUSK_RESERVE, FILL, GATE, LIT, ON_IRON, PITCH,
-    UP, WALL, WIDE,
+    mine, recipe_for, Goal, Lesson, Tutorial, ADVANCED, CLEAR, COURSES, DEEP, DUSK_RESERVE, FILL, GATE, LIT, PITCH, UP,
+    WALL, WIDE,
 };
 use crate::action::Action;
 use crate::block::{self, BlockId, AIR, BELT, DIRT, FRAMED_GLASS, GRASS, IRON_ORE, SOLID, STONE_BRICKS, STORAGE};
@@ -29,15 +29,18 @@ impl Sim {
         (0..crate::quests::QUESTS.len()).for_each(|id| self.quests.mark(id));
         let iron = gen.starter_patch(IRON_ORE).unwrap_or(IVec3::new(0, gen.height_at(0, 0), 0));
         let lessons = COURSES[usize::from(course)];
-        let on_iron = |(i, l): (usize, &Lesson)| {
-            let (r, d) = ON_IRON.iter().find_map(|&mark| l.find(mark))?;
-            Some((r, d + i as i32 * PITCH))
+        // The mark that lies on real ore, and the ground there: a block below the outcrop's top, where it is widest, or as
+        // high over the vein as the quarry is to dig.
+        let (mark, ground) = match course {
+            ADVANCED => ('y', mine::VEIN + UP * i32::from(mine::DIG)),
+            _ => ('m', iron - UP),
         };
-        let (r, d) = lessons.iter().enumerate().find_map(on_iron).unwrap_or((0, 0));
-        // The yard's ground is a block below the outcrop's top, where it is widest; it runs the flattest way.
+        let on_ore = |(i, l): (usize, &Lesson)| l.find(mark).map(|(r, d)| (r, d + i as i32 * PITCH));
+        let (r, d) = lessons.iter().enumerate().find_map(on_ore).unwrap_or((0, 0));
+        // It runs the flattest way.
         let yard = |dir: u8| {
             let (fwd, right) = (DIRS[usize::from(dir)], DIRS[(usize::from(dir) + 1) % 4]);
-            Tutorial { origin: iron - UP - fwd * d - right * r, dir, done: 0, course, seen: 0 }
+            Tutorial { origin: ground - fwd * d - right * r, dir, done: 0, course, seen: 0 }
         };
         let long = lessons.len() as i32 * PITCH;
         let rough = |t: &Tutorial| -> i32 {

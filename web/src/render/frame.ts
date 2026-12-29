@@ -3,6 +3,7 @@
 // reads the box instance lists (views into wasm memory, valid for this frame only).
 
 import type { Game } from '../wasm/engine.js';
+import type { ScanFrame } from './scan-pass';
 import type { Weather } from './sky/weather';
 
 /** The box lists of this frame from `game`: the world's, the ghost's and the port marks', each with its round bodies. */
@@ -108,7 +109,7 @@ export interface FrameInfo {
   xrayFade: number;
   /** Fractional UV scroll for belt tiers Mk1..Mk4 at this frame's render time. */
   beltScroll: [number, number, number, number];
-  /** A belt line being dragged out: x, y, z and 1 (will be built) or 0 (past the belts in hand) per cell. */
+  /** A belt line being dragged out: x, y, z and 1 (will be built), 0 (left out) or 0xRRGGBB (upgraded, or made first) per cell. */
   lineCells: Int32Array;
   /** Quarry boxes to outline, as lowest and highest cells (6 numbers each). */
   quarryBoxes: Int32Array;
@@ -116,6 +117,8 @@ export interface FrameInfo {
   chopMark: ArrayLike<number>;
   /** Blocks quarries are digging: x, y, z and progress in thousandths each. */
   cracks: Int32Array;
+  /** The scan lit in the world (scan-pass.ts), or null. */
+  scan: ScanFrame | null;
   underwater: boolean; // the engine's `eye_in_water`
   /** Satellites in orbit as the sky draws them (engine `sky_satellites`: x, y, z, kind each). */
   satellites: Float32Array;

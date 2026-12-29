@@ -457,3 +457,14 @@ fn authored_item_models_reuse_every_placed_mesh_in_the_correct_tier() {
         }
     }
 }
+
+/// The part of a kit or pack that is dyed wears the colour of its own tier: the green kit came out white, the colour of Mk1
+/// (2026-12-29).
+#[test]
+fn every_kit_and_science_pack_wears_the_colour_of_its_tier() {
+    let kits = crate::factory::upgrades::KITS.iter().enumerate().skip(1);
+    for (tier, &item) in kits.chain(crate::research::PACKS.iter().enumerate()) {
+        let tiers: Vec<_> = parts(item).iter().map(|p| usize::from(p.tex[1] & 7)).collect();
+        assert!(tiers.contains(&tier), "{} wears {tiers:?}, not {tier}", crate::item::name(item));
+    }
+}

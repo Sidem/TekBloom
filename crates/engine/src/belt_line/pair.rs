@@ -49,6 +49,7 @@ impl Game {
                 piece: Piece::Entry(0),
                 tier,
                 short: !valid,
+                craft: false,
             }];
             if let Some(exit) = exit.filter(|&p| p != entry) {
                 self.line.cells.push(LineCell {
@@ -58,6 +59,7 @@ impl Game {
                     piece: Piece::Exit,
                     tier,
                     short: !valid,
+                    craft: false,
                 });
             }
             if self.using {
@@ -86,6 +88,7 @@ impl Game {
                         piece: Piece::Entry(0),
                         tier,
                         short: false,
+                        craft: false,
                     }];
                 }
             }

@@ -21,14 +21,14 @@ export const items = {
     box('cap', [.36, .36, .040], [0, 0, .425], 'tier', .06), cyl('neck', .070, .060, [0, 0, .475], 'graphite', 12),
     pipe('grip', .080, .054, .030, [0, 0, .520], 'steel', 12),
   ),
-  GREEN_KIT: () => join(
+  GREEN_KIT: {tier: 1, mesh: () => join(
     box('shellLow', [.70, .42, .17], [0, 0, .105], 'tier', .05), box('shellTop', [.70, .42, .13], [0, 0, .270], 'tier', .05),
     box('seal', [.685, .405, .018], [0, 0, .198], 'graphite', .05),
     corners((x, y, i) => box('bumper' + i, [.080, .080, .33], [x * .325, y * .185, .165], 'graphite', .02)),
     ends((s, i) => box('latch' + i, [.070, .030, .10], [s * .20, -.216, .200], 'steel')),
     box('plate', [.18, .012, .080], [0, -.213, .285], 'ivory'),
     ends((s, i) => box('arm' + i, [.030, .036, .070], [s * .13, 0, .365], 'steel')), box('grip', [.30, .050, .036], [0, 0, .410], 'rubber'),
-  ),
+  )},
 };
 const fluids = {CRUDE: 'crude', NAPHTHA: 'naphtha', DIESEL: 'diesel', HEAVY_OIL: 'heavy_oil', ACID: 'acid', LUBRICANT: 'lubricant', HYDROGEN: 'hydrogen', OXYGEN: 'oxygen',
   PURE_WATER: 'pure_water', ROCKET_FUEL: 'rocket_fuel', RAW_GAS: 'raw_gas', METHANE: 'methane', ETHANE: 'ethane', LPG: 'lpg', ETHYLENE: 'ethylene', LYE: 'lye'};

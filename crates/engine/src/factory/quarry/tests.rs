@@ -377,3 +377,30 @@ fn quarry_mode_roundtrips_through_save_and_old_saves_default_to_shaft() {
     let legacy = Quarry::read_state(&mut old_r).expect("pre-125 save reads");
     assert_eq!(legacy.mode, QuarryMode::Shaft);
 }
+
+/// From the entry corner to the floor and back no step is higher than one block, which is what a player can climb.
+#[test]
+fn the_haul_ramp_can_be_walked_down_to_the_floor() {
+    for (width, depth) in [(5, 3), (5, 5), (5, 6), (7, 8), (7, 10), (9, 16)] {
+        let dig = DigBox::new(IVec3::new(0, 70, 0), EAST, width, depth, QuarryMode::Ramp);
+        let w = dig.width;
+        // The level a player stands at in a column: the lowest of the layers dug from the top without a break. An entry
+        // column nothing is dug in stands at the top.
+        let feet = |r: i32, c: i32| (0..dig.layers()).take_while(|&l| dig.digs(l, r, c)).count().max(1) as i32;
+        let floor = dig.layers() as i32;
+        let (mut seen, mut next) = (vec![(0, 0)], vec![(0, 0)]);
+        while let Some((r, c)) = next.pop() {
+            for (r2, c2) in [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)] {
+                let inside = (0..w).contains(&r2) && (0..w).contains(&c2);
+                if inside && !seen.contains(&(r2, c2)) && (feet(r2, c2) - feet(r, c)).abs() <= 1 {
+                    seen.push((r2, c2));
+                    next.push((r2, c2));
+                }
+            }
+        }
+        assert!(
+            seen.iter().any(|&(r, c)| feet(r, c) == floor),
+            "{width} wide, {depth} deep: the floor is out of reach"
+        );
+    }
+}

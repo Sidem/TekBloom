@@ -14,6 +14,7 @@
 //     IRON_INGOT: () => dsl,              // the item's const name in crates/engine/src/item, and its model
 //     DRONE: {mesh: () => dsl, budgetClass: 'common', pieces: {   // or with pieces the engine poses itself
 //       rotor: {mesh: () => dsl, seats: [[x, y, z], ...]}}},      // where they sit in the icon and loose model
+//     GREEN_KIT: {tier: 1, mesh: () => dsl}, // its `tier` parts wear that tier's colour (Mk1's, white, unless it says so)
 //   };
 //   export const aliases = {PERSONAL_DRONE_MK2: ['PERSONAL_DRONE', 1]}; // the same model, its `tier` parts in that colour,
 //   export const aliases = {PIGMENT_BLUE: ['PIGMENT_RED', 'blue']};           // or its `dye` parts in that dye (mesh-palette.json)
@@ -120,7 +121,7 @@ for (const f of fs.readdirSync(itemDir).filter((n) => n.endsWith('.mjs')).sort()
   assert(m.items && Object.keys(m.items).length, f + ': export const items = {ITEM_CONST: mesh}');
   for (const [item, [of, tint]] of Object.entries(m.aliases ?? {})) aliases.push([item, of, tintOf(tint, item)]);
   for (const [item, entry] of Object.entries(m.items)) {
-    const { mesh, budgetClass = 'goods', pieces = {}, dye } = typeof entry === 'function' ? { mesh: entry } : entry;
+    const { mesh, budgetClass = 'goods', pieces = {}, dye, tier = 0 } = typeof entry === 'function' ? { mesh: entry } : entry;
     assert.match(item, /^[A-Z][A-Z0-9_]*$/, f + ': item ' + item);
     assert(typeof mesh === 'function' && Object.hasOwn(budgets, budgetClass), f + ': ' + item + ' needs mesh() and a budgetClass');
     assert(!goods.some((o) => o.item === item), f + ': another group already models ' + item);
@@ -129,7 +130,7 @@ for (const f of fs.readdirSync(itemDir).filter((n) => n.endsWith('.mjs')).sort()
       assert(name !== 'body' && typeof p.mesh === 'function' && (p.seats ?? []).every(vec), f + ': ' + item + ' piece ' + name);
     }
     goods.push({
-      name: 'item_' + item.toLowerCase(), tint: dye ? tintOf(dye, item) : 0, group: f.slice(0, -4), item, tiers: 1, budgetClass, anchors: [[]],
+      name: 'item_' + item.toLowerCase(), tint: dye ? tintOf(dye, item) : tier, group: f.slice(0, -4), item, tiers: 1, budgetClass, anchors: [[]],
       seats: Object.fromEntries(Object.entries(pieces).map(([name, p]) => [name, p.seats ?? []])),
       makers: [['body', mesh, null, false], ...Object.entries(pieces).map(([name, p]) => [name, p.mesh, null, true, p.budgetClass ?? budgetClass, 1])],
     });

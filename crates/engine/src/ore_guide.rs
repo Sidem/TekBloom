@@ -90,7 +90,10 @@ pub fn ore_way(gen: &WorldGen, ore: BlockId) -> Option<String> {
         let names: Vec<&str> = shares.iter().take(2).map(|s| s.0.name()).collect();
         text += &format!(" Most common in {}.", names.join(" and "));
     }
-    text += &format!(" {} A scanner (R picks the ore) lists it near you.", signs(gen, ore, stain, looks));
+    text += &format!(
+        " {} A scanner lights it up near you (hold the ore to look for it alone).",
+        signs(gen, ore, stain, looks)
+    );
     Some(text)
 }
 
@@ -160,7 +163,7 @@ pub fn guide_notes(gen: &WorldGen) -> String {
     lines.push(format!("Lodes, the biggest deposits, lie near bedrock (height {lo} to {hi}) under any ground."));
     let [(_, near, _), (_, far, _)] = SCANNERS;
     lines.push(format!(
-        "A scanner lists every deposit within {near} blocks ({far} for the Mk2); a core drill measures the ground under it."
+        "A scanner lights up every deposit within {near} blocks ({far} for the Mk2); a core drill measures the ground under it."
     ));
     lines.join("\n")
 }
