@@ -52,7 +52,6 @@ fn the_basic_scanner_shows_a_round_blur_and_the_advanced_one_the_true_shape() {
     for (scanner, advanced) in [(SCANNER, false), (SCANNER_MK2, true)] {
         let mut g = scanned(scanner);
         assert_eq!(g.scan_detailed(), advanced);
-        assert_eq!(g.scan_lit_seconds(), lit_seconds(advanced));
         let shapes = g.scan_shapes();
         let mut long = 0;
         for (f, s) in g.prospect.found.iter().zip(shapes.chunks_exact(SHAPE_FIELDS)) {
@@ -68,7 +67,6 @@ fn the_basic_scanner_shows_a_round_blur_and_the_advanced_one_the_true_shape() {
         assert!(long > 0, "some vein here is long, so the shapes do differ");
         assert_eq!(g.deposit_blocks(0).is_empty(), !advanced, "blocks are the advanced scanner's");
     }
-    assert!(lit_seconds(true) > lit_seconds(false));
 }
 
 #[test]

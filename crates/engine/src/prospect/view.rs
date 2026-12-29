@@ -3,8 +3,8 @@
 //!
 //! Queries for the host (`api/prospect.rs`, then `web/src/render/scan-pass.ts`), like the reading itself: they change
 //! nothing. The basic scanner sees a round blur of about the right size; the advanced one (`SCANNERS`' flag) the true
-//! shape, which way a vein runs, and block by block what is left. How long each keeps a scan lit is here too, so the
-//! two differ only by constants. To add something drawn: append it to the shape record and raise `SHAPE_FIELDS`.
+//! shape, which way a vein runs, and block by block what is left. How long a scan stays lit is the host's
+//! (`web/src/ui/scan-echo.ts`). To add something drawn: append it to the shape record and raise `SHAPE_FIELDS`.
 
 use rustc_hash::FxHashSet;
 
@@ -26,8 +26,6 @@ pub const WAVE_SPOKES: usize = 48;
 pub const WAVE_STEPS: usize = 12;
 /// Numbers per block of `deposit_blocks`: x, y, z and the open sides (bits +x, -x, +y, -y, +z, -z).
 pub const BLOCK_FIELDS: usize = 4;
-/// Seconds a scan stays lit: the basic scanner's and the advanced one's.
-const LIT_SECONDS: [f32; 2] = [25.0, 90.0];
 
 const SIDES: [IVec3; 6] = [
     IVec3::new(1, 0, 0),
@@ -37,11 +35,6 @@ const SIDES: [IVec3; 6] = [
     IVec3::new(0, 0, 1),
     IVec3::new(0, 0, -1),
 ];
-
-/// Seconds a scan taken with an advanced scanner (or not) stays lit.
-pub fn lit_seconds(advanced: bool) -> f32 {
-    LIT_SECONDS[usize::from(advanced)]
-}
 
 /// How big a deposit is on one scale for every tier, 1 to 5, so an outcrop never looks as good as a lode: an outcrop,
 /// a vein that is not or is a large one, a lode that is not or is.

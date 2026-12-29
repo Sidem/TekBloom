@@ -7,6 +7,7 @@
 // are listed here too. To show another figure: append it to the engine's record, read it in scan-echo.ts, add it to `row`.
 
 import './prospect.css';
+import type { ComfortStore } from '../comfort/settings';
 import type { Renderer } from '../render/renderer';
 import type { ScanDeposit, ScanFrame } from '../render/scan-pass';
 import type { Game } from '../wasm/engine.js';
@@ -45,8 +46,9 @@ export class ProspectPanel {
   /** What the card shows now: `${device}:${seq}:${filter}`. */
   private shown = '';
 
-  constructor(private readonly game: Game, private readonly renderer: Renderer, private readonly icon: Icon) {
+  constructor(private readonly game: Game, private readonly renderer: Renderer, comfort: ComfortStore, private readonly icon: Icon) {
     this.echo = new ScanEcho(game);
+    comfort.subscribe(() => (this.echo.hidden = !comfort.settings.showScan));
     this.tags = new ScanTags(game, renderer, icon);
     this.pointer = new ScanPointer(game, icon);
     this.el.append(this.title, this.list, this.keys);
@@ -100,7 +102,7 @@ export class ProspectPanel {
     const scanner = device === SCAN;
     this.title.textContent = scanner ? `Scanner · ${this.game.scan_range()} m around` : 'Core drill';
     this.list.replaceChildren();
-    this.showKeys(scanner ? [{ spec: 'G', label: 'Light up the ore around you' }] : [{ spec: 'Hold G', label: 'Measure the ground under the crosshair' }]);
+    this.showKeys(scanner ? [{ spec: 'G', label: 'Find the ore around you' }] : [{ spec: 'Hold G', label: 'Measure the ground under the crosshair' }]);
   }
 
   private showKeys(controls: HudControl[]): void {

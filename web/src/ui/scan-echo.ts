@@ -1,5 +1,6 @@
 // The latest scan as it is lit in the world (SCAN-VIEW): which deposits glow and how strongly, the wave of light that wakes
-// them, the one the player looks at (`focus`) and the one marked (`tracked`). Read once a reading from the engine
+// them, the one the player looks at (`focus`) and the one marked (`tracked`). It goes out after `LIT` seconds, so it is
+// not in the way (user, 2026-12-29), and `hidden` (a setting) keeps it dark. Read once a reading from the engine
 // (`prospect_records`, `scan_shapes`; layouts in crates/engine/src/prospect.rs and prospect/view.rs) and shared by what
 // draws it (render/scan-pass.ts), its tags (scan-tags.ts), the pointer (scan-pointer.ts) and the card (prospect.ts).
 // No DOM and no GL, tested in web/test/scan-echo.test.mjs.
@@ -17,9 +18,11 @@ export const SCAN = 1;
 /** Seconds the wave takes to its rim: this and one more for every `WAVE_FAR` blocks. */
 const WAVE_BASE = 0.7;
 const WAVE_FAR = 90;
+/** Seconds from the ping until everything is dark again, the fade at the end included. */
+export const LIT = 6;
 /** Seconds a deposit takes to light up once the wave reaches it, and to fade at the end. */
 const RISE = 0.45;
-const FADE = 5;
+const FADE = 2;
 /** An outcrop glows this strongly, within this many blocks of the player. */
 const OUTCROP_GLOW = 0.4;
 const OUTCROP_NEAR = 28;
@@ -92,12 +95,13 @@ export class ScanEcho {
   /** Whether the player chose `tracked` (else it is the nearest). */
   chosen = false;
   advanced = false;
+  /** The player wants none of it drawn; the card and the pointer still tell. */
+  hidden = false;
   range = 0;
   private readonly game: Game;
   private read = '';
   private pings: number;
   private pingedAt = -Infinity;
-  private litFor = 0;
   /** When each deposit was reached by the wave (ms), so a second ping doesn't put out what still glows. */
   private readonly born = new Map<string, number>();
   private wave: { origin: Point; heights: Float32Array; spokes: number } | null = null;
@@ -115,7 +119,7 @@ export class ScanEcho {
 
   /** Whether the scan is still lit. */
   lit(now: number): boolean {
-    return now < this.pingedAt + this.litFor * 1000;
+    return now < this.pingedAt + LIT * 1000;
   }
 
   /** Whether the pointer goes to the nearest by itself: in a scan for one ore (the nearest of any ore helps nobody). */
@@ -139,7 +143,6 @@ export class ScanEcho {
     this.read = read;
     this.range = g.scan_range();
     this.advanced = g.scan_detailed();
-    this.litFor = g.scan_lit_seconds();
     const o = g.prospect_origin();
     if (pinged) {
       this.wave = { origin: [o[0] + 0.5, o[1], o[2] + 0.5], heights: g.scan_wave(), spokes: g.scan_wave_spokes() };
@@ -191,8 +194,9 @@ export class ScanEcho {
 
   /** How strongly `d` glows now, 0 to 1, for a player `away` blocks from it. The marked one never fades. */
   glow(d: ScanDeposit, now: number, away: number): number {
+    if (this.hidden) return 0;
     const rise = Math.min(1, Math.max(0, (now - (this.born.get(d.id) ?? now)) / 1000 / RISE));
-    const left = (this.pingedAt - now) / 1000 + this.litFor;
+    const left = (this.pingedAt - now) / 1000 + LIT;
     const fade = d.id === this.tracked?.deposit?.id && this.chosen ? 1 : Math.min(1, Math.max(0, left / FADE));
     const small = d.tier === OUTCROP && !this.candidates.includes(d);
     const near = small ? OUTCROP_GLOW * Math.min(1, Math.max(0, (OUTCROP_NEAR - away) / 8)) : 1;
@@ -219,6 +223,7 @@ export class ScanEcho {
 
   /** What the renderer draws this frame, or null when nothing is lit. */
   frame(now: number, eye: Point): ScanFrame | null {
+    if (this.hidden) return null;
     const since = (now - this.pingedAt) / 1000;
     const wave = this.wave && since < this.travel
       ? { ...this.wave, reach: since / this.travel, range: this.range } : null;

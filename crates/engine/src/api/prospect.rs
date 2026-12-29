@@ -6,7 +6,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::block::{self, BlockId};
 use crate::deposits::Tier;
-use crate::prospect::view::{self, BLOCK_FIELDS, SHAPE_FIELDS, WAVE_SPOKES};
+use crate::prospect::view::{BLOCK_FIELDS, SHAPE_FIELDS, WAVE_SPOKES};
 use crate::prospect::{is_advanced, scan_range_of, DRILL_FIELDS, READING_DRILL, READING_SCAN, SCANNERS, SCAN_FIELDS};
 use crate::tools::{self, ToolKind};
 use crate::Game;
@@ -26,11 +26,6 @@ impl Game {
     /// Whether the latest scan was an advanced scanner's: true shapes, and `scan_blocks`.
     pub fn scan_detailed(&self) -> bool {
         self.prospect.advanced
-    }
-
-    /// Seconds the latest scan stays lit in the world.
-    pub fn scan_lit_seconds(&self) -> f32 {
-        view::lit_seconds(self.prospect.advanced)
     }
 
     /// How the deposits of `prospect_records` look in the world, in its order, `scan_shape_fields` numbers each

@@ -59,7 +59,7 @@ pub(super) const MINE: Lesson = Lesson {
     makes: None,
     tasks: &[
         task(Goal::Do(Fact::Marked), "*There is ore right under you:* press [G], look down at the glowing *Coal vein* and press \
-            [U] to mark it. The number at the blue arrow is how deep its middle lies."),
+            [U] to mark it, before it fades. The number at the blue arrow is how deep its middle lies."),
         boxed(Goal::Hold(b(QUARRY), 1), "*Too deep for a miner,* which has to stand on its ore. Take the Quarry and the parts from the box.",
             TAKE_ALL),
         task(Goal::Run('q', QUARRY, '>'), "*A Quarry digs the pit in front of it:* set it on the outline, looking right. [R] turns it."),

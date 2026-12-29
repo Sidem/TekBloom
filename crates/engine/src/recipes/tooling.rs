@@ -37,7 +37,7 @@ pub const SCANNER_MK2_RECIPE: Recipe = Recipe {
     group: Group::Tools,
     count: 1,
     inputs: &[(SCANNER, 1), (CIRCUIT, 3), (STEEL_PLATE, 2)],
-    blurb: "A scanner with a violet screen: twice as far (96 blocks), and it stays lit much longer. Shows each \
+    blurb: "A scanner with a violet screen: it sees twice as far (96 blocks). Shows each \
             deposit's true shape, and the one you look at block by block, with the ore left and how long it lasts. \
             R looks for one ore. Made from a Mk1 scanner. Never wears out.",
 };

@@ -1,5 +1,5 @@
-// Comfort settings for players prone to motion sickness: field of view, mouse sensitivity, the
-// movement vignette, third-person view, the hand in first person, riding belts and the crosshair. `ComfortStore` holds them, keeps them in localStorage and tells
+// Comfort settings, most for players prone to motion sickness: field of view, mouse sensitivity, the movement vignette,
+// third-person view, the hand in first person, a scan's glow, riding belts and the crosshair. `ComfortStore` holds them, keeps them in localStorage and tells
 // subscribers (the renderer, the crosshair, the vignette, the menu section) when one changes.
 // To add a setting: a field in `ComfortSettings` and `DEFAULTS` (a number also gets a row in `RANGES`),
 // then use it where it matters and add a control in ui/comfort.ts.
@@ -21,6 +21,8 @@ export interface ComfortSettings {
   thirdDistance: number;
   /** First person shows your hand and what it holds. */
   showHand: boolean;
+  /** A scan lights up the ore in the world (off: only its list and pointer tell). */
+  showScan: boolean;
   /** The camera shows a new place the guide sends you to (off: only its marker does). */
   glances: boolean;
   /** Belts carry you along when you stand on them (off: stand on a line to build beside it). */
@@ -50,6 +52,7 @@ export const DEFAULTS: ComfortSettings = {
   thirdPerson: false,
   thirdDistance: 4,
   showHand: true,
+  showScan: true,
   glances: true,
   rideBelts: true,
   crosshairStyle: 'cross',
@@ -77,6 +80,7 @@ function load(): ComfortSettings {
     }
     if (typeof rec.thirdPerson === 'boolean') s.thirdPerson = rec.thirdPerson;
     if (typeof rec.showHand === 'boolean') s.showHand = rec.showHand;
+    if (typeof rec.showScan === 'boolean') s.showScan = rec.showScan;
     if (typeof rec.glances === 'boolean') s.glances = rec.glances;
     if (typeof rec.rideBelts === 'boolean') s.rideBelts = rec.rideBelts;
     if (CROSSHAIR_STYLES.includes(rec.crosshairStyle as CrosshairStyle)) s.crosshairStyle = rec.crosshairStyle as CrosshairStyle;

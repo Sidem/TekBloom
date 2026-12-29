@@ -4,6 +4,10 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-29 · v0.29.1 · A shorter scan
+- The lights of a scan fade within 6 seconds. Before, they stayed for 25 seconds, or 90 with the scanner Mk2, and that was distracting while you did something else. Press G to see them again. A deposit you mark with U stays lit.
+- You can hide them completely in Settings, View, "Ore glow after a scan". The scanner still lists the ore and the arrow at the top still leads you to what you mark.
+
 ## 2026-12-29 · v0.29.0 · A scanner that shows you the ore, and your first mine
 - The scanner shows ore in the world now. Before, it was a list of text, which made it hard to tell where to dig. A scan sends a wave over the ground, and the deposits glow through it in the color of their ore, with a ring as wide as the deposit, a beam down to it and a tag with its size and distance. The scanner Mk2 also shows the true shape and how much ore is left.
 - The Advanced tutorial has a new lesson about mining under the ground: scan for a coal vein, dig down to it with a quarry, put a miner on it, bring power down and lift the coal up to the surface. If you had an Advanced tutorial under way it counts as finished now, so start a new one to play the lesson.

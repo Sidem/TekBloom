@@ -1,7 +1,7 @@
 // The lit scan (ui/scan-echo.ts): what is read from the engine's records, what glows when, and what U marks.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { perOre, readDeposits, ScanEcho, tagRise } from '../src/ui/scan-echo.ts';
+import { LIT, perOre, readDeposits, ScanEcho, tagRise } from '../src/ui/scan-echo.ts';
 
 const IRON = 8, COAL = 7;
 const RIM = 24;
@@ -21,7 +21,6 @@ function fakeGame(list, { advanced = false, filter = 0 } = {}) {
     scan_filter: () => g.filter,
     scan_range: () => 48,
     scan_detailed: () => advanced,
-    scan_lit_seconds: () => 20,
     prospect_origin: () => [100, 70, 100],
     prospect_records: () => Int32Array.from(g.kept().flat()),
     prospect_fields: () => 10,
@@ -65,12 +64,13 @@ test('deposits light up as the wave reaches them, and fade at the end', () => {
   const [far, near] = echo.deposits;
   assert.equal(echo.glow(far, 1000, 40), 0);
   assert.ok(echo.glow(near, 1500, 10) > 0 && echo.glow(far, 1500, 40) === 0, 'the near one first');
-  assert.equal(echo.glow(far, 5000, 40), 1);
-  assert.ok(echo.glow(far, 19_000, 40) < 1);
-  assert.equal(echo.glow(far, 21_000, 40), 0);
+  assert.equal(echo.glow(far, 4500, 40), 1);
+  assert.ok(echo.glow(far, 6000, 40) < 1);
+  assert.ok(LIT <= 6, 'dark within 6 seconds of the ping, so it is not in the way');
+  for (const d of [far, near]) assert.equal(echo.glow(d, 7000, 10), 0);
   assert.ok(echo.frame(1100, EYE).wave, 'the wave runs');
   assert.equal(echo.frame(5000, EYE).wave, null);
-  assert.equal(echo.frame(22_000, EYE), null, 'nothing is drawn once it is out');
+  assert.equal(echo.frame(7000, EYE), null, 'nothing is drawn once it is out');
 });
 
 test('an outcrop only glows faintly, near by, without a beam', () => {
@@ -85,9 +85,9 @@ test('an outcrop only glows faintly, near by, without a beam', () => {
 test('a second ping keeps what glows lit, and a late one starts over', () => {
   const { g, echo } = scanned();
   g.pings++; // G held: the same deposits, no new reading
-  assert.equal(echo.update(15_000), true);
-  assert.equal(echo.glow(echo.deposits[0], 15_000, 40), 1, 'still lit, not reborn');
-  assert.ok(echo.lit(30_000), 'and lit for longer');
+  assert.equal(echo.update(6000), true);
+  assert.equal(echo.glow(echo.deposits[0], 6000, 40), 1, 'still lit, not reborn');
+  assert.ok(echo.lit(11_000), 'and lit for longer');
   g.ping();
   echo.update(60_000);
   assert.equal(echo.glow(echo.deposits[0], 60_000, 40), 0, 'dark until the new wave arrives');
@@ -114,6 +114,19 @@ test('U marks the deposit looked at, which stays lit and marked through later sc
   g.ping();
   echo.update(100_000);
   assert.ok(echo.chosen && echo.tracked.deposit.dist === 40);
+});
+
+test('hidden, nothing is drawn or looked at, not even the marked one, but U and the pointer still work', () => {
+  const { echo } = scanned();
+  echo.hidden = true;
+  echo.next();
+  assert.equal(echo.tracked.deposit.dist, 10);
+  assert.equal(echo.frame(1100, EYE), null, 'no wave either');
+  assert.equal(echo.glow(echo.tracked.deposit, 4000, 10), 0);
+  echo.look(4000, EYE, () => [400, 300], 800, 600);
+  assert.equal(echo.focus, null);
+  echo.hidden = false;
+  assert.ok(echo.frame(4000, EYE), 'and it comes back when shown again');
 });
 
 test('looking for one ore points to the nearest by itself, an outcrop when there is nothing better', () => {

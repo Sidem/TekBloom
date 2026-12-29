@@ -1,5 +1,5 @@
 // The View and Comfort tabs of the menu's settings page: sliders and choices for field of view, mouse sensitivity
-// and the hand (`view`), and the movement vignette (ui/vignette.ts), belt riding and the crosshair (`screen`), which this file also
+// the hand and a scan's glow (`view`), and the movement vignette (ui/vignette.ts), belt riding and the crosshair (`screen`), which this file also
 // draws from the settings (comfort/settings.ts; they help against motion sickness). The menu's backdrop clears while its
 // settings page shows (ui/menu.ts `previewing`), so changes show on the game behind it.
 // To add a control: a row in `SLIDERS` or a choice in the constructor, on whichever of `view` and `screen` it belongs to.
@@ -28,7 +28,7 @@ const VIGNETTE_LABELS = ['Off', 'Low', 'Medium', 'High'];
 const STYLE_LABELS = { cross: 'Cross', dot: 'Dot', both: 'Both' };
 
 export class ComfortPanel {
-  /** The Settings page's View tab: field of view, turning speed, the hand. */
+  /** The Settings page's View tab: field of view, turning speed, the hand, a scan's glow. */
   readonly view = h('div', 'comfort');
   /** The Comfort tab: the vignette, the crosshair, reset and tips. */
   readonly screen = h('div', 'comfort');
@@ -41,6 +41,8 @@ export class ComfortPanel {
       ...look.map((s) => this.slider(s)),
       this.choices('Hand in first person', ['Shown', 'Hidden'], () => (comfort.settings.showHand ? 0 : 1), (i) => comfort.set('showHand', i === 0)),
       h('p', 'comfort-help', 'Your hand and what it holds, low on the right. It moves only when you dig or use something.'),
+      this.choices('Ore glow after a scan', ['Shown', 'Hidden'], () => (comfort.settings.showScan ? 0 : 1), (i) => comfort.set('showScan', i === 0)),
+      h('p', 'comfort-help', 'Hidden: the scanner still lists the ore, and the arrow at the top leads to what you mark.'),
     );
     this.screen.append(
       this.choices('Movement vignette', VIGNETTE_LABELS, () => comfort.settings.vignette, (i) => comfort.set('vignette', i)),

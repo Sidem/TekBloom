@@ -181,7 +181,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   const blueprints = new BlueprintPanel(game, library, (id) => hud.itemIcon(id));
   const sites = new SitePanel(game), drone = new DronePanel(game, (id) => hud.itemIcon(id));
   const craftQueue = new CraftQueueView(game, (id) => hud.itemIcon(id));
-  const prospect = new ProspectPanel(game, renderer, (id) => hud.itemIcon(id));
+  const prospect = new ProspectPanel(game, renderer, comfort, (id) => hud.itemIcon(id));
   prospect.onReading = () => sound.cue('scan');
   const pins = new Pins(game, meta.pins);
   const logbook = new LogbookPanel(game, pins);
