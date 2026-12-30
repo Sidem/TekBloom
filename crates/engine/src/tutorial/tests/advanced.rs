@@ -142,7 +142,7 @@ fn the_rooms_behind_keep_their_power() {
     let t = g.sim.tutorial.unwrap();
     let generator = t.cell('G').unwrap();
     let pole = t.cell('P').unwrap();
-    g.sim.tutorial.as_mut().unwrap().done = 4;
+    skip_to(&mut g, 4);
     g.run_ticks(60 * 5);
     if let Some(slots) = g.sim.factory.panel(generator) {
         assert!(slots.fire > 0);

@@ -9,8 +9,8 @@ use crate::guide_target::OpenPanel;
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 use crate::opening::{
-    box_spot, miners_on, Panel, Step, PITCH, PROMPT_COAL, PROMPT_COPPER, PROMPT_DRAG, PROMPT_IRON, PROMPT_OPEN,
-    PROMPT_RIGHT_CLICK, STEPS,
+    box_spot, miners_on, Panel, Step, PITCH, PROMPT_COAL, PROMPT_COPPER, PROMPT_DRAG, PROMPT_ENTER, PROMPT_IRON,
+    PROMPT_OPEN, PROMPT_RIGHT_CLICK, STEPS,
 };
 use crate::worldgen::WorldGen;
 use crate::Game;
@@ -264,7 +264,7 @@ impl Game {
         let line = |o: crate::opening::Opening| {
             cell == o.source || cell == o.out && matches!(self.scene_step(), Step::Craft | Step::CraftIron)
         };
-        is_patch(kind) || !self.is_tutorial() && self.sim.opening.is_some_and(line)
+        is_patch(kind) || kind == PROMPT_ENTER || !self.is_tutorial() && self.sim.opening.is_some_and(line)
     }
 
     /// The opening's prompt: `scene_marker`, but the box for the coal miner is set on the ground beside it.

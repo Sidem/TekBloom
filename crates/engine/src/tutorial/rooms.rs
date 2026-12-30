@@ -67,6 +67,12 @@ impl Tutorial {
         self.at(r, d + self.room(lesson).map_or(0, |m| m.start), y)
     }
 
+    /// How far `pos` lies along the yard: the `d` of `at`.
+    pub(super) fn ahead(&self, pos: IVec3) -> i32 {
+        let (fwd, rel) = (DIRS[usize::from(self.dir)], pos - self.origin);
+        rel.x * fwd.x + rel.z * fwd.z
+    }
+
     /// The foot of the gate (its middle) behind lesson `lesson`; a plain wall behind the last one.
     pub(super) fn gate(&self, lesson: usize) -> IVec3 {
         self.in_room(lesson, 0, self.room(lesson).map_or(0, |m| m.deep), 1)
@@ -108,8 +114,8 @@ impl Tutorial {
     /// Whether `pos` is ground, wall, gate, lamp or one of the things that stood in a lesson from the start.
     pub(super) fn is_yard(&self, pos: IVec3) -> bool {
         let dir = usize::from(self.dir);
-        let (fwd, right, rel) = (DIRS[dir], DIRS[(dir + 1) % 4], pos - self.origin);
-        let (r, d) = (rel.x * right.x + rel.z * right.z, rel.x * fwd.x + rel.z * fwd.z);
+        let (right, rel) = (DIRS[(dir + 1) % 4], pos - self.origin);
+        let (r, d) = (rel.x * right.x + rel.z * right.z, self.ahead(pos));
         let Some(s) = slice(self.lessons(), d).filter(|s| r.abs() <= s.reach) else { return false };
         let done = s.lesson < usize::from(self.done) && s.across && s.ahead > 0;
         if rel.y > WALL {

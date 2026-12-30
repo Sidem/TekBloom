@@ -1,0 +1,27 @@
+/* The key over a hotbar slot to take (guide-key.ts); the cap and its bobbing are the world prompts' (key-prompt.css). */
+
+.guide-key {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 14;
+  padding-bottom: 2px;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+
+.guide-key .key-prompt-cap {
+  box-sizing: border-box;
+  min-width: 36px;
+  height: 36px;
+}
+
+.guide-key-arrow {
+  border: 9px solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+}
+
+#menu:not(.hidden) ~ .guide-key {
+  display: none;
+}

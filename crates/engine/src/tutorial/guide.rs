@@ -5,7 +5,7 @@
 
 use wasm_bindgen::prelude::*;
 
-use super::{generator, mine, Fact, Goal, Task, Tutorial, ADVANCED, UP};
+use super::{entry::GO_IN, generator, mine, Fact, Goal, Task, Tutorial, ADVANCED, UP};
 use crate::block::{BlockId, AIR, BELT, CONSTRUCTOR, LIFT};
 use crate::ghost_mode::push_box;
 use crate::guide_target::{
@@ -117,20 +117,14 @@ impl Game {
 
     /// The small line over the opening's or the tutorial's tip: "Lesson 4 of 11 · Smelting".
     pub fn opening_head(&self) -> String {
-        match self.sim.tutorial {
-            None => "Getting started".to_string(),
-            Some(t) => match t.lesson() {
-                Some(l) => format!("Lesson {} of {} · {}", t.done + 1, t.lessons().len(), l.name),
-                None => "All lessons done".to_string(),
-            },
-        }
+        self.sim.tutorial.map_or("Getting started".to_string(), |t| self.room_head(&t))
     }
 }
 
 impl Game {
-    /// The task at hand with the yard; None in other worlds and past the last lesson.
+    /// The task at hand with the yard; None in other worlds, past the last lesson and on the way into the next room.
     pub(crate) fn tutorial_task(&self) -> Option<(Tutorial, &'static Task)> {
-        let t = self.sim.tutorial?;
+        let t = self.sim.tutorial.filter(|_| self.gate_ahead().is_none())?;
         let lesson = t.lesson()?;
         Some((t, &lesson.tasks[self.sim.task_at_hand(&t, lesson)?]))
     }
@@ -139,6 +133,7 @@ impl Game {
     pub(crate) fn tutorial_step(&self) -> Option<u32> {
         let t = self.sim.tutorial?;
         let task = t.lesson().and_then(|l| self.sim.task_at_hand(&t, l)).unwrap_or(0);
+        let task = if self.gate_ahead().is_some() { STEP_PITCH as usize - 1 } else { task };
         Some(STEP_BASE + u32::from(t.done) * STEP_PITCH + task as u32)
     }
 
@@ -146,6 +141,9 @@ impl Game {
         let t = self.sim.tutorial?;
         if t.lesson().is_none() {
             return Some(if t.course == ADVANCED { FINISHED_ADVANCED } else { FINISHED }.to_string());
+        }
+        if self.gate_ahead().is_some() {
+            return Some(self.or_close_first(GO_IN));
         }
         let Some((_, task)) = self.tutorial_task() else { return Some("*Done!* The gate is open.".to_string()) };
         if let Goal::Craft(item) | Goal::Left(item) = task.goal {
@@ -203,13 +201,8 @@ impl Game {
                 _ => {}
             }
         }
-        if let Some(panel) = self.panel_kind() {
-            let key = match panel {
-                Panel::Map => "M",
-                Panel::Quarry => "Esc",
-                _ => "E",
-            };
-            return Some(format!("{} (Close this with [{key}] first.)", task.text));
+        if self.panel_kind().is_some() {
+            return Some(self.or_close_first(task.text));
         }
         if self.tutorial_hands_full() {
             return Some("*Free your hands first:* press [0]. Wires are pulled with empty hands.".to_string());
@@ -301,6 +294,9 @@ impl Game {
 
     /// Where the floating prompt hangs and what it shows (`opening::PROMPT_*`).
     pub(crate) fn tutorial_prompt(&self) -> Option<(IVec3, u8)> {
+        if let Some(gate) = self.gate_prompt() {
+            return Some(gate);
+        }
         let (t, task) = self.tutorial_task()?;
         let at = |mark| t.cell(mark);
         if let Some(supply) = self.back_to_supply(&t, task.goal) {
@@ -333,6 +329,9 @@ impl Game {
     /// Outlines every place of the lesson that still waits for its block, and what the task at hand has taken away.
     pub(crate) fn tutorial_boxes(&self) -> Option<Vec<i32>> {
         let t = self.sim.tutorial?;
+        if let Some(gate) = self.gate_box(&t) {
+            return Some(gate);
+        }
         let mut out = Vec::new();
         for task in t.lesson().map_or(&[][..], |l| l.tasks) {
             // What a screen is to tell first isn't given away, and nothing goes into a pit that is still dug.

@@ -7,11 +7,13 @@
 // above it. To teach another screen: a row in `named` (main.ts) and its name in the engine's `Panel::from_name`. A target
 // below the fold of its panel is scrolled into view once; the ring goes while the player scrolls it away. While an item's
 // page (`item-guide.ts`) covers the build menu, a recipe's ring sits on the button that leads back to the menu.
-// A thing to read instead of a button to press gets the light and its note as well (guide-note.ts).
+// A thing to read instead of a button to press gets the light and its note as well (guide-note.ts); a slot of the hotbar
+// gets its key above it instead of the ring (guide-key.ts).
 
 import './guide-ring.css';
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
+import { GuideKey } from './guide-key';
 import { GuideNote } from './guide-note';
 
 /** A screen that says which panel it shows: its name for the engine, and the box or machine in it. */
@@ -37,6 +39,7 @@ export class GuideRing {
   /** The panel and target last scrolled into view. */
   private shown = '';
   private readonly note: GuideNote;
+  private readonly key = new GuideKey();
 
   constructor(
     private readonly game: Game,
@@ -76,7 +79,9 @@ export class GuideRing {
     }
     const box = this.found?.getBoundingClientRect();
     const on = box !== undefined && box.width > 0;
-    this.el.classList.toggle('hidden', !on);
+    const slot = on && GuideKey.wants(this.found);
+    this.key.update(slot ? this.found : null);
+    this.el.classList.toggle('hidden', !on || slot);
     this.note.update(on ? this.game.guide_note() : '', this.found);
     if (!on) return;
     this.el.style.transform = `translate(${box.left}px, ${box.top}px)`;

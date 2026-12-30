@@ -4,7 +4,7 @@
 //!
 //! - `lessons.rs`, `advanced.rs`, `mine.rs`: the lessons as data (a drawn map, what the boxes hold, the tasks and their words).
 //!   `guide.rs`: what the tip card, the floating prompt, the outlines and the ring show for the task at hand. `facts.rs`:
-//!   what only the player's hands and screens tell. `copying.rs`: the Blueprints lesson's steps. `rooms.rs`: where every room and mark lies. `yard.rs`: builds it.
+//!   what only the player's hands and screens tell. `copying.rs`: the Blueprints lesson's steps. `entry.rs`: the walk into the next room. `rooms.rs`: where every room and mark lies. `yard.rs`: builds it.
 //!   This file: progress and what is given again.
 //! - The world is `Mode::Tutorial`, always the same `SEED` under a pinned generator `VERSION`, so the mining lessons can lie
 //!   on that world's own starter iron and on a vein of its own (a miner needs a real deposit). Nothing leads from it into another world.
@@ -29,6 +29,7 @@ use crate::worldgen::WorldGen;
 
 mod advanced;
 mod copying;
+mod entry;
 mod facts;
 mod guide;
 mod lessons;

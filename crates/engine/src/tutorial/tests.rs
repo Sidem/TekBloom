@@ -6,7 +6,9 @@ use crate::deposits::owner_of;
 use crate::factory::DIRS;
 use crate::item::STICK;
 use crate::math::Vec3;
-use crate::opening::{Panel, PROMPT_DRAG, PROMPT_HOLD_LEFT, PROMPT_KEY_R, PROMPT_OPEN, PROMPT_RIGHT_CLICK};
+use crate::opening::{
+    Panel, PROMPT_DRAG, PROMPT_ENTER, PROMPT_HOLD_LEFT, PROMPT_KEY_R, PROMPT_OPEN, PROMPT_RIGHT_CLICK,
+};
 use crate::rest::Lying;
 use crate::sim::{PlayerId, SimEvent};
 use crate::Game;
@@ -253,7 +255,7 @@ fn check_maps(course: u8) {
 fn it_is_saved_and_only_there() {
     let mut g = Game::new_tutorial(3);
     g.sim.factory.by_hand = true;
-    g.sim.tutorial.as_mut().unwrap().done = 4;
+    skip_to(&mut g, 4);
     let back = Game::from_save(&g.save(), 3).expect("loads");
     assert_eq!(back.sim.tutorial, g.sim.tutorial);
     assert_eq!(back.state_hash(), g.state_hash());
@@ -287,7 +289,7 @@ fn the_guide_points_at_the_task_at_hand() {
     assert_eq!(g.opening_prompt().map(|p| p.0), t.cell('b'));
     assert!(!g.opening_boxes().is_empty());
     // Crafting: the build menu glows.
-    g.sim.tutorial.as_mut().unwrap().done = 10;
+    skip_to(&mut g, 10);
     g.sim.apply(ME, Action::Give { item: STICK, count: 1 });
     assert_eq!(g.guide_craft(), vec![ItemId::block(TORCH).0]);
     g.set_open_panel("build", 0, 0, 0);
@@ -313,7 +315,7 @@ fn no_pole_stands_ahead_of_its_lesson() {
 fn wiring_asks_for_empty_hands_first() {
     let mut g = Game::new_tutorial(3);
     g.sim.factory.by_hand = true;
-    g.sim.tutorial.as_mut().unwrap().done = 5;
+    skip_to(&mut g, 5);
     let t = g.sim.tutorial.unwrap();
     let wires = |g: &Game| matches!(g.tutorial_task().unwrap().1.goal, Goal::Wire(..));
     for _ in 0..50 {
@@ -380,7 +382,7 @@ fn nobody_gets_stuck() {
     assert!(sim.factory.box_count(source, IRON_ORE.into()) > 0);
     let mut g = Game::new_tutorial(3);
     g.sim.factory.by_hand = true;
-    g.sim.tutorial.as_mut().unwrap().done = 4;
+    skip_to(&mut g, 4);
     let supply = g.sim.tutorial.unwrap().cell('S').unwrap();
     for slot in 0..8 {
         g.sim.apply(ME, Action::TakeAll { pos: supply, slot });
@@ -406,7 +408,7 @@ fn a_missed_outline_is_said_and_a_craft_under_way_too() {
     let mut g = Game::new_tutorial(3);
     g.sim.factory.by_hand = true;
     // The pole of the Power lesson, set down somewhere else.
-    g.sim.tutorial.as_mut().unwrap().done = 5;
+    skip_to(&mut g, 5);
     let t = g.sim.tutorial.unwrap();
     follow(&mut g.sim, &t, LESSONS[5].tasks[0].goal);
     follow(&mut g.sim, &t, LESSONS[5].tasks[1].goal);
@@ -414,13 +416,58 @@ fn a_missed_outline_is_said_and_a_craft_under_way_too() {
     let inv = &mut g.sim.players[0].as_mut().unwrap().inventory;
     inv.slots.iter_mut().for_each(|s| *s = Default::default());
     assert!(g.opening_text(0).contains("Missed the outline"), "{}", g.opening_text(0));
-    g.sim.tutorial.as_mut().unwrap().done = 4;
+    skip_to(&mut g, 4);
     let t = g.sim.tutorial.unwrap();
     follow(&mut g.sim, &t, LESSONS[4].tasks[0].goal);
     follow(&mut g.sim, &t, LESSONS[4].tasks[1].goal);
     g.set_open_panel("build", 0, 0, 0);
     assert!(g.opening_text(0).contains("being made"), "{}", g.opening_text(0));
     assert_eq!(g.guide_target(), "");
+}
+
+/// Puts lesson `lesson` at hand, with the player in its room.
+fn skip_to(g: &mut Game, lesson: u8) {
+    g.sim.tutorial.as_mut().unwrap().done = lesson;
+    stand(g, usize::from(lesson), 1);
+}
+
+/// The player stands `d` ahead in the middle of a room.
+fn stand(g: &mut Game, room: usize, d: i32) {
+    let at = g.sim.tutorial.unwrap().in_room(room, 0, d, 1);
+    g.teleport(f64::from(at.x) + 0.5, f64::from(at.y), f64::from(at.z) + 0.5);
+}
+
+#[test]
+fn the_next_lesson_waits_until_the_player_walked_in() {
+    let mut g = Game::new_tutorial(3);
+    crate::tests::run_until_ready(&mut g);
+    let t = g.sim.tutorial.unwrap();
+    let deep = t.room(0).unwrap().deep;
+    stand(&mut g, 0, deep - 2);
+    g.sim.tutorial.as_mut().unwrap().done = 1;
+    let first = LESSONS[1].tasks[0].text;
+    let waits = g.opening_step();
+    assert!(g.opening_text(0).contains("walk through it into the next room"), "{}", g.opening_text(0));
+    assert!(g.opening_head().starts_with("Next: lesson 2 of 11"));
+    assert_eq!(g.opening_prompt(), Some((t.gate(0) + UP, PROMPT_ENTER)));
+    assert_eq!(g.opening_boxes().len(), 7, "the gateway alone is outlined");
+    assert!(g.tutorial_task().is_none() && g.guide_craft().is_empty() && g.tutorial_in_hand().is_none());
+    g.set_open_panel("map", 0, 0, 0);
+    assert!(g.opening_text(0).contains("[M] first"), "{}", g.opening_text(0));
+    g.set_open_panel("", 0, 0, 0);
+    // In the gateway the player is not inside yet.
+    stand(&mut g, 0, deep);
+    g.run_ticks(1);
+    assert!(g.tutorial_task().is_none());
+    stand(&mut g, 1, 0);
+    g.run_ticks(1);
+    assert_eq!(g.opening_text(0), first);
+    assert_eq!(g.opening_head(), format!("Lesson 2 of 11 · {}", LESSONS[1].name));
+    assert_ne!(g.opening_step(), waits, "the card is a new one");
+    // Back for something forgotten: the task stays.
+    stand(&mut g, 0, 2);
+    g.run_ticks(1);
+    assert_eq!(g.opening_text(0), first);
 }
 
 /// Past running and crouching, which open the first lesson.
@@ -444,7 +491,7 @@ fn hand(g: &mut Game, item: ItemId, n: u32) {
 fn picking_up_moving_and_dragging_are_shown_step_by_step() {
     let mut g = Game::new_tutorial(3);
     g.sim.factory.by_hand = true;
-    g.sim.tutorial.as_mut().unwrap().done = 1;
+    skip_to(&mut g, 1);
     let t = g.sim.tutorial.unwrap();
     let (old, new) = (t.cell('w').unwrap(), t.cell('n').unwrap());
     assert_eq!(g.opening_prompt(), Some((old, PROMPT_HOLD_LEFT)));
@@ -527,7 +574,7 @@ fn running_and_crouching_come_first_and_count_only_when_asked() {
 #[test]
 fn a_torch_goes_to_the_left_hand() {
     let mut g = Game::new_tutorial(3);
-    g.sim.tutorial.as_mut().unwrap().done = 10;
+    skip_to(&mut g, 10);
     let t = g.sim.tutorial.unwrap();
     assert!(g.sim.world.set_block_anywhere(t.cell('t').unwrap(), TORCH));
     let inv = &mut g.sim.players[0].as_mut().unwrap().inventory;

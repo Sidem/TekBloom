@@ -101,11 +101,14 @@ pub(crate) struct Watch {
     read: bool,
     /// The deposit last marked in a scan. It stays marked, so marking it early counts too.
     marked: Option<IVec3>,
+    /// The last lesson whose room the player walked into (`entry.rs`).
+    pub(super) entered: u8,
 }
 
 impl Game {
     /// Once a tick: tells the core when the player did what the task at hand asks for.
     pub(crate) fn watch_lesson(&mut self) {
+        self.watch_entry();
         let fact = self.tutorial_task().and_then(|(_, task)| match task.goal {
             Goal::Do(fact) => Some(fact),
             _ => None,

@@ -82,6 +82,8 @@ pub const PROMPT_START: u8 = 15;
 pub const PROMPT_END: u8 = 16;
 pub const PROMPT_PLACE_COPY: u8 = 17;
 pub const PROMPT_BUILD: u8 = 18;
+/// The open gate into the tutorial's next room (`tutorial/entry.rs`).
+pub const PROMPT_ENTER: u8 = 19;
 
 impl Step {
     /// The HUD tip for this step (empty when done). `*words*` are highlighted and `[keys]` drawn as keys

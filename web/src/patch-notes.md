@@ -4,6 +4,10 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-30 · v0.30.1 · One tutorial room at a time
+- The next lesson starts when you walk into its room. Before, its instructions appeared as soon as you finished the last room, while you were still standing in the old one. Until you walk in, the card tells you to go through the gate, and the open gate is outlined.
+- When the tutorial wants you to take something from the hotbar, its key now hops above the slot. Before, the slot got an orange ring that looked almost the same as the selected slot, so it was easy to think you already had it in hand.
+
 ## 2026-12-30 · v0.30.0 · Pins, bigger tutorial rooms and confetti
 - Map pins work differently now. The old marks were easy to miss, so there are six color pins, which also stand in the world as a column of light in their color, and stamps for the map: one for each ore and more than twenty symbols, e.g. home, storage, danger or a train. Each color pin exists once, setting it again moves it. Stamps can be placed as often as you like, up to 1000 in a world. Pick one under the map and click a spot, click a pin to name it, right-click it to remove it.
 - The arrow that shows where you are is smaller again on the minimap and the large map, it got too big in the last update.

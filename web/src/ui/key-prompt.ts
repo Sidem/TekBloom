@@ -33,6 +33,7 @@ const KINDS: Record<number, { icon: Icon; label: string }> = {
   16: { icon: { key: 'KeyZ' }, label: 'End here' },
   17: { icon: { mouse: 'right' }, label: 'Place here' },
   18: { icon: { key: 'KeyX' }, label: 'Hold to build' },
+  19: { icon: { key: 'KeyW' }, label: 'Next room' },
 };
 
 /** One prompt on screen: its element and the kind it shows now. */
