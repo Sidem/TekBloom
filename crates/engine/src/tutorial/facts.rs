@@ -43,9 +43,11 @@ pub enum Fact {
     ReadShort = 13,
     ReadSpare = 14,
     ReadHeld = 15,
+    /// Left ghost mode again.
+    GhostsOff = 16,
 }
 
-const ALL: [Fact; 16] = [
+const ALL: [Fact; 17] = [
     Fact::Ran,
     Fact::Crouched,
     Fact::Scanned,
@@ -62,6 +64,7 @@ const ALL: [Fact; 16] = [
     Fact::ReadShort,
     Fact::ReadSpare,
     Fact::ReadHeld,
+    Fact::GhostsOff,
 ];
 
 impl Fact {
@@ -133,6 +136,7 @@ impl Game {
             Fact::PowerTab => shows(Panel::Power),
             Fact::MachinesTab => shows(Panel::Machines),
             Fact::Ghosts => self.ghost_mode,
+            Fact::GhostsOff => !self.ghost_mode,
             Fact::Corner => self.ghost_mode && self.library.corner.is_some() || self.copy_in_hand(),
             Fact::Copied => self.copy_in_hand(),
             Fact::Planned => self.copy_planned(),

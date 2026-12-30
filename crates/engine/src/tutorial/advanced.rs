@@ -161,6 +161,7 @@ pub(super) const ADVANCED: [Lesson; 6] = [
             task(Goal::Do(Fact::Planned), "*Place it here:* look at the middle of the green outline and [Right-click]. [R] would turn the copy."),
             task(Goal::Another(SMELTER), "*Build it:* stand near the ghosts and hold [X] until all of them are real. The parts come out of your pack."),
             task(Goal::Do(Fact::Library), "*Every copy is kept:* press [L] for your blueprints. You have them in every world."),
+            task(Goal::Do(Fact::GhostsOff), "*Leave ghost mode:* press [B] again. While you are in it, the panel on the right shows every key you can use."),
         ],
     },
 ];

@@ -33,6 +33,8 @@ pub const TARGET_MACHINES_TAB: &str = "stats-machines";
 pub const TARGET_POWER_LEFT: &str = "power-left";
 pub const TARGET_SLOWEST: &str = "slowest";
 pub const TARGET_MAP_PINS: &str = "map-pins";
+/// The card of ghost mode's keys, which shows with no screen open.
+pub const TARGET_GHOST_KEYS: &str = "ghost-keys";
 pub const TARGET_QUARRY_MODE: &str = "quarry-mode";
 pub const TARGET_QUARRY_WIDTH: &str = "quarry-width";
 pub const TARGET_QUARRY_DEPTH: &str = "quarry-depth";
@@ -141,7 +143,7 @@ impl Game {
         if panel.is_none() && self.tutorial_to_left_hand() {
             return Some((TARGET_LEFT_HAND, 0));
         }
-        let panel = panel?;
+        let Some(panel) = panel else { return self.ghost_keys_ring() };
         if self.is_tutorial() {
             return self.tutorial_ring(panel.kind, panel.at);
         }

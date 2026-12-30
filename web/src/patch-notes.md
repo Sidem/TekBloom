@@ -10,7 +10,7 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - Look at a marked deposit in a scan and press U again to take the mark away. Shift + U moves the mark to the next deposit.
 - The tutorial rooms are larger in both tutorials, most of all the one with the quarry, so you can see what's going on. A tutorial you've already started counts as finished, since the rooms moved. Start a new one to play it.
 - When a tutorial tells you to check the analytics, everything but the number it means goes dark, with a note that says what the number tells you.
-- The blueprint lesson goes one step at a time: which corner to start at, which corner to end at, where to put the copy down and how to build it.
+- The blueprint lesson goes one step at a time: which corner to start at, which corner to end at, where to put the copy down, how to build it and how to leave ghost mode again.
 - Finishing a tutorial room is celebrated now, with confetti, lamps at the gate and a chord. The dots on the card show how many tasks are left, and each one you finish plays a higher note.
 
 ## 2026-12-29 · v0.29.1 · A shorter scan

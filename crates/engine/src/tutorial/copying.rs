@@ -1,5 +1,5 @@
 //! The Blueprints lesson step by step (part of `tutorial.rs`; its row is in `advanced.rs`): which corner to start at, which
-//! to end at, where to put the copy down and what to hold to build it. Presentation: reads the library's hands
+//! to end at, where to put the copy down, what to hold to build it and how to leave. Presentation: reads the library's hands
 //! (`blueprint/hands.rs`), so what is asked always follows what the player did last.
 //!
 //! Marks on the lesson's map: `b` the cell to start at and `e` the one to end at, on opposite corners round the line;
@@ -11,6 +11,7 @@ use crate::block::SMELTER;
 use crate::blueprint::hands::{FAINT, FILLED, SELECT_GOLD};
 use crate::blueprint::stamp::PREVIEW_GREEN;
 use crate::ghost_mode::push_box;
+use crate::guide_target::TARGET_GHOST_KEYS;
 use crate::math::IVec3;
 use crate::opening::{PROMPT_BUILD, PROMPT_END, PROMPT_PLACE_COPY, PROMPT_START};
 use crate::Game;
@@ -95,6 +96,12 @@ impl Game {
             Stage::Place => push_box(out, &t.cells('n'), PREVIEW_GREEN | FAINT),
             Stage::Ghosts | Stage::Partial | Stage::Build => {}
         }
+    }
+
+    /// The card of ghost mode's keys, ringed while the player is told how to leave.
+    pub(crate) fn ghost_keys_ring(&self) -> Option<(&'static str, i32)> {
+        let leaving = self.ghost_mode && self.tutorial_task()?.1.goal == Goal::Do(Fact::GhostsOff);
+        leaving.then_some((TARGET_GHOST_KEYS, 0))
     }
 
     /// A blueprint of the lesson's whole line is in hand.

@@ -246,6 +246,15 @@ fn the_blueprint_lesson_works_with_real_hands() {
     g.run_ticks(3);
     assert_eq!(goal(&g), Goal::Do(Fact::Library), "the box's parts are enough for it: {}", g.opening_text(0));
     look_at(&mut g, "blueprints");
+    assert_eq!(goal(&g), Goal::Do(Fact::GhostsOff));
+    assert_eq!(g.guide_target(), "", "the library lies over the keys");
+    assert!(g.opening_text(0).contains("Close this"));
+    g.set_open_panel("", 0, 0, 0);
+    assert_eq!(g.guide_target(), "ghost-keys:0");
+    g.run_ticks(2 * LOOK as u32);
+    assert!(!g.tutorial_finished(), "not before the player left");
+    g.toggle_ghost_mode();
+    assert_eq!(g.guide_target(), "");
     g.run_ticks(2 * LOOK as u32);
     assert!(g.tutorial_finished());
     assert_eq!(g.opening_head(), "All lessons done");

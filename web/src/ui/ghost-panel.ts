@@ -89,6 +89,7 @@ export class GhostPanel {
   private drawn = -1;
 
   constructor(private readonly game: Game) {
+    this.el.dataset.guide = 'ghost-keys:0'; // ringed when the tutorial says how to leave
     document.getElementById('hud')!.append(this.el);
     keyLabels.subscribe(() => (this.drawn = -1)); // redrawn with the new caps
   }
