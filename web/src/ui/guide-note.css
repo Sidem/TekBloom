@@ -1,0 +1,83 @@
+/* The guide's light on one thing of a screen, and the note beside it (guide-note.ts). The light lies under the tip card. */
+
+.guide-light {
+  position: fixed;
+  z-index: 12;
+  border-radius: 9px;
+  box-shadow: 0 0 0 200vmax rgba(5, 7, 12, 0.66);
+  pointer-events: none;
+}
+
+.guide-say {
+  position: fixed;
+  z-index: 14;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #fff7ec;
+  color: #1b1e25;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  animation: guide-say 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+/* The tip that points at the lit thing. */
+.guide-say::before {
+  content: '';
+  position: absolute;
+  left: var(--tip);
+  top: -7px;
+  width: 16px;
+  height: 16px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.guide-say.above::before {
+  top: auto;
+  bottom: -7px;
+}
+
+.guide-say p {
+  margin: 0;
+}
+
+.guide-say-ok {
+  flex: none;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #1b1e25;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.guide-say-ok:hover {
+  filter: brightness(1.1);
+}
+
+#menu:not(.hidden) ~ :is(.guide-light, .guide-say) {
+  display: none;
+}
+
+@keyframes guide-say {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-say {
+    animation: none;
+  }
+}

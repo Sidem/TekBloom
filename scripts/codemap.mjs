@@ -29,7 +29,7 @@ export const ENGINE_LAYERS = {
     'train_tools', 'dock_tools', 'cargo_tools', 'site_hands', 'helper_hands', 'drone_hands', 'lifter_hands',
     'stall_lesson', 'need_lesson', 'recipe_lesson', 'upgrade_lesson', 'blueprint_lesson', 'planner_lesson',
     'map_lesson', 'first_steps', 'guide_target', 'glance', 'night_path', 'prospect', 'seismic', 'survey', 'telescope', 'bladerang', 'rope_hands',
-    'flame_hands', 'flares', 'rod_hands', 'grab',
+    'flame_hands', 'flares', 'cheer', 'rod_hands', 'grab',
   ],
   presentation: [
     'mesher', 'entities', 'avatars', 'halos', 'fire_view', 'wire_props', 'held_light', 'drone_view',

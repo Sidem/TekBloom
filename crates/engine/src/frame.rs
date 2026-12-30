@@ -193,6 +193,7 @@ impl Game {
         self.write_hook_line(eye);
         self.write_blade(eye);
         self.write_rods(eye);
+        self.write_cheers(dt, eye);
         self.write_flares(dt, eye);
         self.write_rail_preview(eye);
         self.write_dock_preview(eye);

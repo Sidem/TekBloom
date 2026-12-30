@@ -77,8 +77,11 @@ pub const PROMPT_COPPER: u8 = 8;
 pub const PROMPT_WIRE: u8 = 12;
 pub const PROMPT_BED: u8 = 13;
 pub const PROMPT_DRAG: u8 = 14;
-/// Hold Z on a line to copy it (the tutorial).
-pub const PROMPT_COPY_LINE: u8 = 15;
+/// The corners of a copy, where to put it down, and hold X to build it (`tutorial/copying.rs`).
+pub const PROMPT_START: u8 = 15;
+pub const PROMPT_END: u8 = 16;
+pub const PROMPT_PLACE_COPY: u8 = 17;
+pub const PROMPT_BUILD: u8 = 18;
 
 impl Step {
     /// The HUD tip for this step (empty when done). `*words*` are highlighted and `[keys]` drawn as keys

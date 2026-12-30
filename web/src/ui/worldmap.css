@@ -1,6 +1,6 @@
 /* World map (ui/worldmap.ts): a wide dialog (the machine panel's frame, machine.css) with the map view
    and its tools on the left, the pin list and the ore guide on the right; the pin editor floats over
-   the view. */
+   the view, the bar of pins (pin-palette.css) under it. */
 
 .mp.wm {
   width: min(1280px, 100%);
@@ -91,7 +91,27 @@
 
 .wm-pin {
   display: flex;
+  border-radius: 4px;
+}
+
+.wm-pin-remove {
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 16px var(--font);
+  cursor: pointer;
+}
+
+.wm-pin-remove:hover {
+  color: #ff6b5e;
+}
+
+.wm-pin-go {
+  display: flex;
   align-items: center;
+  flex: 1;
+  min-width: 0;
   gap: 8px;
   padding: 4px 6px;
   border: 0;

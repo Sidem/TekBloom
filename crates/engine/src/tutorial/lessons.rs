@@ -11,131 +11,32 @@
 //! Invariants: a lesson's place in its course is its number in saves, so after a change of order or yard an unfinished older tutorial no
 //! longer fits its lessons (the title screen's Tutorial starts a new one). The boxes hold enough and nothing that belongs
 //! to another lesson; `tests.rs` plays every lesson by its tasks alone. Text markup as in `opening/steps.rs`.
-//! To add a lesson: a row here. A new kind of task: a `Goal`, its test in `Sim::goal_met`, its pointers in `guide.rs`.
+//! To add a lesson: a row here. What rows are made of, and a new kind of task: `task.rs`.
 
 use crate::block::{
-    BlockId, BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, GENERATOR, IRON_ORE, POLE, SMELTER, SPLITTER, STONE, STORAGE,
-    TORCH,
+    BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, GENERATOR, IRON_ORE, POLE, SMELTER, SPLITTER, STONE, STORAGE, TORCH,
 };
-use crate::item::{ItemId, COPPER_INGOT, IRON_INGOT, IRON_PLATE, IRON_ROD, STICK};
-use crate::opening::Panel;
+use crate::item::{COPPER_INGOT, IRON_INGOT, IRON_PLATE, IRON_ROD, STICK};
 
 use super::facts::Fact;
-
-/// What a task asks for. The letters are marks on the lesson's map.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Goal {
-    /// Take this many out of the box of parts.
-    Hold(ItemId, u32),
-    /// Make one by hand.
-    Craft(ItemId),
-    /// Put this block there.
-    Set(char, BlockId),
-    /// Put this there running this way (an arrow of the maps): a belt or a splitter.
-    Run(char, BlockId, char),
-    /// Break what stands there from the start (a block running this way) and pick it up.
-    Take(char, BlockId, char),
-    /// Fill every cell with this mark with a belt running this way, in one drag.
-    Lay(char, char),
-    /// Give it fuel.
-    Fuel(char),
-    /// Wire the pole to it.
-    Wire(char, char),
-    /// Choose what the constructor makes.
-    Recipe(char, ItemId),
-    /// Wait until the box holds this many.
-    Get(char, ItemId, u32),
-    /// Lie in bed until morning.
-    Sleep,
-    /// Do this once with hands or screens (`facts.rs`).
-    Do(Fact),
-    /// Hold it in the left hand.
-    Left(ItemId),
-    /// Choose this tech for the labs, and wait until it is learned.
-    Study(u8),
-    Learn(u8),
-    /// Give the lab a pack.
-    Load(char, ItemId),
-    /// The pole's grid gives all its machines ask for.
-    Full(char),
-    /// Set the quarry there as the ore mine's lesson asks, and wait until its pit is open (`mine.rs`).
-    Pit(char),
-    Dug,
-    /// A belt and a column of lifts from its end up the wall, both facing this way, in one drag.
-    Climb(char, char, char),
-    /// The player's own one of these works somewhere, besides those the yard came with.
-    Another(BlockId),
-}
-
-pub(crate) struct Task {
-    pub goal: Goal,
-    pub text: &'static str,
-    /// The words while the screen it needs is open.
-    pub open: Option<(Panel, &'static str)>,
-}
-
-pub(crate) struct Lesson {
-    pub name: &'static str,
-    pub map: [&'static str; 7],
-    pub stock: &'static [(char, ItemId, u32)],
-    /// What the constructor that stands there makes from the start.
-    pub makes: Option<ItemId>,
-    pub tasks: &'static [Task],
-}
-
-impl Lesson {
-    /// Every mark on the map with its place: to the right of the middle, and ahead of the near edge.
-    pub fn marks(&self) -> impl Iterator<Item = (char, i32, i32)> + '_ {
-        let deep = self.map.len() as i32;
-        self.map.iter().enumerate().flat_map(move |(i, row)| {
-            let half = row.len() as i32 / 2;
-            row.chars().enumerate().map(move |(r, mark)| (mark, r as i32 - half, deep - 1 - i as i32))
-        })
-    }
-
-    pub fn find(&self, mark: char) -> Option<(i32, i32)> {
-        self.marks().find(|m| m.0 == mark).map(|m| (m.1, m.2))
-    }
-}
-
-pub(super) const fn b(block: BlockId) -> ItemId {
-    ItemId::block(block)
-}
-
-pub(super) const fn task(goal: Goal, text: &'static str) -> Task {
-    Task { goal, text, open: None }
-}
-
-pub(super) const fn boxed(goal: Goal, text: &'static str, open: &'static str) -> Task {
-    Task { goal, text, open: Some((Panel::Box, open)) }
-}
-
-pub(super) const fn at_machine(goal: Goal, text: &'static str, open: &'static str) -> Task {
-    screen(goal, text, Panel::Machine, open)
-}
-
-/// A task that goes on in a screen of the host.
-pub(super) const fn screen(goal: Goal, text: &'static str, panel: Panel, open: &'static str) -> Task {
-    Task { goal, text, open: Some((panel, open)) }
-}
-
-pub(super) const fn crafted(item: ItemId, text: &'static str, open: &'static str) -> Task {
-    Task { goal: Goal::Craft(item), text, open: Some((Panel::Build, open)) }
-}
-
-pub(super) const TAKE_ALL: &str = "*Press Take all:* everything goes into your pack. Then close the box with [E].";
+use super::task::{at_machine, b, boxed, crafted, task, Goal, Lesson, TAKE_ALL};
 
 pub(crate) const LESSONS: [Lesson; 11] = [
     Lesson {
         name: "First steps",
-        map: [
-            "...........",
-            "......O....",
-            "......^....",
-            ".X>>>ab....",
-            "...........",
-            "..S........",
-            "...........",
+        map: &[
+            "...............",
+            "...............",
+            "........O......",
+            "........^......",
+            "...X>>>ab......",
+            "...............",
+            "....S..........",
+            "...............",
+            "...............",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[('S', b(BELT), 4), ('X', b(IRON_ORE), 12)],
         makes: None,
@@ -152,14 +53,17 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Move and connect",
-        map: [
-            "...........",
-            "........n..",
-            "..w.....b..",
-            "........b..",
-            ".Xaaaaaab..",
-            "...........",
-            "..S........",
+        map: &[
+            "...............",
+            "...............",
+            "..........n....",
+            "....w.....b....",
+            "..........b....",
+            "...Xaaaaaab....",
+            "...............",
+            "....S..........",
+            "...............",
+            "...............",
         ],
         stock: &[('S', b(BELT), 12), ('X', b(IRON_ORE), 12)],
         makes: None,
@@ -176,14 +80,17 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Mining",
-        map: [
-            "...........",
-            ".....ooo...",
-            ".....omO...",
-            ".....ooo...",
-            "...........",
-            "..S........",
-            "...........",
+        map: &[
+            ".............",
+            ".............",
+            "......ooo....",
+            "......omO....",
+            "......ooo....",
+            ".............",
+            "...S.........",
+            ".............",
+            ".............",
+            ".............",
         ],
         stock: &[('S', b(COAL_MINER), 1), ('S', b(COAL_ORE), 6)],
         makes: None,
@@ -198,14 +105,16 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Smelting",
-        map: [
-            "...........",
-            "...........",
-            "...........",
-            ".X>>f>>O...",
-            "...........",
-            "..S........",
-            "...........",
+        map: &[
+            "...............",
+            "...............",
+            "...............",
+            "...X>>f>>O.....",
+            "...............",
+            "....S..........",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[('S', b(SMELTER), 1), ('S', b(COAL_ORE), 4), ('X', b(IRON_ORE), 12)],
         makes: None,
@@ -221,14 +130,16 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Crafting",
-        map: [
-            "...........",
-            "...........",
-            "...........",
-            "......g....",
-            "...........",
-            "..S........",
-            "...........",
+        map: &[
+            ".............",
+            ".............",
+            ".............",
+            ".......g.....",
+            ".............",
+            "...S.........",
+            ".............",
+            ".............",
+            ".............",
         ],
         stock: &[('S', IRON_INGOT, 16), ('S', COPPER_INGOT, 12), ('S', b(STONE), 24)],
         makes: None,
@@ -241,14 +152,17 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Power",
-        map: [
-            "...........",
-            "...........",
-            ".X>>C>>O...",
-            "...........",
-            "....p...G..",
-            "..S........",
-            "...........",
+        map: &[
+            "...............",
+            "...............",
+            "...............",
+            "...X>>C>>O.....",
+            "...............",
+            "......p...G....",
+            "....S..........",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[('S', b(POLE), 1), ('S', b(COAL_ORE), 5), ('X', IRON_INGOT, 16)],
         makes: Some(IRON_PLATE),
@@ -263,14 +177,16 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Constructors",
-        map: [
-            "...........",
-            "....P..G...",
-            "...........",
-            ".X>>C>>O...",
-            "...........",
-            "...........",
-            "...........",
+        map: &[
+            "...............",
+            "...............",
+            "......P..G.....",
+            "...............",
+            "...X>>C>>O.....",
+            "...............",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[('X', IRON_INGOT, 16)],
         makes: None,
@@ -282,14 +198,17 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Splitters",
-        map: [
-            "....O......",
-            "....^......",
-            "....s>>U...",
-            "....^......",
-            "....^..P.G.",
-            "..S.X......",
-            "...........",
+        map: &[
+            "...............",
+            "......O........",
+            "......^........",
+            "......s>>U.....",
+            "......^........",
+            "......^..P.G...",
+            "....S.X........",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[('S', b(SPLITTER), 1), ('X', IRON_PLATE, 24)],
         makes: None,
@@ -303,14 +222,17 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Coal by belt",
-        map: [
-            "...........",
-            ".X>F>C>O...",
-            "...e..P....",
-            "...e.......",
-            "...KhhhhG..",
-            ".S.........",
-            "...........",
+        map: &[
+            "...............",
+            "...............",
+            "...X>F>C>O.....",
+            ".....e..P......",
+            ".....e.........",
+            ".....KhhhhG....",
+            "...S...........",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[('S', b(BELT), 8), ('X', b(IRON_ORE), 16), ('K', b(COAL_ORE), 30)],
         makes: Some(IRON_PLATE),
@@ -326,14 +248,17 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Your first line",
-        map: [
-            "...........",
-            "....P..G...",
-            "...........",
-            ".XafbcdO...",
-            "...........",
-            "..S........",
-            "...........",
+        map: &[
+            "...............",
+            "...............",
+            "......P..G.....",
+            "...............",
+            "...XafbcdO.....",
+            "...............",
+            "....S..........",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[
             ('S', b(BELT), 4),
@@ -359,14 +284,17 @@ pub(crate) const LESSONS: [Lesson; 11] = [
     },
     Lesson {
         name: "Night",
-        map: [
-            "...........",
-            "...........",
-            "....t..B...",
-            "...........",
-            "...........",
-            "..S........",
-            "...........",
+        map: &[
+            "...............",
+            "...............",
+            "...............",
+            "......t..B.....",
+            "...............",
+            "...............",
+            "....S..........",
+            "...............",
+            "...............",
+            "...............",
         ],
         stock: &[('S', STICK, 2), ('S', b(COAL_ORE), 2)],
         makes: None,

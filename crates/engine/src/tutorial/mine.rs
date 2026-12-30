@@ -14,7 +14,7 @@
 use std::ops::RangeInclusive;
 
 use super::facts::Fact;
-use super::lessons::{b, boxed, screen, task, Goal, Lesson, TAKE_ALL};
+use super::task::{b, boxed, screen, task, Goal, Lesson, TAKE_ALL};
 use super::Tutorial;
 use crate::block::{replaceable, BELT, COAL_ORE, LIFT, MINER, POLE, QUARRY};
 use crate::factory::{Quarry, QuarryMode, QUARRIABLE};
@@ -46,14 +46,22 @@ pub(super) fn levels(mark: char) -> RangeInclusive<i32> {
 
 pub(super) const MINE: Lesson = Lesson {
     name: "Ore mine",
-    map: [
-        ".......tttO",
-        ".......u...",
-        ".S.....j...",
-        "...q.z.y...",
-        "...U.......",
-        "GP.........",
-        "...........",
+    map: &[
+        ".....................",
+        ".....................",
+        ".....................",
+        "............tttO.....",
+        "............u........",
+        "............j........",
+        "........q.z.y........",
+        "........U............",
+        ".....GP..............",
+        ".....................",
+        ".....................",
+        ".......S.............",
+        ".....................",
+        ".....................",
+        ".....................",
     ],
     stock: &[('S', b(QUARRY), 1), ('S', b(MINER), 1), ('S', b(POLE), 1), ('S', b(BELT), 8), ('S', b(LIFT), 8)],
     makes: None,

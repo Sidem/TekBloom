@@ -11,7 +11,7 @@ export const MATERIAL_DIALS = ['pitch', 'tone', 'length', 'crunch', 'scatter', '
 export type MaterialDial = (typeof MATERIAL_DIALS)[number];
 export type MaterialParams = Record<MaterialDial, number>;
 
-export const ACTIONS = ['dig', 'break', 'place', 'step', 'land', 'pickup', 'drop', 'click', 'scan', 'thump', 'splash', 'powerdown', 'powerup', 'launch', 'podup', 'poddown', 'denied', 'flame', 'discover', 'achieve'] as const;
+export const ACTIONS = ['dig', 'break', 'place', 'step', 'land', 'pickup', 'drop', 'click', 'scan', 'thump', 'splash', 'powerdown', 'powerup', 'launch', 'podup', 'poddown', 'denied', 'flame', 'discover', 'achieve', 'task', 'solved', 'triumph'] as const;
 export type ActionName = (typeof ACTIONS)[number];
 
 export const ACTION_DIALS = ['volume', 'pitch', 'length', 'weight', 'debris'] as const;
@@ -232,6 +232,24 @@ export const ACTION_INFO: Record<ActionName, { label: string; help: string; mate
     material: false,
     dials: ['volume', 'pitch', 'length'],
   },
+  task: {
+    label: 'Task done',
+    help: 'One bell for each task of a tutorial room, each a step higher than the last.',
+    material: false,
+    dials: ['volume', 'pitch', 'length'],
+  },
+  solved: {
+    label: 'Room or puzzle solved',
+    help: 'A pop of confetti, a quick run up and a warm chord when a tutorial room is done.',
+    material: false,
+    dials: ['volume', 'pitch', 'length'],
+  },
+  triumph: {
+    label: 'All solved',
+    help: 'A short fanfare of horns and bells when the last room of a tutorial is done.',
+    material: false,
+    dials: ['volume', 'pitch', 'length'],
+  },
 };
 
 // prettier-ignore
@@ -288,6 +306,9 @@ export const DEFAULT_DESIGN: SoundDesign = {
     flame: neutral(),
     discover: neutral(),
     achieve: neutral(),
+    task: neutral(),
+    solved: neutral(),
+    triumph: neutral(),
   },
 };
 

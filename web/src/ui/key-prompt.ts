@@ -29,7 +29,10 @@ const KINDS: Record<number, { icon: Icon; label: string }> = {
   12: { icon: { mouse: 'right' }, label: 'Wire' },
   13: { icon: { mouse: 'right' }, label: 'Lie down' },
   14: { icon: { mouse: 'right' }, label: 'Hold & drag' },
-  15: { icon: { key: 'KeyZ' }, label: 'Hold' },
+  15: { icon: { key: 'KeyZ' }, label: 'Start here' },
+  16: { icon: { key: 'KeyZ' }, label: 'End here' },
+  17: { icon: { mouse: 'right' }, label: 'Place here' },
+  18: { icon: { key: 'KeyX' }, label: 'Hold to build' },
 };
 
 /** One prompt on screen: its element and the kind it shows now. */

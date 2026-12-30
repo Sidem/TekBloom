@@ -95,6 +95,7 @@ export class PowerTab implements Tab {
   private names: string[] = [];
   private colours: string[] = [];
   private ctx: Ctx | null = null;
+  private opened = false;
 
   constructor() {
     const key = h('p', 'an-key');
@@ -115,6 +116,10 @@ export class PowerTab implements Tab {
     );
   }
 
+  open(): void {
+    this.opened = true;
+  }
+
   private again(): void {
     if (this.ctx) this.refresh(this.ctx);
   }
@@ -127,6 +132,9 @@ export class PowerTab implements Tab {
       this.colours = Array.from(g.analytics_power_source_colours(), hex);
     }
     this.order.refresh(g);
+    // Every room of the tutorial has a grid of its own; the one the player stands at is meant.
+    if (this.opened && g.is_tutorial()) this.grids.pickNearest(g);
+    this.opened = false;
     const grid = this.grids.refresh(g);
     const points = pointsFor(this.supplyChart.width);
     const graph = readGraph(g.analytics_power_graphs(ctx.secs, points, grid));
@@ -135,7 +143,7 @@ export class PowerTab implements Tab {
     const sourceCount = this.names.length;
     const [capacity, used, wanted] = [now[0], now[1], now[2]];
     const which = this.grids.label();
-    this.summary.textContent = (which ? `: ` : '') + summary(capacity, used, wanted);
+    this.summary.textContent = (which ? `${which}: ` : '') + summary(capacity, used, wanted);
     this.paintTiles(capacity, used, wanted);
 
     // Sources: every kind that has ever given or could give power gets a row.
@@ -190,6 +198,7 @@ export class PowerTab implements Tab {
     this.tiles.replaceChildren(
       ...tiles.map(([label, value, sub], i) => {
         const tile = h('div', `an-tile${i === 2 && short_ ? ' bad' : ''}`);
+        if (i === 2) tile.dataset.guide = 'power-left:0';
         tile.append(h('span', 'an-tile-label', label), h('strong', 'an-tile-value', value), h('span', 'an-tile-sub', sub));
         return tile;
       }),

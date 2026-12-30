@@ -15,7 +15,7 @@
 
 pub(crate) mod capture;
 mod code;
-mod hands;
+pub(crate) mod hands;
 mod line;
 mod old;
 mod plan;

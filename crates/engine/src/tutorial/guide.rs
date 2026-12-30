@@ -6,18 +6,17 @@
 use wasm_bindgen::prelude::*;
 
 use super::{generator, mine, Fact, Goal, Task, Tutorial, ADVANCED, UP};
-use crate::block::{BlockId, AIR, BELT, LIFT};
+use crate::block::{BlockId, AIR, BELT, CONSTRUCTOR, LIFT};
 use crate::ghost_mode::push_box;
 use crate::guide_target::{
-    TARGET_MACHINES_TAB, TARGET_POWER_TAB, TARGET_PUT_IN, TARGET_QUARRY_DEPTH, TARGET_QUARRY_MODE, TARGET_QUARRY_WIDTH,
-    TARGET_RECIPE, TARGET_TAKE_ALL, TARGET_TECH,
+    TARGET_MACHINES_TAB, TARGET_MAP_PINS, TARGET_POWER_LEFT, TARGET_POWER_TAB, TARGET_PUT_IN, TARGET_QUARRY_DEPTH,
+    TARGET_QUARRY_MODE, TARGET_QUARRY_WIDTH, TARGET_RECIPE, TARGET_SLOWEST, TARGET_TAKE_ALL, TARGET_TECH,
 };
 use crate::item::{self, ItemId};
 use crate::math::IVec3;
 use crate::mode::Mode;
 use crate::opening::{
-    Panel, PROMPT_BED, PROMPT_COPY_LINE, PROMPT_DRAG, PROMPT_HOLD_LEFT, PROMPT_KEY_R, PROMPT_OPEN, PROMPT_RIGHT_CLICK,
-    PROMPT_WIRE,
+    Panel, PROMPT_BED, PROMPT_DRAG, PROMPT_HOLD_LEFT, PROMPT_KEY_R, PROMPT_OPEN, PROMPT_RIGHT_CLICK, PROMPT_WIRE,
 };
 use crate::Game;
 
@@ -70,6 +69,26 @@ impl Game {
     /// The host marked the deposit at (x, y, z) in a scan.
     pub fn deposit_marked(&mut self, x: i32, y: i32, z: i32) {
         self.note_mark(IVec3::new(x, y, z));
+    }
+
+    /// What the thing `guide_target` names has to say, when the task is to look at it; empty for a button to press.
+    pub fn guide_note(&self) -> String {
+        let Some((_, task)) = self.tutorial_task() else { return String::new() };
+        let on = task.open.is_some_and(|(panel, _)| self.panel_kind() == Some(panel));
+        if on { task.note } else { "" }.to_string()
+    }
+
+    /// The player read that note.
+    pub fn guide_read(&mut self) {
+        self.note_read();
+    }
+
+    /// How far the room at hand is: its tasks done and all of them, the rooms done and all of them (empty elsewhere).
+    pub fn room_progress(&self) -> Vec<u32> {
+        let Some(t) = self.sim.tutorial else { return Vec::new() };
+        let tasks = t.lesson().map_or(0, |l| l.tasks.len());
+        let done = t.lesson().and_then(|l| self.sim.task_at_hand(&t, l)).unwrap_or(tasks);
+        [done, tasks, usize::from(t.done), t.lessons().len()].map(|n| n as u32).to_vec()
     }
 
     /// Whether every lesson of the tutorial is done.
@@ -173,6 +192,17 @@ impl Game {
                 ));
             }
         }
+        if let (Some(at), Goal::Do(fact)) = (self.panel_kind(), task.goal) {
+            // The right screen, another tab of it.
+            let tab = |t: &str| Some(format!("*Open the {t} tab:* click it at the top."));
+            match (at, fact) {
+                (Panel::Stats | Panel::Machines, Fact::PowerTab | Fact::ReadShort | Fact::ReadSpare) => {
+                    return tab("Power")
+                }
+                (Panel::Stats | Panel::Power, Fact::MachinesTab | Fact::ReadHeld) => return tab("Machines"),
+                _ => {}
+            }
+        }
         if let Some(panel) = self.panel_kind() {
             let key = match panel {
                 Panel::Map => "M",
@@ -199,21 +229,7 @@ impl Game {
             }
         }
         let climb = self.climb_step().and_then(|s| s.words);
-        Some(self.plan_text(task.goal).or(climb).unwrap_or(task.text).to_string())
-    }
-
-    /// The way back into the Blueprints lesson for someone who left ghost mode, or put the copy away unplanned.
-    fn plan_text(&self, goal: Goal) -> Option<&'static str> {
-        let build = matches!(goal, Goal::Another(_));
-        if !(build || matches!(goal, Goal::Do(Fact::Copied | Fact::Planned))) || build && self.copy_planned() {
-            None
-        } else if !self.ghost_mode {
-            Some("*You left ghost mode:* press [B] to go back.")
-        } else if self.copy_in_hand() || goal == Goal::Do(Fact::Copied) {
-            build.then_some("*Plan it again:* look at the open ground and [Right-click].")
-        } else {
-            Some("*Nothing in hand:* look at the Smelter and hold [Z] until the whole line is gold, then let go.")
-        }
+        Some(self.copy_words(task.goal).or(climb).unwrap_or(task.text).to_string())
     }
 
     /// The box of parts, when the task's materials are used up and it holds new ones (`Sim::restock`).
@@ -310,8 +326,7 @@ impl Game {
             Goal::Climb(..) => self.climb_step().map(|s| (s.cell, s.prompt)),
             Goal::Sleep => at('B').filter(|_| self.rest_hands.lying_cell().is_none()).map(|c| (c, PROMPT_BED)),
             Goal::Load(mark, _) => at(mark).map(|c| (c, PROMPT_OPEN)),
-            Goal::Do(Fact::Copied) => at('F').map(|c| (c, PROMPT_COPY_LINE)),
-            _ => None,
+            goal => self.copy_prompt(&t, goal),
         }
     }
 
@@ -339,10 +354,13 @@ impl Game {
         if let Some((cell, PROMPT_HOLD_LEFT)) = self.tutorial_prompt() {
             push_box(&mut out, &[cell], TAKE_ORANGE);
         }
+        if let Some((_, task)) = self.tutorial_task() {
+            self.copy_boxes(&t, task.goal, &mut out);
+        }
         Some(out)
     }
 
-    /// The button to ring in the open screen.
+    /// The button to ring in the open screen, or the thing to look at there.
     pub(crate) fn tutorial_ring(&self, panel: Panel, at: IVec3) -> Option<(&'static str, i32)> {
         let (t, task) = self.tutorial_task()?;
         match (panel, task.goal) {
@@ -365,8 +383,16 @@ impl Game {
                 })
             }
             (Panel::Research, Goal::Study(tech)) => Some((TARGET_TECH, i32::from(tech))),
-            (Panel::Power | Panel::Machines | Panel::Stats, Goal::Do(Fact::PowerTab)) => Some((TARGET_POWER_TAB, 0)),
-            (Panel::Power | Panel::Machines | Panel::Stats, Goal::Do(Fact::MachinesTab)) => {
+            (Panel::Map, Goal::Do(Fact::Pinned)) => Some((TARGET_MAP_PINS, 0)),
+            (Panel::Power, Goal::Do(Fact::ReadShort | Fact::ReadSpare)) => Some((TARGET_POWER_LEFT, 0)),
+            (Panel::Machines, Goal::Do(Fact::ReadHeld)) => {
+                Some((TARGET_SLOWEST, i32::from(ItemId::block(CONSTRUCTOR).0)))
+            }
+            (
+                Panel::Power | Panel::Machines | Panel::Stats,
+                Goal::Do(Fact::PowerTab | Fact::ReadShort | Fact::ReadSpare),
+            ) => Some((TARGET_POWER_TAB, 0)),
+            (Panel::Power | Panel::Machines | Panel::Stats, Goal::Do(Fact::MachinesTab | Fact::ReadHeld)) => {
                 Some((TARGET_MACHINES_TAB, 0))
             }
             _ => None,

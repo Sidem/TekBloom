@@ -1,11 +1,11 @@
 // What each engine map mark means, one row per mark the map key shows (map-key.ts draws them with `drawMark`). Pure
 // data, tested in web/test/map-key.test.mjs: every shape constant of the engine's marks.rs must fall in a row, and
-// pins.ts must hold the same numbers. To explain a new mark: a row here.
+// map-marks.ts must hold the same numbers. To explain a new mark: a row here.
 
 import {
   MARK_CHANNEL, MARK_COVER, MARK_DEPOSIT, MARK_DRY, MARK_DRY_MINER, MARK_GOAL, MARK_GUESS, MARK_LAUNCH, MARK_MACHINE,
   MARK_ORE, MARK_RANGE, MARK_RUIN, MARK_SITE, MARK_TOWN,
-} from './pins.ts';
+} from './map-marks.ts';
 
 /** How a row's sample is coloured: in an ore's colour, a machine's, or the number the shape reads (a reach). */
 export type KeyTint = 'ore' | 'machine' | 'reach';

@@ -93,7 +93,7 @@ test('a second ping keeps what glows lit, and a late one starts over', () => {
   assert.equal(echo.glow(echo.deposits[0], 60_000, 40), 0, 'dark until the new wave arrives');
 });
 
-test('U steps through veins and lodes, nearest first, and then lets go', () => {
+test('Shift+U steps through veins and lodes, nearest first, round and round', () => {
   const { echo } = scanned();
   assert.equal(echo.tracked, null, 'nothing is marked by itself');
   const seen = [];
@@ -101,13 +101,42 @@ test('U steps through veins and lodes, nearest first, and then lets go', () => {
     echo.next();
     seen.push(echo.tracked?.deposit.dist ?? null);
   }
-  assert.deepEqual(seen, [10, 30, 40, null]);
+  assert.deepEqual(seen, [10, 30, 40, 10]);
+});
+
+test('U takes a mark away again, looking at the deposit or at nothing', () => {
+  const { echo } = scanned();
+  for (const focus of [null, echo.deposits[0]]) {
+    echo.focus = focus;
+    echo.toggle();
+    assert.equal(echo.tracked.deposit.dist, focus ? 40 : 10, 'with nothing looked at, the nearest');
+    assert.ok(echo.chosen);
+    echo.toggle();
+    assert.deepEqual([echo.tracked, echo.chosen], [null, false]);
+  }
+});
+
+test('U on another deposit moves the mark there in one press', () => {
+  const { echo } = scanned();
+  echo.toggle();
+  echo.focus = echo.deposits[0];
+  echo.toggle();
+  assert.deepEqual([echo.tracked.deposit.dist, echo.chosen], [40, true]);
+});
+
+test('unmarking while looking for one ore goes back to the nearest by itself', () => {
+  const { echo } = scanned({ filter: IRON });
+  echo.next();
+  echo.next();
+  assert.deepEqual([echo.tracked.deposit.dist, echo.chosen], [30, true]);
+  echo.toggle();
+  assert.deepEqual([echo.tracked.deposit.dist, echo.chosen], [10, false]);
 });
 
 test('U marks the deposit looked at, which stays lit and marked through later scans', () => {
   const { g, echo } = scanned();
   echo.focus = echo.deposits[0];
-  echo.next();
+  echo.toggle();
   assert.ok(echo.chosen && echo.tracked.deposit.dist === 40);
   assert.equal(echo.glow(echo.deposits[0], 90_000, 40), 1);
   assert.ok(echo.frame(90_000, EYE), 'it is drawn after the scan went out');
@@ -119,7 +148,7 @@ test('U marks the deposit looked at, which stays lit and marked through later sc
 test('hidden, nothing is drawn or looked at, not even the marked one, but U and the pointer still work', () => {
   const { echo } = scanned();
   echo.hidden = true;
-  echo.next();
+  echo.toggle();
   assert.equal(echo.tracked.deposit.dist, 10);
   assert.equal(echo.frame(1100, EYE), null, 'no wave either');
   assert.equal(echo.glow(echo.tracked.deposit, 4000, 10), 0);

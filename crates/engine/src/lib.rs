@@ -36,6 +36,7 @@ mod box_pack;
 mod bytes;
 mod camera;
 mod cargo_tools;
+mod cheer;
 mod chunk;
 mod codex;
 pub mod colour;
@@ -311,6 +312,8 @@ pub struct Game {
     /// The thrown bladerang (`bladerang.rs`).
     blade: bladerang::Blade,
     rod: rod_hands::Rod,
+    /// Confetti in the air for what was just solved (`cheer.rs`).
+    cheers: cheer::Cheers,
     /// Co-op flares burning (`flares.rs`).
     flares: flares::Flares,
     dig_timer: f32,
@@ -483,6 +486,7 @@ impl Game {
             left: left_hand::LeftHand::default(),
             blade: bladerang::Blade::default(),
             rod: rod_hands::Rod::default(),
+            cheers: cheer::Cheers::default(),
             flares: flares::Flares::default(),
             dig_timer: 0.0,
             step_distance: 0.0,

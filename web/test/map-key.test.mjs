@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { KEY_ROWS, keyCovers } from '../src/ui/map-key-rows.ts';
-import * as pins from '../src/ui/pins.ts';
+import * as marks from '../src/ui/map-marks.ts';
 
 /** `MARK_*` shape constants of the engine (Rust cannot list them either; marks.rs is read as text). */
 function engineShapes() {
@@ -16,7 +16,7 @@ function engineShapes() {
 test('the host mirrors every engine mark number', () => {
   const shapes = engineShapes();
   assert.ok(shapes.length >= 12, `read from the source: ${shapes}`);
-  for (const [name, value] of shapes) assert.equal(pins[name], value, `${name} in pins.ts`);
+  for (const [name, value] of shapes) assert.equal(marks[name], value, `${name} in map-marks.ts`);
 });
 
 test('every engine mark shape has a row in the key', () => {

@@ -1,69 +1,57 @@
-// The world map's pin editor (worldmap.ts): over the view, the kind buttons, a short note and Save (or Add pin),
-// Remove and Cancel; Enter saves, Escape cancels. Pins themselves live in pins.ts.
+// The world map's box for a pin that was clicked (worldmap.ts), beside it: a name for it and Remove. The name is kept as it
+// is typed; Enter, Escape or a click elsewhere closes the box. Pins live in pins.ts, placing them is pin-palette.ts.
 
 import './map-pin-editor.css';
 import { button, h } from './dom';
-import type { Pin, Pins } from './pins';
+import type { PinArt } from './pin-art';
+import type { Pin, Pins } from './pins.ts';
+
+/** Room (CSS px) kept between the box and the pin, and the view's edge. */
+const GAP = 18, MARGIN = 8;
 
 export class PinEditor {
   readonly el = h('div', 'wm-editor hidden');
-  private editing: { pin: Pin | null; x: number; z: number; kind: string } | null = null;
+  private pin: Pin | null = null;
 
-  constructor(private readonly pins: Pins) {}
+  constructor(private readonly pins: Pins, private readonly art: PinArt) {}
 
   get isOpen(): boolean {
-    return this.editing !== null;
+    return this.pin !== null;
   }
 
-  /** Opens the editor for `pin`, or for a new pin at (x, z). */
-  open(x: number, z: number, pin: Pin | null): void {
-    const kind = pin?.kind ?? this.editing?.kind ?? this.pins.kinds[1].id;
-    this.editing = { pin, x: pin?.x ?? Math.floor(x), z: pin?.z ?? Math.floor(z), kind };
-    const e = this.el;
-    e.replaceChildren();
-    const kinds = h('div', 'wm-kinds');
-    for (const k of this.pins.kinds) {
-      const b = button('wm-kind', k.label, () => {
-        this.editing!.kind = k.id;
-        kinds.querySelectorAll('.wm-kind').forEach((el) => el.classList.toggle('on', el === b));
-      });
-      b.style.setProperty('--kind', k.color);
-      b.classList.toggle('on', k.id === kind);
-      kinds.append(b);
-    }
+  /** Opens the box for `pin`, drawn at (x, y) CSS px in a view `w` by `h` px. */
+  open(pin: Pin, x: number, y: number, w: number, height: number): void {
+    this.pin = pin;
+    const kind = this.pins.kind(pin.kind), e = this.el;
+    const head = h('div', 'wm-editor-head');
+    head.append(this.art.swatch(kind, 26), h('strong', '', kind.label), h('span', 'wm-editor-at', `x ${pin.x}, z ${pin.z}`));
     const note = h('input', 'wm-note');
-    note.placeholder = 'A few words (optional)';
+    note.placeholder = 'Name';
+    note.setAttribute('aria-label', 'Name of the pin');
     note.maxLength = 40;
-    note.value = pin?.note ?? '';
-    const save = () => {
-      const ed = this.editing!;
-      if (ed.pin) this.pins.update(ed.pin, ed.kind, note.value.trim());
-      else this.pins.add({ x: ed.x, z: ed.z, kind: ed.kind, note: note.value.trim() });
-      this.close();
-    };
+    note.value = pin.note;
+    note.addEventListener('input', () => this.pins.rename(pin, note.value.trim()));
     note.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') save();
-      else if (ev.key === 'Escape') {
-        ev.preventDefault();
-        this.close();
-      }
+      if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
+      ev.preventDefault();
+      this.close();
     });
-    const buttons = h('div', 'wm-editor-buttons');
-    buttons.append(button('secondary-btn active', pin ? 'Save' : 'Add pin', save));
-    if (pin) {
-      buttons.append(button('secondary-btn danger', 'Remove', () => {
-        this.pins.remove(pin);
-        this.close();
-      }));
-    }
-    buttons.append(button('secondary-btn', 'Cancel', () => this.close()));
-    e.append(h('h4', '', `${pin ? 'Pin' : 'New pin'} at x ${this.editing.x}, z ${this.editing.z}`), kinds, note, buttons);
+    const row = h('div', 'wm-editor-buttons');
+    const remove = button('secondary-btn danger', 'Remove', () => {
+      this.pins.remove(pin);
+      this.close();
+    });
+    row.append(note, remove);
+    e.replaceChildren(head, row);
     e.classList.remove('hidden');
+    const left = x + GAP + e.offsetWidth > w - MARGIN ? x - GAP - e.offsetWidth : x + GAP;
+    e.style.left = `${Math.max(MARGIN, left)}px`;
+    e.style.top = `${Math.max(MARGIN, Math.min(height - e.offsetHeight - MARGIN, y - e.offsetHeight / 2))}px`;
     note.focus();
   }
 
   close(): void {
-    this.editing = null;
+    this.pin = null;
     this.el.classList.add('hidden');
   }
 }

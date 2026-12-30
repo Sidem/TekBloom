@@ -1,6 +1,6 @@
 // Tags in the world over the deposits a scan lit up (scan-echo.ts), each at the top of its beam: the ore, how big it is
 // and how far away. The one looked at opens: its full name, how deep it lies, what an advanced scanner knows of it (the
-// ore left and how long a full-speed mine lasts on it) and the key that marks it. Tags that would cover each other make
+// ore left and how long a full-speed mine lasts on it) and the key that marks it, or takes the mark away. Tags that would cover each other make
 // way for the better one (marked, looked at, then nearest). Text is written only when it changes, tags are reused.
 
 import './scan-tags.css';
@@ -22,6 +22,8 @@ const TOP = 150;
 
 interface Tag {
   el: HTMLElement;
+  mark: HTMLElement;
+  marked: boolean | null;
   away: HTMLElement;
   deep: HTMLElement;
 }
@@ -58,6 +60,10 @@ export class ScanTags {
         const tag = this.tag(d, echo.advanced);
         tag.el.classList.toggle('open', open);
         tag.el.classList.toggle('marked', d === marked);
+        if (tag.marked !== (d === marked)) {
+          tag.marked = d === marked;
+          tag.mark.replaceChildren(renderControlChip({ spec: 'U', label: tag.marked ? 'Unmark' : 'Mark' }));
+        }
         tag.el.classList.toggle('looked', d === echo.focus);
         tag.el.style.opacity = String(Math.round(glow * 20) / 20);
         tag.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%)`;
@@ -95,12 +101,11 @@ export class ScanTags {
     el.append(head);
     const more = h('div', 'scan-tag-more');
     if (advanced) more.append(h('span', 'scan-figure', `${units(d.units)} ore`), h('span', 'scan-figure', `⏱ ${duration(d.minutes)}`));
-    const mark = renderControlChip({ spec: 'U', label: 'Mark' });
-    mark.classList.add('scan-tag-mark');
+    const mark = h('span', 'scan-tag-mark');
     more.append(mark);
     el.append(more);
     this.el.append(el);
-    this.tags.set(d.id, (tag = { el, away, deep }));
+    this.tags.set(d.id, (tag = { el, mark, marked: null, away, deep }));
     return tag;
   }
 }

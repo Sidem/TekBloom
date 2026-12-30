@@ -1,7 +1,7 @@
 // Which points of interest the world map and the corner minimap show. A filter is a set of hidden categories, kept
 // in localStorage (a per-viewer convenience, not part of any world): the machines, towns, terraforming sites,
 // satellite cover, worked-out deposits and power lines (map-power.ts) as a group each, one category per ore (it covers deposits, ore seen at the surface and survey
-// guesses of that ore, told apart by the mark's colour) and one per pin kind. The rules are pure functions (tested
+// guesses of that ore, told apart by the mark's colour) and one per group of pins (pins.ts). The rules are pure functions (tested
 // in web/test/map-filter.test.mjs: no DOM and no enums in here), and so is reading the hover lines the engine
 // answers with; the chips that change the filter are in map-filter-panel.ts. To filter a new kind of mark: give it
 // a category in `markCategory`.
@@ -9,7 +9,8 @@
 import {
   hex, MARK_CHANNEL, MARK_COVER, MARK_DRY, MARK_DRY_MINER, MARK_GOAL, MARK_GUESS, MARK_MACHINE, MARK_RANGE, MARK_RUIN,
   MARK_SITE, MARK_TOWN,
-} from './pins.ts';
+} from './map-marks.ts';
+import { pinGroup } from './pins.ts';
 
 const STORAGE_KEY = 'opencraft.map.filter';
 
@@ -33,7 +34,7 @@ export function oreCategory(colour: number): string {
 }
 
 export function pinCategory(kindId: string): string {
-  return `pin:${kindId}`;
+  return `pins:${pinGroup(kindId)}`;
 }
 
 /** The hidden categories saved as `text` (nothing hidden for text that is missing or wrong). */

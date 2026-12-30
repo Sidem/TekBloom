@@ -28,6 +28,11 @@ pub const TARGET_LEFT_HAND: &str = "offhand";
 pub const TARGET_TECH: &str = "tech";
 pub const TARGET_POWER_TAB: &str = "stats-power";
 pub const TARGET_MACHINES_TAB: &str = "stats-machines";
+/// What a task has the player read: the power left over or missing, a kind of machine in the list of the slowest; and the
+/// pins under the map.
+pub const TARGET_POWER_LEFT: &str = "power-left";
+pub const TARGET_SLOWEST: &str = "slowest";
+pub const TARGET_MAP_PINS: &str = "map-pins";
 pub const TARGET_QUARRY_MODE: &str = "quarry-mode";
 pub const TARGET_QUARRY_WIDTH: &str = "quarry-width";
 pub const TARGET_QUARRY_DEPTH: &str = "quarry-depth";

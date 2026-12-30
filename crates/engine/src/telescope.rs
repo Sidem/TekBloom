@@ -1,7 +1,7 @@
 //! The telescope (the local player's hands and view, presentation only): with one in the left hand (`left_hand.rs`), `G`
 //! toggles looking through it, the wheel steps its zoom (`ZOOMS`) and left-click pins the ground under the crosshair.
-//! While looking, every pin of the world is a coloured column of light (`beacons.rs`), and a ruin whose ground the
-//! crosshair meets goes on the map (`Known::remember_ruin`). Looking is first person only.
+//! While looking, a ruin whose ground the crosshair meets goes on the map (`Known::remember_ruin`). Looking is first
+//! person only. The colour pins are columns of light in the world, telescope or not (`beacons.rs`).
 //!
 //! Invariants: nothing here touches the core. The aim is a query over the loaded blocks and the generator
 //! (`ground.rs`); a pin is a request for the host (`take_pin_request`: `[x, y, z]`, the ground's top block), which keeps
@@ -28,8 +28,8 @@ const START_STEP: usize = 1;
 /// than `ZOOM_MAX_RATE` (log zoom per second: 1.6 takes about a second to go from 1× to 4×).
 const ZOOM_EASE: f32 = 5.0;
 const ZOOM_MAX_RATE: f32 = 1.6;
-/// Most pins kept (the host's list stops here too: `scope_pin_limit`).
-pub(crate) const MAX_PINS: usize = 200;
+/// Most columns drawn (the host sends its colour pins, `web/src/ui/pins.ts`).
+pub(crate) const MAX_PINS: usize = 16;
 /// A pin sent without a height (`i32::MIN`): its ground is looked up each frame.
 pub(crate) const NO_HEIGHT: i32 = i32::MIN;
 /// The crosshair's ground within this many blocks of a ruin's centre logs the ruin.

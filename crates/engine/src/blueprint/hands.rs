@@ -19,11 +19,11 @@ use crate::math::{IVec3, Vec3};
 use crate::{sound, Game};
 
 /// Selection box outline colour (gold).
-pub(super) const SELECT_GOLD: i32 = 0xffd166;
+pub(crate) const SELECT_GOLD: i32 = 0xffd166;
 /// Box colour flags (`web/src/render/outlines.ts`): filled see-through; filled faintly; flat across an axis (1 x, 2 y,
 /// 3 z, shifted by [`FLAT_SHIFT`]): a side of a box rather than a box.
-pub(super) const FILLED: i32 = 0x100_0000;
-pub(super) const FAINT: i32 = 0x200_0000;
+pub(crate) const FILLED: i32 = 0x100_0000;
+pub(crate) const FAINT: i32 = 0x200_0000;
 pub(super) const FLAT_SHIFT: i32 = 26;
 /// A box being marked: gold, faintly filled so its size reads among the machines.
 pub(super) const SELECT_BOX: i32 = SELECT_GOLD | FAINT;

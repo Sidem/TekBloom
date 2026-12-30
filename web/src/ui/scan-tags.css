@@ -71,8 +71,6 @@
   border-color: rgba(120, 230, 140, 0.9);
 }
 
-/* Marked already: nothing more to press. */
-.scan-tag.marked .scan-tag-mark,
 .scan-tag:not(.looked) .scan-tag-mark {
   display: none;
 }

@@ -4,6 +4,15 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-30 · v0.30.0 · Pins, bigger tutorial rooms and confetti
+- Map pins work differently now. The old marks were easy to miss, so there are six color pins, which also stand in the world as a column of light in their color, and stamps for the map: one for each ore and more than twenty symbols, e.g. home, storage, danger or a train. Each color pin exists once, setting it again moves it. Stamps can be placed as often as you like, up to 1000 in a world. Pick one under the map and click a spot, click a pin to name it, right-click it to remove it.
+- The arrow that shows where you are is smaller again on the minimap and the large map, it got too big in the last update.
+- Look at a marked deposit in a scan and press U again to take the mark away. Shift + U moves the mark to the next deposit.
+- The tutorial rooms are larger in both tutorials, most of all the one with the quarry, so you can see what's going on. A tutorial you've already started counts as finished, since the rooms moved. Start a new one to play it.
+- When a tutorial tells you to check the analytics, everything but the number it means goes dark, with a note that says what the number tells you.
+- The blueprint lesson goes one step at a time: which corner to start at, which corner to end at, where to put the copy down and how to build it.
+- Finishing a tutorial room is celebrated now, with confetti, lamps at the gate and a chord. The dots on the card show how many tasks are left, and each one you finish plays a higher note.
+
 ## 2026-12-29 · v0.29.1 · A shorter scan
 - The lights of a scan fade within 6 seconds. Before, they stayed for 25 seconds, or 90 with the scanner Mk2, and that was distracting while you did something else. Press G to see them again. A deposit you mark with U stays lit.
 - You can hide them completely in Settings, View, "Ore glow after a scan". The scanner still lists the ore and the arrow at the top still leads you to what you mark.

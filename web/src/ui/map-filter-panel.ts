@@ -1,13 +1,14 @@
 // The chips beside the world map that choose what the maps show (the rules and the saved state are map-filter.ts):
-// one chip each for machines, towns, terraforming sites and satellite cover, then a row of chips per ore and per pin
-// kind, each row headed by its name and a button that hides or shows the whole row. A hidden chip is struck through. To add a group of marks: a
+// one chip each for machines, towns, terraforming sites and satellite cover, then a row of chips per ore and per group
+// of pins, each row headed by its name and a button that hides or shows the whole row. A hidden chip is struck through. To add a group of marks: a
 // category in `markCategory` and a line in `GROUPS`.
 
 import './map-filter-panel.css';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
-import { type MapFilter, oreCategory, pinCategory } from './map-filter.ts';
-import { hex, type PinKind } from './pins';
+import { type MapFilter, oreCategory } from './map-filter.ts';
+import { hex } from './map-marks.ts';
+import { PIN_GROUPS } from './pins.ts';
 
 /** The chips that stand for one category of marks each. */
 const GROUPS: [category: string, label: string][] = [
@@ -24,20 +25,20 @@ export class FilterPanel {
   private readonly chips: [HTMLElement, string][] = [];
   private readonly rows: [HTMLButtonElement, string[]][] = [];
 
-  constructor(game: Game, private readonly filter: MapFilter, pinKinds: readonly PinKind[]) {
+  constructor(game: Game, private readonly filter: MapFilter) {
     const ores = game.ore_guide().trim().split('\n').map((line) => line.split('\t'));
     this.el.append(h('h3', '', 'Show on the map'));
     const marks = h('div', 'mf-row');
     for (const [category, label] of GROUPS) marks.append(this.chip(category, label, null));
     this.el.append(marks);
     this.row('Ores', ores.map(([, colour, name]) => [oreCategory(Number(colour)), name, hex(Number(colour))]));
-    this.row('Pins', pinKinds.map((k) => [pinCategory(k.id), k.label, k.color]));
+    this.row('Pins', PIN_GROUPS.map(([group, name]) => [`pins:${group}`, name, null]));
     filter.subscribe(() => this.refresh());
     this.refresh();
   }
 
   /** A row of chips under its name, with one button that hides them all, or shows them all while any is hidden. */
-  private row(name: string, items: [category: string, label: string, colour: string][]): void {
+  private row(name: string, items: [category: string, label: string, colour: string | null][]): void {
     const categories = items.map((i) => i[0]);
     const all = button('mf-all', '', () => this.filter.set(categories, categories.some((c) => !this.filter.shows(c))));
     this.rows.push([all, categories]);

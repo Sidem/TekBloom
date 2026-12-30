@@ -13,19 +13,26 @@ const PARTIALS: readonly (readonly [number, number])[] = [
   [5.4, 0.06],
 ];
 
-/** Adds one bell note into `out`, starting `start` seconds in. */
-function bell(out: Float32Array, sr: number, start: number, freq: number, amp: number, decay: number): void {
+/** Adds one bell note into `out`, starting `start` seconds in. Each partial is a fading sine drawn by its recurrence (each
+ * sample from the two before it), many times faster than a sine and an exponential per sample: warming up the sounds
+ * (sound.ts) must not stall a frame. */
+export function bell(out: Float32Array, sr: number, start: number, freq: number, amp: number, decay: number): void {
   const from = Math.floor(start * sr);
-  for (let i = from; i < out.length; i++) {
-    const t = (i - from) / sr;
-    const env = Math.min(1, t / 0.005) * Math.exp(-t / decay);
-    if (t > 0.05 && env < 1e-4) break;
-    let s = 0;
-    for (const [m, a] of PARTIALS) {
-      const fade = m >= 2 ? Math.exp(-t / (decay * 0.3)) : 1;
-      s += a * fade * Math.sin(2 * Math.PI * freq * m * t);
+  // It is over once it has faded to a ten-thousandth.
+  const count = Math.min(out.length - from, Math.ceil(Math.max(0.05, decay * Math.log(1e4)) * sr));
+  const attack = 0.005 * sr;
+  for (const [m, a] of PARTIALS) {
+    const fade = Math.exp(-(m >= 2 ? 1 / decay + 1 / (decay * 0.3) : 1 / decay) / sr);
+    const step = (2 * Math.PI * freq * m) / sr;
+    const [one, two] = [2 * fade * Math.cos(step), -fade * fade];
+    let last = 0;
+    let s = amp * a * fade * Math.sin(step);
+    for (let i = 1; i < count; i++) {
+      out[from + i] += i < attack ? (s * i) / attack : s;
+      const next = one * s + two * last;
+      last = s;
+      s = next;
     }
-    out[i] += amp * env * s;
   }
 }
 

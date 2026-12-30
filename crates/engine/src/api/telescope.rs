@@ -3,7 +3,6 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::telescope::MAX_PINS;
 use crate::Game;
 
 #[wasm_bindgen]
@@ -31,11 +30,6 @@ impl Game {
     /// Replaces the pins drawn as columns: `[x, y, z, 0xRRGGBB]` each, `y` being `i32::MIN` for a pin without a height.
     pub fn set_scope_pins(&mut self, pins: &[i32]) {
         self.set_scope_marks(pins);
-    }
-
-    /// The most pins a world keeps (and draws).
-    pub fn scope_pin_limit(&self) -> u32 {
-        MAX_PINS as u32
     }
 
     /// The marker meaning "no height" in `set_scope_pins`.

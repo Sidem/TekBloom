@@ -55,6 +55,18 @@ export class GridPicker {
     return index;
   }
 
+  /** Picks the grid whose oldest pole stands nearest to the player, without telling `changed`. */
+  pickNearest(g: Game): void {
+    const rows = g.analytics_power_grids();
+    const fields = g.analytics_grid_fields();
+    let best = Infinity;
+    for (let i = 0; i + fields <= rows.length; i += fields) {
+      const [x, y, z] = rows.subarray(i, i + 3);
+      const away = Math.hypot(x - g.player_x(), z - g.player_z());
+      if (away < best) [best, this.picked] = [away, `${x},${y},${z}`];
+    }
+  }
+
   /** The picked grid's name for headings, or '' for all grids. */
   label(): string {
     const on = this.el.querySelector<HTMLElement>('.an-grid[aria-pressed="true"]');

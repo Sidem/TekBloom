@@ -15,7 +15,7 @@ use crate::math::IVec3;
 use crate::Game;
 
 /// The stamp preview's box (green; its machines are models: `ghost_models.rs`).
-const PREVIEW_GREEN: i32 = 0x80ed99;
+pub(crate) const PREVIEW_GREEN: i32 = 0x80ed99;
 /// Ghosts sent a frame.
 const WAVE: usize = 24;
 /// Stamps that can be taken back.

@@ -8,7 +8,7 @@ import './map-orbit.css';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
 import { compass } from './map-pin-list';
-import { COVER_TINTS } from './pins';
+import { COVER_TINTS } from './map-marks';
 
 /** How long Deorbit waits for its second click, in ms. */
 const SURE_MS = 3000;

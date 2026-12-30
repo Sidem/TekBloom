@@ -62,6 +62,7 @@ import { MapFilter } from './ui/map-filter';
 import { MapInfo } from './ui/map-info';
 import { Minimap } from './ui/minimap';
 import { NameTags } from './ui/nametags';
+import { PinArt } from './ui/pin-art';
 import { Pins } from './ui/pins';
 import { Scope } from './ui/scope';
 import { PlayerList } from './ui/players';
@@ -82,6 +83,7 @@ import { SpeedrunPanel } from './ui/speedrun-panel';
 import { VERSION } from './ui/patch-notes';
 import { RecorderPanel } from './ui/recorder';
 import { GlanceCaption } from './ui/glance-caption';
+import { Success } from './ui/success';
 import { TutorialEnd } from './ui/tutorial-end';
 import { TutorialLink } from './ui/tutorial-link';
 import { WorldsPanel } from './ui/worlds';
@@ -183,7 +185,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   const craftQueue = new CraftQueueView(game, (id) => hud.itemIcon(id));
   const prospect = new ProspectPanel(game, renderer, comfort, (id) => hud.itemIcon(id));
   prospect.onReading = () => sound.cue('scan');
-  const pins = new Pins(game, meta.pins);
+  const pins = new Pins(game, meta.pins), pinArt = new PinArt(game, (id) => hud.itemIcon(id));
   const logbook = new LogbookPanel(game, pins);
   const calendar = new CalendarPanel(game);
   const vault = new VaultPanel(game);
@@ -201,8 +203,8 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   const scope = new Scope(game, renderer, comfort, pins, () => input.locked, () => sound.ui());
   const mapFilter = new MapFilter();
   const mapInfo = new MapInfo();
-  const minimap = new Minimap(game, wasm.memory, pins, mapFilter, mapInfo);
-  const worldMap = new WorldMap(game, wasm.memory, pins, mapFilter, mapInfo);
+  const minimap = new Minimap(game, wasm.memory, pins, pinArt, mapFilter, mapInfo);
+  const worldMap = new WorldMap(game, wasm.memory, pins, pinArt, mapFilter, mapInfo);
   analytics.onShowOnMap = (block, at) => (analytics.close(false), worldMap.showMachines(block, at));
   const nameTags = new NameTags();
   const playerList = new PlayerList();
@@ -215,6 +217,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   document.getElementById('coop')!.replaceChildren(coopPanel.el);
   // Screens the keys open (the action's kind names them); each frees the mouse while open.
   const screens = { blueprints, research, codex, analytics, drone, calendar, quests: questJournal, 'world-map': worldMap };
+  const success = new Success(game, sound);
   const tutorialEnd = new TutorialEnd(game, (id) => hud.itemIcon(id), store, session);
   const panels = [tutorialEnd, inventory, research, codex, questJournal, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
   const panelOpen = () => panels.some((p) => p.isOpen);
@@ -314,7 +317,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
       else if (a.kind === 'toggle-xray') playerList.notice(xray.toggle()); // "" once switched
       else if (a.kind === 'fetch') game.drone_fetch_held();
       else if (a.kind === 'take-item') game.take_target_item();
-      else if (a.kind === 'scan-target') prospect.nextTarget();
+      else if (a.kind === 'scan-target') prospect.mark(a.step);
       else if (a.kind === 'mute') sound.toggleMute();
       else if (a.kind === 'sound-lab') {
         // Open on the block being looked at, else on whatever was heard last (e.g. the ground).
@@ -333,7 +336,8 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
     }
     // The widest view this frame can draw (a scope only narrows it): boxes outside it are not built (engine view_cone).
     game.set_glance(comfort.settings.glances && input.locked && !menu.isOpen && !panelOpen());
-    if (tutorialEnd.update(!menu.isOpen && !panelOpen(), comfort.settings.glances)) input.unlock();
+    success.update();
+    if (tutorialEnd.update(!menu.isOpen && !panelOpen() && !success.busy, comfort.settings.glances)) input.unlock();
     game.set_view_cone(Math.max(renderer.fovY, (comfort.settings.fov * Math.PI) / 180), canvas.width / Math.max(1, canvas.height));
     diag.log.lap(STAGE.controls);
     const u0 = performance.now();

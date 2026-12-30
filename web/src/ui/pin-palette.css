@@ -1,0 +1,50 @@
+/* The bar of pins under the world map (ui/pin-palette.ts): colour pins, ore stamps, symbols; the picked one is lit. */
+
+.pp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.pp-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.pp-pin {
+  position: relative;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pp-pin canvas {
+  display: block;
+}
+
+.pp-pin:hover {
+  background: var(--accent-soft);
+}
+
+.pp-pin.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* This colour is on the map already: placing it again moves it. */
+.pp-pin.out::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px #12151b;
+}

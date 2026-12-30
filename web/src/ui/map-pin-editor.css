@@ -1,10 +1,9 @@
-/* The world map's pin editor (ui/map-pin-editor.ts): kind buttons, a note and Save / Remove / Cancel, over the view. */
+/* The world map's box for a clicked pin (ui/map-pin-editor.ts), beside the pin: what it is, its name and Remove. */
 
 .wm-editor {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  width: min(330px, calc(100% - 24px));
+  width: min(290px, calc(100% - 16px));
+  box-sizing: border-box;
   padding: 10px 12px 12px;
   border-radius: 8px;
   background: rgba(18, 20, 26, 0.95);
@@ -13,48 +12,33 @@
   cursor: default;
 }
 
-.wm-editor h4 {
-  margin: 0 0 8px;
+.wm-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
   font-size: 13px;
 }
 
-.wm-kinds {
+.wm-editor-at {
+  margin-left: auto;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+
+.wm-editor-buttons {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.wm-kind {
-  padding: 3px 8px 3px 6px;
-  border: 1px solid var(--panel-border);
-  border-left: 8px solid var(--kind);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text);
-  font: 12px var(--font);
-  cursor: pointer;
-}
-
-.wm-kind.on {
-  border-color: var(--accent);
-  border-left-color: var(--kind);
-  background: var(--accent-soft);
+  gap: 6px;
 }
 
 .wm-note {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   box-sizing: border-box;
-  margin-bottom: 8px;
   padding: 5px 8px;
   border: 1px solid var(--panel-border);
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.3);
   color: var(--text);
   font: 13px var(--font);
-}
-
-.wm-editor-buttons {
-  display: flex;
-  gap: 6px;
 }

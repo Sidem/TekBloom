@@ -1,6 +1,6 @@
 // The scanner's pointer at the top centre: an arrow to the deposit marked with U (or, looking for one ore, to
 // the nearest one), whatever is in hand. Which one that is lives in scan-echo.ts; right over it the
-// arrow gives way to how far down it lies. Far ground that can hold an ore shows as a rough distance.
+// arrow gives way to how far down it lies. Beside it, the keys that take the mark away or move it on. Far ground that can hold an ore shows as a rough distance.
 
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
@@ -20,14 +20,14 @@ export class ScanPointer {
   private readonly arrow = h('span', 'scan-arrow', '↑');
   private readonly away = h('span', 'scan-figure');
   private readonly deep = h('span', 'scan-figure scan-depth');
-  private readonly next = h('span', 'prospect-next hidden');
+  private readonly keys = h('span', 'prospect-next hidden');
   private shown = '';
-  private nextShown = '';
+  private keysShown = '';
 
   constructor(private readonly game: Game, private readonly icon: Icon) {
-    this.el.append(this.what, this.arrow, this.away, this.deep, this.next);
+    this.el.append(this.what, this.arrow, this.away, this.deep, this.keys);
     document.getElementById('hud-top')!.append(this.el);
-    keyLabels.subscribe(() => (this.nextShown = ''));
+    keyLabels.subscribe(() => (this.keysShown = ''));
   }
 
   /** Points from where the player stands and faces now. Call every frame. */
@@ -49,12 +49,14 @@ export class ScanPointer {
     if (d) setText(this.away, near ? 'right here' : `${Math.round(dist)} m ${name}`);
     else setText(this.away, near ? 'you are there: scan again' : `about ${Math.round(dist / 10) * 10} m ${name}`);
     setText(this.deep, d ? depth(g.player_y(), d.y) : '');
-    const at = d ? echo.candidates.findIndex((c) => c.id === d.id) + 1 : 0;
-    const more = d && echo.candidates.length > 1 ? (at > 0 ? `Next (${at}/${echo.candidates.length})` : 'Next') : '';
-    if (more !== this.nextShown) {
-      this.nextShown = more;
-      this.next.classList.toggle('hidden', more === '');
-      this.next.replaceChildren(...(more ? [renderControlChip({ spec: 'U', label: more })] : []));
+    const at = d ? echo.candidates.findIndex((c) => c.id === d.id) + 1 : 0, all = echo.candidates.length;
+    const chips = d ? [{ spec: 'U', label: echo.chosen ? 'Unmark' : 'Mark' }] : [];
+    if (d && all > 1) chips.push({ spec: 'Shift+U', label: at > 0 ? `Next (${at}/${all})` : 'Next' });
+    const more = chips.map((c) => c.label).join('|');
+    if (more !== this.keysShown) {
+      this.keysShown = more;
+      this.keys.classList.toggle('hidden', more === '');
+      this.keys.replaceChildren(...chips.map(renderControlChip));
     }
   }
 }

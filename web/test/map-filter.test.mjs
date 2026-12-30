@@ -7,7 +7,7 @@ import { MapFilter, markCategory, oreCategory, parseHidden, parseInfo, pinCatego
 import {
   MARK_CHANNEL, MARK_COVER, MARK_DEPOSIT, MARK_DRY, MARK_DRY_MINER, MARK_GUESS, MARK_LAUNCH, MARK_MACHINE, MARK_ORE,
   MARK_RANGE, MARK_SITE, MARK_TOWN,
-} from '../src/ui/pins.ts';
+} from '../src/ui/map-marks.ts';
 
 const IRON = 0xd0703a;
 const COAL = 0x2a2a2e;
@@ -38,7 +38,7 @@ test('hiding a category hides only its marks', () => {
 });
 
 test('a saved filter reads back, and bad text hides nothing', () => {
-  assert.deepEqual([...parseHidden('["machines","pin:home"]')], ['machines', 'pin:home']);
+  assert.deepEqual([...parseHidden('["machines","pins:symbol"]')], ['machines', 'pins:symbol']);
   for (const bad of [null, '', 'machines', '{"a":1}', '[1,2]', '[null]']) assert.equal(parseHidden(bad).size, 0, String(bad));
   assert.deepEqual([...parseHidden('["towns",3,"cover"]')], ['towns', 'cover'], 'only strings are kept');
 });
@@ -50,7 +50,8 @@ test('the filter object toggles categories and tells its listeners (no storage n
   assert.ok(filter.showsPin('home') && filter.showsMark(MARK_SITE, 0));
   filter.toggle(pinCategory('home'));
   filter.set(['sites', 'cover'], false);
-  assert.ok(!filter.showsPin('home') && filter.showsPin('note'));
+  assert.ok(!filter.showsPin('home') && !filter.showsPin('note'), 'all symbols are one group');
+  assert.ok(filter.showsPin('ore-8') && filter.showsPin('pin-red'));
   assert.ok(!filter.showsMark(MARK_SITE, 0) && !filter.showsMark(MARK_COVER, 500) && filter.showsMark(MARK_MACHINE, 0));
   filter.set(['sites'], true);
   filter.toggle(pinCategory('home'));

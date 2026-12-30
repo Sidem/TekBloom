@@ -2,10 +2,10 @@
 // north up, with the engine's marks (ore seen at the surface, prospected deposits, machines, towns), players
 // and pins, and beside it the filter chips (map-filter-panel.ts), the pin list and the ore guide (ore-guide.ts). While
 // a town depot is held, the places each kind of town fits are shaded in its colour, with a legend (`world_map_sites`).
-// Drag to move, wheel or the buttons to zoom, click to pin a spot or edit a pin; resting on a mark or pin shows what it
-// is (map-info.ts). The image is redrawn only when the view or the explored map changes; marks, pins and players at most
-// 10 times a second. Pins live in pins.ts, their list in map-pin-list.ts. `showMachines` (analytics' "Show on map")
-// rings every machine of a kind and fits the view to them (map-focus-layer.ts); the pin editor is map-pin-editor.ts and the
+// Drag to move, wheel or the buttons to zoom, click to place the pin picked in the bar below (pin-palette.ts) or to
+// name a pin, right-click a pin to remove it; resting on a mark or pin shows what it is (map-info.ts). The image is redrawn only when the view or the explored map changes; marks, pins and players at most
+// 10 times a second. Pins live in pins.ts, their look in pin-art.ts, their list in map-pin-list.ts. `showMachines` (analytics' "Show on map")
+// rings every machine of a kind and fits the view to them (map-focus-layer.ts); the box for a pin is map-pin-editor.ts and the
 // weather measured by Weather Stations, with its layer buttons, map-weather.ts; fishing grounds, map-fish.ts; power
 // lines in their grids' colours, map-power.ts; the satellites and bringing them down, map-orbit.ts.
 // The dialog frame reuses the machine panel's styles (machine.css).
@@ -27,7 +27,10 @@ import type { MapFilter } from './map-filter';
 import { fillPinList } from './map-pin-list';
 import { PinEditor } from './map-pin-editor';
 import { OreGuide } from './ore-guide';
-import { drawMark, drawPin, hex, type Pin, type Pins } from './pins';
+import { drawMark, hex } from './map-marks.ts';
+import { MAP_PIN, PinArt } from './pin-art';
+import { PinPalette } from './pin-palette';
+import { type Pin, pinGroup, type Pins } from './pins.ts';
 import { drawArrow, ME, OTHER } from './player-arrow';
 
 /** Blocks per screen pixel at each zoom step. */
@@ -37,7 +40,7 @@ const MARKS_MS = 100;
 /** A press that moves less than this (screen px) is a click, not a drag. */
 const CLICK_SLOP = 4;
 /** How near (screen px) a click must be to a pin's point to pick it. */
-const PIN_REACH = 14;
+const PIN_REACH = 13;
 /** How near (screen px) the pointer must rest to a mark for the info box. */
 const HOVER_REACH = 8;
 /** How strongly the places a town fits are shaded. */
@@ -45,8 +48,8 @@ const SITE_ALPHA = 0.4;
 /** Screen px kept clear around the machines "Show on map" fits into view. */
 const FOCUS_PAD = 48;
 
-/** The local player's arrow is the first thing to find on the map: larger than the others'. */
-const ME_SCALE = 1.35;
+/** The local player's arrow, a little larger than the others'. */
+const ME_SCALE = 0.8, OTHER_SCALE = 0.65;
 
 export class WorldMap {
   /** Called after the map closes. `resume` is true when play should continue (M, or a click outside). */
@@ -66,6 +69,7 @@ export class WorldMap {
   private readonly fish: MapFish;
   private readonly orbit: MapOrbit;
   private readonly editor: PinEditor;
+  private readonly palette: PinPalette;
   private centre = { x: 0, z: 0 };
   private zoom = START_ZOOM;
   private drawnKey = '';
@@ -76,6 +80,7 @@ export class WorldMap {
     private readonly game: Game,
     private readonly memory: WebAssembly.Memory,
     private readonly pins: Pins,
+    private readonly art: PinArt,
     private readonly filter: MapFilter,
     private readonly info: MapInfo,
   ) {
@@ -84,7 +89,8 @@ export class WorldMap {
     this.weather = new MapWeather(game);
     this.fish = new MapFish(game);
     this.orbit = new MapOrbit(game, (x, z) => (this.centre = { x, z }));
-    this.editor = new PinEditor(pins);
+    this.editor = new PinEditor(pins, art);
+    this.palette = new PinPalette(pins, art);
     this.focus.onClear = () => {
       this.focus.clear();
       this.lastMarks = -Infinity;
@@ -96,7 +102,7 @@ export class WorldMap {
     const head = h('div', 'mp-head');
     const close = button('close-btn', '×', () => this.close(true));
     close.setAttribute('aria-label', 'Close');
-    head.append(h('h2', '', 'Map'), h('span', 'mp-keys', 'Drag to move · wheel to zoom · click to pin · M to return'), close);
+    head.append(h('h2', '', 'Map'), h('span', 'mp-keys', 'Drag to move · wheel to zoom · click to place a pin or name one · right-click a pin to remove it · M to return'), close);
 
     const tools = h('div', 'wm-tools');
     tools.append(
@@ -104,7 +110,7 @@ export class WorldMap {
       button('secondary-btn', '+', () => this.zoomBy(-1)),
       this.scaleLabel,
       button('secondary-btn', 'Centre on me', () => this.centreOnPlayer()),
-      button('secondary-btn', 'Pin where I stand', () => this.editor.open(this.game.player_x(), this.game.player_z(), null)),
+      button('secondary-btn', 'Pin where I stand', () => this.palette.place(this.game.player_x(), this.game.player_z())),
       this.coords,
     );
     this.legend.append(h('strong', '', 'Where a town fits'));
@@ -117,9 +123,9 @@ export class WorldMap {
     }
     this.view.append(this.image, this.overlay, this.legend, this.weather.el, this.focus.chip, this.editor.el);
     const side = h('aside', 'wm-side');
-    side.append(this.orbit.el, new FilterPanel(game, filter, pins.kinds).el, new MapKey(game).el, h('h3', '', 'Pins'), this.pinList, new OreGuide(game).el);
+    side.append(this.orbit.el, new FilterPanel(game, filter).el, new MapKey(game).el, h('h3', '', 'Pins'), this.pinList, new OreGuide(game).el);
     const main = h('div', 'wm-main');
-    main.append(tools, this.view);
+    main.append(tools, this.view, this.palette.el);
     const body = h('div', 'wm-body');
     body.append(main, side);
     dialog.append(head, body);
@@ -144,6 +150,7 @@ export class WorldMap {
     this.backdrop.classList.remove('hidden');
     this.game.map_opened(); // the map lesson's job is done (`map_lesson.rs`)
     this.centreOnPlayer();
+    this.palette.fill();
     this.fillPinList();
     (this.backdrop.firstElementChild as HTMLElement).focus();
   }
@@ -244,13 +251,13 @@ export class WorldMap {
     this.orbit.draw(c, at, dpr, dpr / v.bpp, this.filter.shows('cover'));
     this.focus.refresh();
     this.focus.draw(c, at, dpr);
-    for (const pin of this.pins.list.filter((p) => this.filter.showsPin(p.kind))) {
+    for (const pin of this.shownPins()) {
       const [x, y] = at(pin.x + 0.5, pin.z + 0.5);
-      drawPin(c, x, y, this.pins.kind(pin.kind).color, dpr, this.pins.label(pin));
+      this.art.draw(c, this.pins.kind(pin.kind), x, y, dpr * MAP_PIN, pin.note);
     }
     const px = this.game.player_x(), pz = this.game.player_z();
     const others = this.game.minimap_players();
-    for (let i = 0; i < others.length; i += 3) drawArrow(c, ...at(px + others[i], pz + others[i + 1]), others[i + 2], dpr, OTHER, false);
+    for (let i = 0; i < others.length; i += 3) drawArrow(c, ...at(px + others[i], pz + others[i + 1]), others[i + 2], dpr * OTHER_SCALE, OTHER, false);
     drawArrow(c, ...at(px, pz), this.game.yaw(), dpr * ME_SCALE, ME, true);
   }
 
@@ -271,7 +278,14 @@ export class WorldMap {
       }
     });
     const o = this.overlay;
+    o.addEventListener('contextmenu', (e) => {
+      const pin = this.pinNear(e.clientX, e.clientY);
+      if (pin) this.pins.remove(pin);
+      this.editor.close();
+      this.info.hide();
+    });
     o.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       o.setPointerCapture(e.pointerId);
       this.press = { x: e.clientX, y: e.clientY, cx: this.centre.x, cz: this.centre.z, moved: false };
     });
@@ -284,14 +298,18 @@ export class WorldMap {
       if (!p.moved && Math.hypot(dx, dy) < CLICK_SLOP) return;
       this.info.hide();
       p.moved = true;
+      this.editor.close();
       this.centre = { x: p.cx - dx * ZOOMS[this.zoom], z: p.cz - dy * ZOOMS[this.zoom] };
     });
     o.addEventListener('pointerup', (e) => {
       const p = this.press;
       this.press = null;
       if (!p || p.moved) return;
-      const world = this.toWorld(e.clientX, e.clientY);
-      if (world) this.editor.open(world.x, world.z, this.pinNear(e.clientX, e.clientY));
+      const world = this.toWorld(e.clientX, e.clientY), pin = this.pinNear(e.clientX, e.clientY);
+      // A click beside an open box only closes it.
+      if (this.editor.isOpen && !pin) return this.editor.close();
+      if (pin) this.editPin(pin);
+      else if (world) this.palette.place(world.x, world.z);
     });
     o.addEventListener('pointerleave', () => this.info.hide());
     o.addEventListener('wheel', (e) => {
@@ -326,13 +344,25 @@ export class WorldMap {
     if (!v) return null;
     const r = this.view.getBoundingClientRect();
     let best: Pin | null = null, bestD = PIN_REACH;
-    for (const pin of this.pins.list.filter((p) => this.filter.showsPin(p.kind))) {
+    for (const pin of this.shownPins()) {
       const sx = r.left + (pin.x + 0.5 - v.left) / v.bpp, sy = r.top + (pin.z + 0.5 - v.top) / v.bpp;
-      // The point or the head (drawn above the point).
-      const d = Math.min(Math.hypot(clientX - sx, clientY - sy), Math.hypot(clientX - sx, clientY - (sy - 14)));
-      if (d < bestD) [best, bestD] = [pin, d];
+      const d = PinArt.distance(this.pins.kind(pin.kind), (clientX - sx) / MAP_PIN, (clientY - sy) / MAP_PIN);
+      if (d <= bestD) [best, bestD] = [pin, d];
     }
     return best;
+  }
+
+  /** The pins the filter shows in drawing order: colour pins over stamps. */
+  private shownPins(): Pin[] {
+    const shown = this.pins.list.filter((p) => this.filter.showsPin(p.kind));
+    const colour = (p: Pin) => pinGroup(p.kind) === 'colour';
+    return [...shown.filter((p) => !colour(p)), ...shown.filter(colour)];
+  }
+
+  /** Opens the box for `pin` beside it. */
+  private editPin(pin: Pin): void {
+    const v = this.frame();
+    if (v) this.editor.open(pin, (pin.x + 0.5 - v.left) / v.bpp, (pin.z + 0.5 - v.top) / v.bpp, v.w, v.h);
   }
 
   /** Zooms one step out (+1) or in (-1), keeping the world column under the given point in place. */
@@ -360,9 +390,9 @@ export class WorldMap {
   }
 
   private fillPinList(): void {
-    fillPinList(this.pinList, this.game, this.pins, this.filter, (pin) => {
+    fillPinList(this.pinList, this.game, this.pins, this.art, this.filter, (pin) => {
       this.centre = { x: pin.x + 0.5, z: pin.z + 0.5 };
-      this.editor.open(pin.x, pin.z, pin);
+      this.editPin(pin);
     });
   }
 }

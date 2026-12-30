@@ -172,9 +172,9 @@ impl Game {
 
     /// Up over the yard, from ore to ore, and up again.
     fn plan_tour(&self, eye: Vec3) -> Option<Tour> {
-        let (middle, along, side) = self.sim.tutorial?.lie();
+        let (middle, along, side, half) = self.sim.tutorial?.lie();
         let up = |y: f64| Vec3::new(0.0, y, 0.0);
-        let end = middle + along * 58.0 + side * 16.0;
+        let end = middle + along * (half + 14.0) + side * 16.0;
         let stop = |view, look, out, rest| Stop { view, look, lift: 0.0, out, rest, shows: None };
         let mut stops = vec![stop(end + up(30.0), middle, RISE, YARD)];
         for (ore, top) in self.ores_in_sight(eye) {

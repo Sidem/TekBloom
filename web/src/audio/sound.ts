@@ -32,6 +32,7 @@ import { achieve, discover } from './synth-chime';
 import { flame } from './synth-fire';
 import { launch, podDown, podUp } from './synth-orbit';
 import { thump } from './synth-seismic';
+import { solved, taskDone, triumph } from './synth-success';
 
 const EVENT_FLOATS = 6;
 const MAX_VOICES = 24;
@@ -280,9 +281,14 @@ export class SoundSystem {
     if (this.audible()) this.play('click', 0, 1, 0);
   }
 
-  /** A centred one-off cue: a scanner reading (`scan`), a Seismic Thumper pulse (`thump`), a Codex chime. */
-  cue(action: 'scan' | 'thump' | 'discover' | 'achieve'): void {
+  /** A centred one-off cue: a scanner reading (`scan`), a Seismic Thumper pulse (`thump`), a Codex chime, something solved. */
+  cue(action: 'scan' | 'thump' | 'discover' | 'achieve' | 'solved' | 'triumph'): void {
     if (this.audible()) this.play(action, 0, 1, 0);
+  }
+
+  /** Task number `step` of a set is done: each sounds a step higher, the highest from then on. */
+  taskDone(step: number): void {
+    if (this.audible()) this.play('task', 0, 1, 0, Math.min(step, ACTION_BASE.task.variants - 1));
   }
 
   private audible(): boolean {
@@ -329,7 +335,7 @@ export class SoundSystem {
     this.saveTimer = window.setTimeout(() => saveSettings(this.settings), 300);
   }
 
-  private play(action: ActionName, material: number, volume: number, pan: number): void {
+  private play(action: ActionName, material: number, volume: number, pan: number, variant?: number): void {
     if (this.voices >= MAX_VOICES) return;
     const base = ACTION_BASE[action];
     const m = this.design.materials[MATERIALS[material]];
@@ -337,7 +343,7 @@ export class SoundSystem {
     if (gain <= 0) return;
     const spread = base.material ? m.variation / 50 : 1;
     const rate = 1 + (Math.random() * 2 - 1) * base.jitter * spread;
-    this.voice(this.buffer(action, material, Math.floor(Math.random() * base.variants)), gain, rate, pan);
+    this.voice(this.buffer(action, material, variant ?? Math.floor(Math.random() * base.variants)), gain, rate, pan);
   }
 
   private voice(buffer: AudioBuffer, gain: number, rate: number, pan: number): void {
@@ -423,6 +429,8 @@ export class SoundSystem {
       : action === 'podup' ? podUp(sr, rand, mods) : action === 'poddown' ? podDown(sr, rand, mods)
       : action === 'denied' ? denied(sr, mods) : action === 'flame' ? flame(sr, rand, mods)
       : action === 'discover' ? discover(sr, mods) : action === 'achieve' ? achieve(sr, mods)
+      : action === 'task' ? taskDone(sr, mods, variant) : action === 'solved' ? solved(sr, rand, mods)
+      : action === 'triumph' ? triumph(sr, rand, mods)
       : hitSound(sr, rand, m, mods);
     const buffer = ctx.createBuffer(1, data.length, sr);
     buffer.getChannelData(0).set(data);

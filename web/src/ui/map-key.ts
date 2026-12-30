@@ -5,7 +5,7 @@ import './map-key.css';
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
 import { KEY_ROWS } from './map-key-rows.ts';
-import { drawMark } from './pins';
+import { drawMark } from './map-marks';
 
 const SIZE = 22;
 const MACHINE_GREY = 0xcccccc;

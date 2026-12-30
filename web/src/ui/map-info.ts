@@ -17,7 +17,7 @@ export function infoAt(game: Game, filter: MapFilter, pins: Pins, pin: Pin | nul
   const out: Info[] = [];
   if (pin) {
     const kind = pins.kind(pin.kind);
-    out.push({ colour: kind.color, title: `Pin: ${kind.label}`, detail: pin.note || 'Your pin.' });
+    out.push({ colour: kind.color, title: pins.label(pin), detail: pin.note ? `Your pin: ${kind.label}` : 'Your pin.' });
   }
   const marks = game.world_map_describe(Math.floor(x), Math.floor(z), Math.ceil(reach));
   return [...out, ...parseInfo(marks, filter)].slice(0, MAX_LINES);

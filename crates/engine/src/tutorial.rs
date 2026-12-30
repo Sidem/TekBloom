@@ -4,7 +4,8 @@
 //!
 //! - `lessons.rs`, `advanced.rs`, `mine.rs`: the lessons as data (a drawn map, what the boxes hold, the tasks and their words).
 //!   `guide.rs`: what the tip card, the floating prompt, the outlines and the ring show for the task at hand. `facts.rs`:
-//!   what only the player's hands and screens tell. `yard.rs`: builds it. This file: progress and what is given again.
+//!   what only the player's hands and screens tell. `copying.rs`: the Blueprints lesson's steps. `rooms.rs`: where every room and mark lies. `yard.rs`: builds it.
+//!   This file: progress and what is given again.
 //! - The world is `Mode::Tutorial`, always the same `SEED` under a pinned generator `VERSION`, so the mining lessons can lie
 //!   on that world's own starter iron and on a vein of its own (a miner needs a real deposit). Nothing leads from it into another world.
 //!
@@ -15,33 +16,32 @@
 //! Nobody can get stuck: until the last lesson is done what the yard came with can't be broken or turned (`yard_keeps`),
 //! and what a lesson hands out is handed out again when it was used up for something else (`restock`).
 
-use crate::block::{self, BlockId, AIR, BELT, FRAMED_GLASS, LIFT};
+use crate::block::{self, BlockId, AIR, BELT, FRAMED_GLASS, LAMP, LIFT};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::daytime::DAY_TICKS;
-use crate::factory::{DIRS, ROLE_FUEL};
+use crate::factory::ROLE_FUEL;
 use crate::inventory::add_to_slots;
 use crate::item::ItemId;
-use crate::math::{IVec3, Vec3};
+use crate::math::IVec3;
 use crate::recipes::{burn_time, MACHINE_RECIPES, RECIPES};
-use crate::sim::Sim;
+use crate::sim::{Sim, SimEvent};
 use crate::worldgen::WorldGen;
 
 mod advanced;
+mod copying;
 mod facts;
 mod guide;
 mod lessons;
 mod mine;
+mod rooms;
+mod task;
 mod yard;
 pub use facts::Fact;
 pub(crate) use facts::Watch;
-pub(crate) use lessons::{Goal, Lesson, Task};
+pub(crate) use task::{Goal, Lesson, Task};
 
 pub(crate) const SEED: u32 = 1337;
 pub(crate) const VERSION: u32 = 17;
-/// A lesson's floor: this many cells across and deep, and its wall behind it.
-const WIDE: i32 = 11;
-const DEEP: i32 = 7;
-const PITCH: i32 = DEEP + 1;
 /// How high the walls and gates stand (nobody jumps over two), and what is cleared above and filled below the yard.
 const WALL: i32 = 2;
 const CLEAR: i32 = 16;
@@ -80,7 +80,7 @@ pub struct Tutorial {
     /// Which of the `COURSES`.
     pub(crate) course: u8,
     /// The facts seen, a bit each (`facts.rs`).
-    seen: u16,
+    seen: u32,
 }
 
 impl Tutorial {
@@ -89,15 +89,19 @@ impl Tutorial {
         w.u8(self.dir);
         w.u8(self.done);
         w.u8(self.course);
-        w.u16(self.seen);
+        w.u32(self.seen);
     }
 
     pub(crate) fn read_state(r: &mut ByteReader) -> Option<Tutorial> {
         let (origin, dir, done) = (r.ivec3()?, r.u8()?, r.u8()?);
-        let (course, seen) = if r.version >= 132 { (r.u8()?, r.u16()?) } else { (0, 0) };
+        let (course, seen) = match r.version {
+            134.. => (r.u8()?, r.u32()?),
+            132.. => (r.u8()?, u32::from(r.u16()?)),
+            _ => (0, 0),
+        };
         let lessons = COURSES.get(usize::from(course))?;
-        // The advanced yard lay elsewhere and had a lesson less: such a world counts as finished.
-        let done = if r.version < 133 && course == ADVANCED { lessons.len() as u8 } else { done };
+        // The rooms had other sizes: such a world counts as finished.
+        let done = if r.version < 134 { lessons.len() as u8 } else { done };
         (dir < 4 && usize::from(done) <= lessons.len()).then_some(Tutorial { origin, dir, done, course, seen })
     }
 
@@ -106,80 +110,9 @@ impl Tutorial {
         COURSES[usize::from(self.course)]
     }
 
-    /// How far the yard runs.
-    fn long(&self) -> i32 {
-        self.lessons().len() as i32 * PITCH
-    }
-
     /// The lesson at hand, None when all are done.
     pub(crate) fn lesson(&self) -> Option<&'static Lesson> {
         self.lessons().get(usize::from(self.done))
-    }
-
-    /// The cell `r` to the right, `d` ahead and `y` above the yard's near middle.
-    fn at(&self, r: i32, d: i32, y: i32) -> IVec3 {
-        let dir = usize::from(self.dir);
-        self.origin + DIRS[(dir + 1) % 4] * r + DIRS[dir] * d + UP * y
-    }
-
-    /// The (lowest) cell that lesson `lesson`'s map marks `mark`, above the ground or in its pit (`mine.rs`).
-    fn cell_in(&self, lesson: usize, mark: char) -> Option<IVec3> {
-        let (r, d) = self.lessons()[lesson].find(mark)?;
-        Some(self.at(r, d + lesson as i32 * PITCH, *mine::levels(mark).start()))
-    }
-
-    /// The same for the lesson at hand.
-    pub(crate) fn cell(&self, mark: char) -> Option<IVec3> {
-        self.lesson()?;
-        self.cell_in(usize::from(self.done), mark)
-    }
-
-    /// Every cell of the lesson at hand with `mark`.
-    pub(crate) fn cells(&self, mark: char) -> Vec<IVec3> {
-        let near = i32::from(self.done) * PITCH;
-        let marks = self.lesson().into_iter().flat_map(|l| l.marks());
-        let here = marks.filter(|m| m.0 == mark);
-        here.flat_map(|(_, r, d)| mine::levels(mark).map(move |y| self.at(r, d + near, y))).collect()
-    }
-
-    /// The cells of a line of belts running `way` in the order they carry.
-    pub(crate) fn line(&self, mark: char, way: char) -> Vec<IVec3> {
-        let (mut cells, dir) = (self.cells(mark), DIRS[usize::from(self.facing(way))]);
-        crate::math::sort_small_by_key(&mut cells, |c| c.x * dir.x + c.z * dir.z);
-        cells
-    }
-
-    /// Whether `pos` is ground, wall, gate or one of the things that stood in a lesson from the start.
-    fn is_yard(&self, pos: IVec3) -> bool {
-        let dir = usize::from(self.dir);
-        let (fwd, right, rel) = (DIRS[dir], DIRS[(dir + 1) % 4], pos - self.origin);
-        let (r, d) = (rel.x * right.x + rel.z * right.z, rel.x * fwd.x + rel.z * fwd.z);
-        let side = WIDE / 2 + 1;
-        if r.abs() > side || !(-1..self.long()).contains(&d) || rel.y > WALL {
-            return false;
-        }
-        let (lesson, d) = (d.div_euclid(PITCH), d.rem_euclid(PITCH));
-        // The bed's head is the cell ahead of its mark.
-        let given = |(mark, mr, md)| mr == r && (GIVEN.contains(mark) && md == d || mark == 'B' && md + 1 == d);
-        // An open gateway is no wall: what the player sets down there must come up again.
-        let open = lesson < i32::from(self.done) && r.abs() <= GATE;
-        rel.y <= 0
-            || r.abs() == side
-            || d == DEEP && !open
-            || rel.y == 1 && self.lessons()[lesson as usize].marks().any(given)
-    }
-
-    /// How the yard lies: its middle, the way it runs and the way to its right.
-    pub(crate) fn lie(&self) -> (Vec3, Vec3, Vec3) {
-        let dir = usize::from(self.dir);
-        let middle = self.at(0, self.long() / 2, 1).as_vec3();
-        (middle, DIRS[dir].as_vec3(), DIRS[(dir + 1) % 4].as_vec3())
-    }
-
-    /// The facing (a `DIRS` index) of an arrow on the maps.
-    pub(crate) fn facing(&self, arrow: char) -> u8 {
-        let turn = "^>v<".find(arrow).unwrap_or(0) as u8;
-        (self.dir + turn) % 4
     }
 }
 
@@ -202,6 +135,7 @@ impl Sim {
         }
         if look {
             self.mind_quarries(&t);
+            self.keep_burning(&t);
         }
         if let Some(i) = self.task_at_hand(&t, lesson) {
             if lesson.tasks[i].goal == Goal::Sleep && !crate::daytime::is_dark(self.cal()) {
@@ -213,19 +147,34 @@ impl Sim {
             }
             return;
         }
-        let d = (i32::from(t.done) + 1) * PITCH - 1;
-        for r in -GATE..=GATE {
-            for y in 1..=WALL {
-                let pos = t.at(r, d, y);
-                if self.world.block_anywhere_or_generate(pos) == FRAMED_GLASS && self.world.set_block_anywhere(pos, AIR)
-                {
-                    self.block_changed(pos, FRAMED_GLASS);
-                }
+        let i = usize::from(t.done);
+        let gate = t.gate(i);
+        let right = t.at(1, 0, 0) - t.at(0, 0, 0);
+        let panes = (-GATE..=GATE).flat_map(|r| (0..WALL).map(move |y| (gate + right * r + UP * y, FRAMED_GLASS, AIR)));
+        for (pos, was, now) in panes.chain(t.lamps(i).map(|lamp| (lamp, AIR, LAMP))) {
+            if self.world.block_anywhere_or_generate(pos) == was && self.world.set_block_anywhere(pos, now) {
+                self.block_changed(pos, was);
             }
         }
+        // Where the last thing happened: the box it filled, the machine it built.
+        let at = lesson.tasks.iter().rev().find_map(|k| t.cell(k.goal.place()?)).unwrap_or(gate);
+        self.events.push(SimEvent::RoomDone { at, posts: t.lamps(i), last });
         let next = Tutorial { done: t.done + 1, ..t };
         self.tutorial = Some(next);
         self.power_lesson(&next);
+    }
+
+    /// The generators of the finished rooms never go out: what the analytics show later is the lesson at hand.
+    fn keep_burning(&mut self, t: &Tutorial) {
+        for generator in (0..usize::from(t.done)).flat_map(|i| ['G', 'g'].map(|mark| t.cell_in(i, mark))).flatten() {
+            let cold = self
+                .factory
+                .panel(generator)
+                .is_some_and(|p| p.fire > 0 && p.slots.iter().any(|s| s.0 == ROLE_FUEL && s.1.count == 0));
+            if cold {
+                self.factory.insert(generator, ItemId::block(block::COAL_ORE), LIT);
+            }
+        }
     }
 
     /// The player did `fact`, as a task asked.

@@ -85,7 +85,8 @@ export const BINDINGS: readonly Binding[] = [
   key('plan', ['KeyX'], '{KeyX}', 'Build the ghost you aim at, from anywhere in your pack. Hold it to build everything planned around you'),
   key('plan', ['KeyY'], '{KeyY}', 'Personal drone: fetch, put away, store, or fetch the parts and craft. In ghost mode: get the parts your plans take'),
   key('plan', [...SHIFTS, 'KeyY'], '{ShiftLeft} + {KeyY}', 'Your personal drone fetches a stack more of what you hold. In ghost mode: show the raw materials instead of parts'),
-  key('plan', ['KeyU'], '{KeyU}', 'Mark the scanned deposit you look at, or the next one'),
+  key('plan', ['KeyU'], '{KeyU}', 'Mark the scanned deposit you look at; again to take the mark away'),
+  key('plan', [...SHIFTS, 'KeyU'], '{ShiftLeft} + {KeyU}', 'Move the mark to the next deposit of the scan'),
   key('plan', [...SHIFTS, 'KeyF'], '{ShiftLeft} + {KeyF}', 'Raise a flare where you look: a column of light in your colour that every player sees for a minute'),
   key('plan', [...SHIFTS, 'KeyX'], '{ShiftLeft} + {KeyX}', 'X-ray goggles on or off (worn in the Head slot): your belts, pipes and machines show through the ground'),
 

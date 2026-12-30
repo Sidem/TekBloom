@@ -4,6 +4,7 @@
 // `EVENT_ACTIONS` if the engine raises it.
 
 import type { ActionName } from './settings';
+import { TASK_STEPS } from './synth-success';
 
 /** Engine event kinds, in order (crates/engine/src/sound.rs). */
 export const EVENT_ACTIONS: readonly ActionName[] = ['dig', 'break', 'place', 'step', 'land', 'pickup', 'drop', 'splash', 'powerdown', 'powerup', 'launch', 'podup', 'poddown', 'denied', 'flame', 'achieve'];
@@ -45,6 +46,10 @@ export const ACTION_BASE: Record<ActionName, ActionBase> = {
   flame: { gain: 0.52, jitter: 0.1, variants: 3, material: false, pitch: 1, length: 1, weight: 0 },
   discover: { gain: 0.3, jitter: 0, variants: 1, material: false, pitch: 1, length: 1, weight: 0 },
   achieve: { gain: 0.36, jitter: 0, variants: 1, material: false, pitch: 1, length: 1, weight: 0 },
+  // Its variants are the steps of a scale (`TASK_STEPS`), picked by the caller, not by chance.
+  task: { gain: 0.26, jitter: 0, variants: TASK_STEPS.length, material: false, pitch: 1, length: 1, weight: 0 },
+  solved: { gain: 0.42, jitter: 0, variants: 1, material: false, pitch: 1, length: 1, weight: 0 },
+  triumph: { gain: 0.5, jitter: 0, variants: 1, material: false, pitch: 1, length: 1, weight: 0 },
 };
 
 /** Typical in-game event volume and distance, so previews match what you hear while playing. */

@@ -1,0 +1,153 @@
+/* The banner for something solved (success.ts): over everything but the menu, in the upper third, clear of the tip card. */
+
+.success {
+  position: fixed;
+  left: 50%;
+  top: 27%;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: success-out var(--stay) ease-in both;
+}
+
+.success > * {
+  grid-area: 1 / 1;
+}
+
+.success-card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px 44px 22px;
+  border-radius: 20px;
+  background: rgba(14, 16, 22, 0.9);
+  border: 2px solid #ffd166;
+  box-shadow:
+    0 0 50px rgba(255, 209, 102, 0.45),
+    0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: success-in 0.6s cubic-bezier(0.2, 1.9, 0.4, 1) both;
+}
+
+.success-mark {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-top: -50px;
+  border-radius: 50%;
+  background: #7ddc85;
+  color: #10351a;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 0 0 5px rgba(14, 16, 22, 0.9);
+  animation: success-pop 0.5s 0.16s cubic-bezier(0.2, 2.4, 0.4, 1) both;
+}
+
+.success-title {
+  color: #fff;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.success-pips {
+  display: flex;
+  gap: 9px;
+}
+
+.success-pips:empty {
+  display: none;
+}
+
+.success-pips i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.success-pips .on {
+  background: #ffd166;
+}
+
+.success-pips .new {
+  animation: success-pop 0.55s 0.45s cubic-bezier(0.2, 2.6, 0.4, 1) both;
+  box-shadow: 0 0 14px #ffd166;
+}
+
+/* Light turning slowly behind the card. */
+.success-rays {
+  width: 640px;
+  height: 640px;
+  margin: -220px;
+  background: repeating-conic-gradient(rgba(255, 209, 102, 0.24) 0 9deg, transparent 9deg 24deg);
+  mask-image: radial-gradient(closest-side, #000 15%, transparent 82%);
+  animation: success-turn 14s linear infinite;
+}
+
+.success.all .success-mark {
+  width: 74px;
+  height: 74px;
+  margin-top: -60px;
+  background: #ffd166;
+  color: #5a3a00;
+  font-size: 46px;
+}
+
+.success.all .success-title {
+  font-size: 44px;
+}
+
+#menu:not(.hidden) ~ .success {
+  display: none;
+}
+
+@keyframes success-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes success-pop {
+  0% {
+    transform: scale(0);
+  }
+}
+
+@keyframes success-turn {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes success-out {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -70%);
+  }
+}
+
+@media (max-width: 700px) {
+  .success-title,
+  .success.all .success-title {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .success-card,
+  .success-mark,
+  .success-pips .new,
+  .success-rays {
+    animation: none;
+  }
+}

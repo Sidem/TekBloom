@@ -128,9 +128,12 @@ export class MachinesTab implements Tab {
     this.slowHead.classList.toggle('hidden', worst.length === 0);
     this.slowest.replaceChildren();
     const [px, pz] = [g.player_x(), g.player_z()];
+    const kinds = new Set<number>();
     for (let i = 0; i < worst.length; i += 6) {
       const [x, y, z, block, percent, cause] = worst.subarray(i, i + 6);
       const el = h('div', 'an-slow');
+      if (!kinds.has(block)) el.dataset.guide = `slowest:${block}`; // the slowest of its kind
+      kinds.add(block);
       const away = Math.round(Math.hypot(x - px, z - pz));
       const why = CAUSES[cause]?.what ?? 'held back';
       el.append(

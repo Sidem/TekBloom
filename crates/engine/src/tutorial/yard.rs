@@ -4,9 +4,9 @@
 //! Invariants: built once into a fresh world with plain world edits and `Sim::put_block`, a pure function of the generator
 //! and the course. To add something that stands from the start: its mark in `build_lesson` and in `GIVEN`.
 
+use super::rooms::{rooms, slice};
 use super::{
-    mine, recipe_for, Goal, Lesson, Tutorial, ADVANCED, CLEAR, COURSES, DEEP, DUSK_RESERVE, FILL, GATE, LIT, PITCH, UP,
-    WALL, WIDE,
+    mine, recipe_for, Goal, Lesson, Tutorial, ADVANCED, CLEAR, COURSES, DUSK_RESERVE, FILL, GATE, LIT, UP, WALL,
 };
 use crate::action::Action;
 use crate::block::{self, BlockId, AIR, BELT, DIRT, FRAMED_GLASS, GRASS, IRON_ORE, SOLID, STONE_BRICKS, STORAGE};
@@ -35,20 +35,19 @@ impl Sim {
             ADVANCED => ('y', mine::VEIN + UP * i32::from(mine::DIG)),
             _ => ('m', iron - UP),
         };
-        let on_ore = |(i, l): (usize, &Lesson)| l.find(mark).map(|(r, d)| (r, d + i as i32 * PITCH));
-        let (r, d) = lessons.iter().enumerate().find_map(on_ore).unwrap_or((0, 0));
+        let on_ore = |(l, room): (&Lesson, super::rooms::Room)| l.find(mark).map(|(r, d)| (r, d + room.start));
+        let (r, d) = lessons.iter().zip(rooms(lessons)).find_map(on_ore).unwrap_or((0, 0));
         // It runs the flattest way.
         let yard = |dir: u8| {
             let (fwd, right) = (DIRS[usize::from(dir)], DIRS[(usize::from(dir) + 1) % 4]);
             Tutorial { origin: ground - fwd * d - right * r, dir, done: 0, course, seen: 0 }
         };
-        let long = lessons.len() as i32 * PITCH;
         let rough = |t: &Tutorial| -> i32 {
-            let cells = (0..long).step_by(4).flat_map(|d| [-5, 0, 5].map(|r| t.at(r, d, 0)));
+            let cells = (0..t.long()).step_by(4).flat_map(|d| [-7, 0, 7].map(|r| t.at(r, d, 0)));
             cells.map(|c| (gen.height_at(c.x, c.z) - c.y).abs()).sum()
         };
         let t = (0..4).map(yard).min_by_key(rough).unwrap_or_else(|| yard(0));
-        self.lay_ground(&t, long);
+        self.lay_ground(&t);
         for (i, lesson) in lessons.iter().enumerate() {
             self.build_lesson(&t, i, lesson);
         }
@@ -68,11 +67,13 @@ impl Sim {
         (t.at(0, 0, 1), f64::from(t.dir) * std::f64::consts::FRAC_PI_2)
     }
 
-    /// Levels the yard and puts up its walls and gates.
-    fn lay_ground(&mut self, t: &Tutorial, long: i32) {
-        let side = WIDE / 2 + 1;
-        for r in -side..=side {
-            for d in -1..long {
+    /// Levels the yard and puts up its walls and gates, with a paved step on both sides of each gate.
+    fn lay_ground(&mut self, t: &Tutorial) {
+        let last = t.lessons().len() - 1;
+        for d in -1..t.long() {
+            let Some(s) = slice(t.lessons(), d) else { continue };
+            let room = t.room(s.lesson).map_or((0, 0), |m| (m.side + 1, m.deep));
+            for r in -s.reach..=s.reach {
                 for y in 1..=CLEAR {
                     self.world.set_block_anywhere(t.at(r, d, y), AIR);
                 }
@@ -81,11 +82,12 @@ impl Sim {
                         self.world.set_block_anywhere(t.at(r, d, y), DIRT);
                     }
                 }
-                let across = d.rem_euclid(PITCH) == DEEP;
-                let wall = r.abs() == side || across;
-                self.world.set_block_anywhere(t.at(r, d, 0), if wall { STONE_BRICKS } else { GRASS });
+                let wall = s.across || r.abs() == room.0;
                 // The last lesson's back wall has no gate.
-                let gate = across && r.abs() <= GATE && d >= 0 && d < long - 1;
+                let way = r.abs() <= GATE;
+                let gate = s.across && way && d >= 0 && s.lesson < last;
+                let step = way && (s.ahead == 0 || s.ahead + 1 == room.1 && s.lesson < last);
+                self.world.set_block_anywhere(t.at(r, d, 0), if wall || step { STONE_BRICKS } else { GRASS });
                 for y in (1..=WALL).filter(|_| wall) {
                     self.world.set_block_anywhere(t.at(r, d, y), if gate { FRAMED_GLASS } else { STONE_BRICKS });
                 }
@@ -95,8 +97,7 @@ impl Sim {
 
     /// Sets up what stands in lesson `i` from the start.
     fn build_lesson(&mut self, t: &Tutorial, i: usize, lesson: &Lesson) {
-        let cells: Vec<(char, IVec3)> =
-            lesson.marks().map(|(mark, r, d)| (mark, t.at(r, d + i as i32 * PITCH, 1))).collect();
+        let cells: Vec<(char, IVec3)> = lesson.marks().map(|(mark, r, d)| (mark, t.in_room(i, r, d, 1))).collect();
         for &(mark, pos) in &cells {
             if matches!(mark, 'o' | 'm') {
                 self.world.set_block_anywhere(pos - UP, IRON_ORE);

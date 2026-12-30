@@ -161,6 +161,13 @@ pub enum SimEvent {
         puzzle: u8,
         parts: u8,
     },
+    /// A room of a tutorial is done and its gate opens (`tutorial.rs`): where the last thing happened, the two lamps beside
+    /// the gate, and whether it was the last room.
+    RoomDone {
+        at: IVec3,
+        posts: [IVec3; 2],
+        last: bool,
+    },
     /// A sensor other than a switch turned something on: a machine it faces or is wired to, or a breaker.
     SensorSwitched,
 }

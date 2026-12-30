@@ -87,7 +87,7 @@ export function perOre(deposits: ScanDeposit[]): { best: ScanDeposit; count: num
 
 export class ScanEcho {
   deposits: ScanDeposit[] = [];
-  /** The veins and lodes of the scan (its outcrops when it has nothing else), nearest first: what tags and U go through. */
+  /** The veins and lodes of the scan (its outcrops when it has nothing else), nearest first: what tags and Shift+U go through. */
   candidates: ScanDeposit[] = [];
   /** The deposit looked at, while the scan is lit. */
   focus: ScanDeposit | null = null;
@@ -177,19 +177,24 @@ export class ScanEcho {
     this.tracked = { name, x, z, deposit: null };
   }
 
-  /** U: marks the deposit looked at; with none, or it marked already, the next one, nearest first, and after the last
-   *  back to the nearest (or to no pointer when it isn't automatic). */
+  /** U: marks the deposit looked at, else the nearest; with one marked (and no other looked at) takes the mark away. */
+  toggle(): void {
+    const other = this.focus && !this.isMarked(this.focus) ? this.focus : null;
+    const mark = other ?? (this.chosen ? null : this.candidates[0] ?? null);
+    this.chosen = !!mark;
+    this.point(mark ?? (this.auto ? this.candidates[0] : null) ?? null);
+  }
+
+  /** Shift+U: moves the mark to the next deposit, nearest first, and after the last to the nearest again. */
   next(): void {
-    const at = this.tracked?.deposit;
-    if (this.focus && this.focus.id !== at?.id) {
-      this.point(this.focus);
-      this.chosen = true;
-      return;
-    }
     if (this.candidates.length === 0) return;
-    const i = this.candidates.findIndex((d) => d.id === at?.id) + 1;
-    this.chosen = i < this.candidates.length && !(this.auto && i === 0);
-    this.point(i < this.candidates.length ? this.candidates[i] : this.auto ? this.candidates[0] : null);
+    const i = this.chosen ? this.candidates.findIndex((d) => this.isMarked(d)) + 1 : 0;
+    this.point(this.candidates[i % this.candidates.length]);
+    this.chosen = true;
+  }
+
+  isMarked(d: ScanDeposit): boolean {
+    return this.chosen && d.id === this.tracked?.deposit?.id;
   }
 
   /** How strongly `d` glows now, 0 to 1, for a player `away` blocks from it. The marked one never fades. */
@@ -197,7 +202,7 @@ export class ScanEcho {
     if (this.hidden) return 0;
     const rise = Math.min(1, Math.max(0, (now - (this.born.get(d.id) ?? now)) / 1000 / RISE));
     const left = (this.pingedAt - now) / 1000 + LIT;
-    const fade = d.id === this.tracked?.deposit?.id && this.chosen ? 1 : Math.min(1, Math.max(0, left / FADE));
+    const fade = this.isMarked(d) ? 1 : Math.min(1, Math.max(0, left / FADE));
     const small = d.tier === OUTCROP && !this.candidates.includes(d);
     const near = small ? OUTCROP_GLOW * Math.min(1, Math.max(0, (OUTCROP_NEAR - away) / 8)) : 1;
     return rise * (2 - rise) * fade * near;
@@ -233,8 +238,7 @@ export class ScanEcho {
       const away = Math.hypot(d.x - eye[0], d.z - eye[2]);
       const glow = this.glow(d, now, away);
       if (glow <= 0.01) continue;
-      const marked = d.id === this.tracked?.deposit?.id && this.chosen;
-      items.push({ deposit: d, glow, focus: d === this.focus || marked ? 1 : 0, beam: d.tier !== OUTCROP || this.candidates.includes(d), rise: tagRise(away) });
+      items.push({ deposit: d, glow, focus: d === this.focus || this.isMarked(d) ? 1 : 0, beam: d.tier !== OUTCROP || this.candidates.includes(d), rise: tagRise(away) });
     }
     return { items, wave, sharp: this.advanced, blocks: this.openBlocks(), time: now / 1000 };
   }

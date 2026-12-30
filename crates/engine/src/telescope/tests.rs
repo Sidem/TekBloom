@@ -11,7 +11,7 @@ use crate::Game;
 
 use super::beacons::push_beacon;
 use super::ground::{cast, column_top, RANGE};
-use super::{NO_HEIGHT, START_STEP, ZOOMS, ZOOM_MAX_RATE};
+use super::{MAX_PINS, NO_HEIGHT, START_STEP, ZOOMS, ZOOM_MAX_RATE};
 
 const DT: f64 = 1.0 / 60.0;
 
@@ -301,13 +301,10 @@ fn beacons_wear_their_colour_at_full_brightness() {
 }
 
 #[test]
-fn only_a_raised_telescope_draws_pins_and_a_pin_without_a_height_stands_on_the_ground() {
+fn pins_show_without_a_telescope_and_one_without_a_height_stands_on_the_ground() {
     let mut g = hold_telescope();
-    let (top, _) = column_top(&g.sim.world, 12, 7);
-    g.set_scope_pins(&[12, NO_HEIGHT, 7, 0xff0000, 30, 100, 30, 0x00ff00]);
-    g.update(DT);
-    assert_eq!(g.instance_count(), 0, "nothing shows while it is lowered");
-    click_use(&mut g);
+    let (top, _) = column_top(&g.sim.world, 42, 7);
+    g.set_scope_pins(&[42, NO_HEIGHT, 7, 0xff0000, 30, 100, 40, 0x00ff00]);
     g.update(DT);
     assert_eq!(g.instance_count(), 2);
     let eye = g.render_eye;
@@ -322,14 +319,28 @@ fn only_a_raised_telescope_draws_pins_and_a_pin_without_a_height_stands_on_the_g
 }
 
 #[test]
+fn a_pin_slims_away_as_the_player_gets_there() {
+    let mut g = hold_telescope();
+    let at = g.render_eye.floor();
+    let mut width = |dx: i32| {
+        g.set_scope_pins(&[at.x + dx, 70, at.z, 0xff0000]);
+        g.update(DT);
+        g.instances.chunks_exact(INSTANCE_FLOATS).find(|b| b[15] >= 3.0).map_or(0.0, |b| b[4])
+    };
+    let (far, near, here) = (width(60), width(12), width(2));
+    assert!(far > near && near > 0.0, "{far} {near}");
+    assert_eq!(here, 0.0, "nothing stands in the way at the spot");
+}
+
+#[test]
 fn at_most_the_limit_of_pins_are_kept() {
     let mut g = hold_telescope();
     let flat: Vec<i32> = (0..300).flat_map(|i| [i, 70, 0, 0xffffff]).collect();
     g.set_scope_pins(&flat);
-    assert_eq!(g.scope.pins.len(), g.scope_pin_limit() as usize);
+    assert_eq!(g.scope.pins.len(), MAX_PINS);
 }
 
-/// How long 200 pins at 60 far-off places cost a frame while looking, and what the aim costs.
+/// How long all the pins at far-off places cost a frame while looking, and what the aim costs.
 #[test]
 #[ignore]
 fn bench_scope_frame() {
@@ -338,7 +349,7 @@ fn bench_scope_frame() {
     click_use(&mut g);
     let mut rng = Rng::new(5);
     let mut flat = Vec::new();
-    for i in 0..200 {
+    for i in 0..MAX_PINS {
         let far = if i % 3 == 0 { 40.0 } else { 3000.0 };
         let (x, z) = (rng.range(-far, far) as i32, rng.range(-far, far) as i32);
         flat.extend([x, if i % 2 == 0 { NO_HEIGHT } else { 70 }, z, 0xff8800]);
@@ -386,8 +397,8 @@ fn bench_scope_frame() {
         far_hits += usize::from(aim.is_some_and(|a| a.dist > 1000.0));
     }
     eprintln!(
-        "per frame (µs): level view with 200 pins {both:.0}, level view without pins {aim_only:.0}, lowered {lowered:.0}, \
-         aiming at near ground with 200 pins {near_aim:.0}; writing the 200 columns alone {beacons_only:.0}; the aim over \
+        "per frame (µs): level view with all pins {both:.0}, level view without pins {aim_only:.0}, lowered {lowered:.0}, \
+         aiming at near ground with all pins {near_aim:.0}; writing the columns alone {beacons_only:.0}; the aim over \
          200 near-level lines of sight ({far_hits} ending beyond 1,000 blocks): mean {:.0}, worst {worst:.0}",
         total / 200.0
     );

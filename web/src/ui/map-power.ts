@@ -2,7 +2,7 @@
 // colours are the in-world grid accents), drawn under the marks on the world map (worldmap.ts) and the corner minimap
 // (minimap.ts). The "Power lines" chip of the map filter (category `power`) hides it.
 
-import { hex } from './pins';
+import { hex } from './map-marks';
 
 /** Draws `lines` (`[ax, az, bx, bz, 0xRRGGBB]` each, world columns); `at` turns a column's centre into canvas pixels,
  * `width` is the line's width in canvas pixels. */

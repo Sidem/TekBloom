@@ -7,7 +7,7 @@
 import './ore-guide.css';
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
-import { hex } from './pins';
+import { hex } from './map-marks';
 
 /** Depth chart ticks, in blocks. */
 const TICK = 10;

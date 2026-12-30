@@ -3,8 +3,8 @@
 // local player's facing and one per co-op player (pinned to the rim when out of range). The image is
 // redrawn at most 4 times a second and only when the engine says it changed, the marks a frame later so a slow machine
 // never pays for both at once; the ore, deposit and
-// machine marks (`minimap_marks`, colours from the engine), power lines (map-power.ts) and the player's pins (pins.ts; those out of
-// range sit on the rim, pointing the way) go on an overlay canvas at the same rate, clipped by the round
+// machine marks (`minimap_marks`, colours from the engine), power lines (map-power.ts) and the player's pins (pins.ts; colour pins out of
+// range sit on the rim, pointing the way, stamps show in range only) go on an overlay canvas at the same rate, clipped by the round
 // frame; the map filters (map-filter.ts) hide marks and pins, and resting the cursor on one shows what it is
 // (map-info.ts, while the cursor is free: in a menu or panel). Under it sit the XYZ readout with its facing signs (compass.ts), the season chip (season-chip.ts) and the weather chip (weather-chip.ts). N toggles them all for this page only: a new game or reload always starts with the map shown. Hidden, a small map button with its key
 // stays in the corner, so a map turned off by accident can be found again. While shown, `update` puts it back if
@@ -14,7 +14,9 @@
 import './minimap.css';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
-import { drawMark, drawPin, type Pin, type Pins } from './pins';
+import { drawMark } from './map-marks.ts';
+import { MINIMAP_PIN, PinArt } from './pin-art';
+import { type Pin, pinGroup, type Pins } from './pins.ts';
 import { ME, OTHER, playerArrow } from './player-arrow';
 import { Compass, COMPASS_PX } from './compass';
 import { CHIP_PX, SeasonChip } from './season-chip';
@@ -25,6 +27,8 @@ import { drawPowerLines } from './map-power';
 
 const REDRAW_MS = 250;
 const MARKS_IDLE_MS = 1500;
+/** The local player's arrow, small enough to leave the ground around it in sight. */
+const ME_SCALE = 0.6;
 /** How near (CSS px) the pointer must rest to a mark or a pin for the info box. */
 const HOVER_PX = 7;
 const FRAME_PX = 150; // must match .minimap in minimap.css
@@ -38,7 +42,7 @@ export class Minimap {
   /** Deposit and machine marks, drawn at the screen's resolution over the image. */
   private readonly overlay = h('canvas', 'mm-marks');
   private readonly marks: CanvasRenderingContext2D;
-  private readonly me = playerArrow('mm-arrow', ME, 0.95, true);
+  private readonly me = playerArrow('mm-arrow', ME, ME_SCALE, true);
   /** Shown while the map is off. */
   private readonly restore = button('mm-restore', '', () => this.toggle());
   private readonly others: SVGSVGElement[] = [];
@@ -60,6 +64,7 @@ export class Minimap {
     private readonly game: Game,
     private readonly memory: WebAssembly.Memory,
     private readonly pins: Pins,
+    private readonly art: PinArt,
     private readonly filter: MapFilter,
     private readonly info: MapInfo,
   ) {
@@ -163,12 +168,16 @@ export class Minimap {
     const dpr = w / FRAME_PX;
     for (const pin of this.shownPins()) {
       const [dx, dz] = this.pinOffset(pin);
-      drawPin(c, (dx + half + 0.5) * px, (dz + half + 0.5) * px, this.pins.kind(pin.kind).color, dpr * 0.7);
+      this.art.draw(c, this.pins.kind(pin.kind), (dx + half + 0.5) * px, (dz + half + 0.5) * px, dpr * MINIMAP_PIN);
     }
   }
 
+  /** The stamps in range, then the colour pins over them. */
   private shownPins(): Pin[] {
-    return this.pins.list.filter((p) => this.filter.showsPin(p.kind));
+    const shown = this.pins.list.filter((p) => this.filter.showsPin(p.kind));
+    const near = (p: Pin) => Math.hypot(p.x - this.centre[0], p.z - this.centre[1]) < this.size / 2;
+    const colour = (p: Pin) => pinGroup(p.kind) === 'colour';
+    return [...shown.filter((p) => !colour(p) && near(p)), ...shown.filter(colour)];
   }
 
   /** A pin's offset in blocks from the image's centre column, held to the rim when out of range. */
@@ -187,8 +196,8 @@ export class Minimap {
     let pin: Pin | null = null, best = HOVER_PX * blocks;
     for (const p of this.shownPins()) {
       const [dx, dz] = this.pinOffset(p);
-      // The pin's point, or its head (drawn about 10 CSS px above it).
-      const d = Math.min(Math.hypot(dx - x, dz - z), Math.hypot(dx - x, dz - 10 * blocks - z));
+      const scale = blocks * MINIMAP_PIN;
+      const d = PinArt.distance(this.pins.kind(p.kind), (x - dx) / scale, (z - dz) / scale) * scale;
       if (d < best) [pin, best] = [p, d];
     }
     const cx = Math.floor(this.game.player_x()), cz = Math.floor(this.game.player_z());
@@ -199,7 +208,7 @@ export class Minimap {
   private placeOthers(marks: Float32Array): void {
     const count = marks.length / 3;
     while (this.others.length < count) {
-      const a = playerArrow('mm-arrow', OTHER, 0.7, false);
+      const a = playerArrow('mm-arrow', OTHER, 0.5, false);
       this.el.append(a);
       this.others.push(a);
     }

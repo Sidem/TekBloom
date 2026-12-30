@@ -5,6 +5,7 @@ use crate::action::Action;
 use crate::block::{COAL_ORE, LIFT, MINER, QUARRY, SMELTER};
 use crate::factory::QuarryStatus;
 use crate::item::{RED_PACK, SCANNER};
+use crate::opening::{PROMPT_BUILD, PROMPT_END, PROMPT_PLACE_COPY, PROMPT_START};
 use crate::research::ids::ORE_SCANNING;
 
 /// The advanced yard as a game, with lesson `lesson` at hand.
@@ -14,7 +15,7 @@ fn at_lesson(lesson: u8) -> Game {
     g.sim.tutorial.as_mut().unwrap().done = lesson;
     let t = g.sim.tutorial.unwrap();
     g.sim.power_lesson(&t);
-    let at = t.at(0, i32::from(lesson) * PITCH + 1, 1);
+    let at = t.in_room(usize::from(lesson), 0, 1, 1);
     g.teleport(f64::from(at.x) + 0.5, f64::from(at.y), f64::from(at.z) + 0.5);
     crate::tests::run_until_ready(&mut g);
     g
@@ -95,7 +96,8 @@ fn the_scanner_the_map_and_a_pin_each_count_in_their_turn() {
     assert!(g.prospect.records.first() == Some(&i32::from(COAL_ORE)), "the vein of the next lesson is the nearest");
     look_at(&mut g, "map");
     assert_eq!(goal(&g), Goal::Do(Fact::Pinned));
-    assert!(g.opening_text(0).contains("Add pin"), "{}", g.opening_text(0));
+    assert_eq!(g.guide_target(), "map-pins:0");
+    assert!(g.opening_text(0).contains("under the map"), "{}", g.opening_text(0));
     g.map_pinned();
     g.run_ticks(2);
     assert_eq!(g.sim.tutorial.unwrap().seen & Fact::Pinned.bit(), Fact::Pinned.bit());
@@ -118,10 +120,36 @@ fn the_power_lesson_starts_short_of_power() {
     assert_eq!(g.guide_target(), "stats-power:0");
     assert_eq!(goal(&g), Goal::Do(Fact::PowerTab));
     look_at(&mut g, "stats-power");
+    assert_eq!(goal(&g), Goal::Do(Fact::ReadShort));
+    assert_eq!(g.guide_target(), "power-left:0");
+    assert!(g.guide_note().contains("80 kW") && g.guide_note().contains("makes 60"));
+    // Another tab leads back to this one, and only what was read counts.
+    look_at(&mut g, "stats-machines");
+    assert_eq!((g.guide_target().as_str(), g.guide_note().as_str()), ("stats-power:0", ""));
+    assert!(g.opening_text(0).contains("Open the Power tab"), "{}", g.opening_text(0));
+    look_at(&mut g, "stats-power");
+    g.guide_read();
+    g.run_ticks(2);
     assert!(matches!(goal(&g), Goal::Hold(..)));
-    assert!(g.opening_text(0).contains("80 kW") && g.opening_text(0).contains("gives 60"));
     look_at(&mut g, "");
     assert!(!g.opening_boxes().is_empty());
+}
+
+/// The Power tab of a later lesson shows that lesson's trouble, not a room behind that ran out of coal.
+#[test]
+fn the_rooms_behind_keep_their_power() {
+    let mut g = at_lesson(3);
+    let t = g.sim.tutorial.unwrap();
+    let generator = t.cell('G').unwrap();
+    let pole = t.cell('P').unwrap();
+    g.sim.tutorial.as_mut().unwrap().done = 4;
+    g.run_ticks(60 * 5);
+    if let Some(slots) = g.sim.factory.panel(generator) {
+        assert!(slots.fire > 0);
+    }
+    g.run_ticks(60 * 240);
+    let grids = g.sim.factory.power_grids();
+    assert!(grids.iter().any(|r| r.key == pole && r.capacity > 0), "still burning after four minutes");
 }
 
 /// Lines at work stay at work while the player looks around.
@@ -137,9 +165,29 @@ fn the_idle_machine_is_the_only_one() {
     let waiting: Vec<IVec3> = waiting.into_iter().filter(near).collect();
     assert_eq!(waiting.len(), 1);
     assert_eq!(waiting[0], gap + DIRS[usize::from(t.facing('>'))] * 2);
+    // The list the player is shown has it, the slowest of its kind, under the name the ring looks for.
+    look_at(&mut g, "stats-machines");
+    assert_eq!(goal(&g), Goal::Do(Fact::ReadHeld));
+    let kind = i32::from(ItemId::block(block::CONSTRUCTOR).0);
+    let worst = g.analytics_worst_machines(10);
+    let first = worst.chunks(6).find(|m| m[3] == kind).expect("in the list");
+    assert_eq!((&first[..3], first[4]), (&[waiting[0].x, waiting[0].y, waiting[0].z][..], 0));
+    assert_eq!(g.guide_target(), format!("slowest:{kind}"));
+    assert!(g.guide_note().contains("waiting for input"));
 }
 
-/// Copying, planning and building with the keys the lesson names.
+/// Presses and lets go of Z on the ground of the cell `at`, standing two cells to its near side.
+fn press_corner(g: &mut Game, t: &Tutorial, at: IVec3) {
+    let stand = at - DIRS[usize::from(t.dir)] * 2;
+    g.teleport(f64::from(stand.x) + 0.5, f64::from(stand.y), f64::from(stand.z) + 0.5);
+    assert_eq!(aim(g, at - UP, 1.0), Some(at - UP));
+    g.mark_blueprint_corner(false);
+    g.set_marking(false);
+    g.update(1.0 / 60.0);
+    g.run_ticks(3);
+}
+
+/// Copying, planning and building with the keys the lesson names, at the places it shows.
 #[test]
 fn the_blueprint_lesson_works_with_real_hands() {
     let mut g = at_lesson(5);
@@ -150,20 +198,23 @@ fn the_blueprint_lesson_works_with_real_hands() {
     assert!(g.opening_text(0).contains("[B]"));
     assert_eq!(g.toggle_ghost_mode(), "", "ghost mode is open here");
     g.run_ticks(2);
+    assert_eq!(goal(&g), Goal::Do(Fact::Corner));
+    let (start, end) = (t.cell('b').unwrap(), t.cell('e').unwrap());
+    assert_eq!(g.opening_prompt(), Some((start, PROMPT_START)));
+    press_corner(&mut g, &t, start);
     assert_eq!(goal(&g), Goal::Do(Fact::Copied));
-    let furnace = t.cell('F').unwrap();
-    if aim(&mut g, furnace, 0.5) != Some(furnace) {
-        // The view's yaw runs the other way round.
-        let d = furnace.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - g.body().eye();
-        panic!("{d:?} {:?}", g.target.map(|h| h.block));
+    assert_eq!(g.opening_prompt(), Some((end, PROMPT_END)));
+    // Ended too early: a copy of a part of the line doesn't count, and the words lead back to the start.
+    press_corner(&mut g, &t, t.cell('F').unwrap() - DIRS[usize::from(t.dir)]);
+    assert_eq!(goal(&g), Goal::Do(Fact::Copied), "only a part");
+    press_corner(&mut g, &t, start);
+    if g.library.corner.is_none() {
+        assert_eq!(g.opening_prompt(), Some((start, PROMPT_START)));
+        assert!(g.opening_text(0).contains("from the start"), "{}", g.opening_text(0));
+        press_corner(&mut g, &t, start);
     }
-    g.mark_blueprint_corner(false);
-    for _ in 0..90 {
-        g.set_marking(true);
-        g.update(1.0 / 60.0);
-    }
-    g.set_marking(false);
-    g.update(1.0 / 60.0);
+    // From the other end it works as well.
+    press_corner(&mut g, &t, end);
     assert_eq!(g.ghost_stage(), 3, "in hand");
     let copy = &g.library.list[g.library.held.unwrap()];
     assert_eq!(copy.entries.len(), 5, "the whole line and nothing else");
@@ -173,11 +224,15 @@ fn the_blueprint_lesson_works_with_real_hands() {
     g.toggle_ghost_mode();
     assert!(g.opening_text(0).contains("You left ghost mode"), "{}", g.opening_text(0));
     g.toggle_ghost_mode();
-    let ground = t.at(0, 5 * PITCH + 3, 0);
-    assert_eq!(aim(&mut g, ground, 1.0), Some(ground));
     if g.library.held.is_none() {
         g.blueprint_hold(0);
     }
+    let (spot, kind) = g.opening_prompt().expect("where it goes");
+    assert_eq!(kind, PROMPT_PLACE_COPY);
+    let ground = spot - UP;
+    let stand = spot - DIRS[usize::from(t.dir)] * 2;
+    g.teleport(f64::from(stand.x) + 0.5, f64::from(stand.y), f64::from(stand.z) + 0.5);
+    assert_eq!(aim(&mut g, ground, 1.0), Some(ground));
     g.set_using(true);
     g.update(1.0 / 60.0);
     g.set_using(false);
@@ -185,6 +240,8 @@ fn the_blueprint_lesson_works_with_real_hands() {
     assert_eq!(goal(&g), Goal::Another(SMELTER), "{} ghosts", g.sim.ghosts.len());
     let plans: Vec<IVec3> = g.sim.ghosts.iter().map(|p| p.pos).collect();
     assert_eq!(plans.len(), 5);
+    assert!(plans.iter().all(|p| t.cells('n').contains(p)), "right in the outline");
+    assert_eq!(g.opening_prompt().map(|p| p.1), Some(PROMPT_BUILD));
     plans.iter().for_each(|&pos| g.act(Action::BuildGhost { pos }));
     g.run_ticks(3);
     assert_eq!(goal(&g), Goal::Do(Fact::Library), "the box's parts are enough for it: {}", g.opening_text(0));

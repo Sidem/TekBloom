@@ -3,7 +3,9 @@ use super::*;
 use crate::action::Action;
 use crate::block::{IRON_ORE, STONE_BRICKS, STORAGE, TORCH};
 use crate::deposits::owner_of;
+use crate::factory::DIRS;
 use crate::item::STICK;
+use crate::math::Vec3;
 use crate::opening::{Panel, PROMPT_DRAG, PROMPT_HOLD_LEFT, PROMPT_KEY_R, PROMPT_OPEN, PROMPT_RIGHT_CLICK};
 use crate::rest::Lying;
 use crate::sim::{PlayerId, SimEvent};
@@ -131,7 +133,8 @@ fn play(course: u8) -> Sim {
     let lessons = COURSES[usize::from(course)];
     for (i, lesson) in lessons.iter().enumerate() {
         let start = sim.tick;
-        let gate = sim.tutorial.unwrap().at(0, (i as i32 + 1) * PITCH - 1, 1);
+        let gate = sim.tutorial.unwrap().gate(i);
+        let lamp = sim.tutorial.unwrap().lamps(i)[0];
         let last = i + 1 == lessons.len();
         assert_eq!(sim.world.block_anywhere(gate), Some(if last { STONE_BRICKS } else { FRAMED_GLASS }));
         let mut seen = Vec::new();
@@ -153,6 +156,8 @@ fn play(course: u8) -> Sim {
                 seen.last()
             );
         }
+        assert_eq!(sim.world.block_anywhere(lamp), Some(LAMP), "{}: its lamps are lit", lesson.name);
+        assert!(sim.yard_keeps(lamp) != last, "and stay");
         assert!(seen.is_sorted(), "{}: tasks come in order, {seen:?}", lesson.name);
         assert_eq!(sim.world.block_anywhere(gate), Some(if last { STONE_BRICKS } else { AIR }), "the gate opens");
     }
@@ -220,7 +225,11 @@ fn check_maps(course: u8) {
     let sim = yard_of(course);
     let t = sim.tutorial.unwrap();
     for (i, l) in t.lessons().iter().enumerate() {
-        assert!(l.map.iter().all(|r| r.len() == WIDE as usize) && l.map.len() == DEEP as usize, "{}", l.name);
+        let (room, wide) = (t.room(i).unwrap(), l.map[0].len());
+        assert!(wide % 2 == 1 && l.map.iter().all(|r| r.len() == wide), "{}: odd and even rows", l.name);
+        assert_eq!((room.side * 2 + 1, room.deep), (wide as i32, l.map.len() as i32), "{}", l.name);
+        // Nobody walks into something on the way in or out.
+        assert!(l.marks().all(|(m, r, d)| m == '.' || r.abs() > GATE || d > 0 && d < room.deep - 1), "{}", l.name);
         for &(mark, ..) in l.stock {
             assert!(l.find(mark).is_some(), "{}: no {mark} on the map", l.name);
         }
@@ -234,7 +243,7 @@ fn check_maps(course: u8) {
         assert!(l.find('B').is_some() || !l.tasks.iter().any(|t| t.goal == Goal::Sleep));
         // Something stands on every mark but the open places, and the poles that come with their lesson.
         for (mark, r, d) in l.marks().filter(|m| GIVEN.contains(m.0) && m.0 != 'P') {
-            let pos = t.at(r, d + i as i32 * PITCH, 1);
+            let pos = t.in_room(i, r, d, 1);
             assert_ne!(sim.world.block_anywhere(pos), Some(AIR), "{}: {mark}", l.name);
         }
     }
@@ -353,7 +362,7 @@ fn nobody_gets_stuck() {
         sim.apply(ME, Action::Rotate { pos });
         assert_eq!((sim.world.block_anywhere(pos), sim.factory.placed_as(pos).map(|p| p.0)), before, "{mark}");
     }
-    for pos in [t.at(0, 3, 0), t.at(0, DEEP, 1), t.at(-6, 2, 2), t.at(2, -1, 1)] {
+    for pos in [t.at(0, 3, 0), t.gate(0), t.at(-(t.room(0).unwrap().side + 1), 2, 2), t.at(2, -1, 1), t.at(0, -1, 1)] {
         sim.apply(ME, Action::BreakBlock { pos });
         assert_ne!(sim.world.block_anywhere(pos), Some(AIR));
     }
@@ -542,7 +551,7 @@ fn a_torch_goes_to_the_left_hand() {
 }
 
 #[test]
-fn a_tutorial_saved_before_the_advanced_one_goes_on() {
+fn an_older_tutorial_is_over_and_the_player_keeps_the_world() {
     let sim = {
         let mut sim = yard();
         sim.tutorial.as_mut().unwrap().done = 4;
@@ -551,24 +560,18 @@ fn a_tutorial_saved_before_the_advanced_one_goes_on() {
     let t = sim.tutorial.unwrap();
     let mut w = ByteWriter::default();
     t.write_state(&mut w);
-    let old = &w.bytes[..w.bytes.len() - 3];
-    let mut r = ByteReader::new(old);
-    r.version = 131;
-    assert_eq!(Tutorial::read_state(&mut r), Some(t));
+    // Course and facts came later, and the rooms had other sizes before 134.
+    for (version, gone) in [(131, 5), (132, 2), (133, 2)] {
+        let mut r = ByteReader::new(&w.bytes[..w.bytes.len() - gone]);
+        r.version = version;
+        assert_eq!(Tutorial::read_state(&mut r).map(|t| t.lesson().is_none()), Some(true), "{version}");
+    }
     let mut r = ByteReader::new(&w.bytes);
     assert_eq!(Tutorial::read_state(&mut r), Some(t));
     let wrong = Tutorial { done: 7, course: ADVANCED, ..t };
     let mut w = ByteWriter::default();
     wrong.write_state(&mut w);
     assert_eq!(Tutorial::read_state(&mut ByteReader::new(&w.bytes)), None, "a lesson that course doesn't have");
-    // The advanced yard moved when it got its mine: an older one is over, and the player keeps the world.
-    let old = Tutorial { done: 2, course: ADVANCED, ..t };
-    let mut w = ByteWriter::default();
-    old.write_state(&mut w);
-    let mut r = ByteReader::new(&w.bytes);
-    r.version = 132;
-    assert_eq!(Tutorial::read_state(&mut r).map(|t| t.lesson().is_none()), Some(true));
-    assert_eq!(Tutorial::read_state(&mut ByteReader::new(&w.bytes)), Some(old));
 }
 
 /// Playtest, 2026-12-28: a lesson's only machine set down in an open gateway counted as wall and never came up again.
@@ -576,14 +579,14 @@ fn a_tutorial_saved_before_the_advanced_one_goes_on() {
 fn what_is_set_down_in_an_open_gateway_comes_up_again() {
     let mut sim = yard();
     let t = sim.tutorial.unwrap();
-    let gate = t.at(0, PITCH - 1, 1);
+    let gate = t.gate(0);
     assert!(sim.yard_keeps(gate), "a closed gate stays");
     sim.tutorial.as_mut().unwrap().done = 1;
     sim.world.set_block_anywhere(gate, block::SMELTER);
     assert!(!sim.yard_keeps(gate));
-    let beside = t.at(GATE + 1, PITCH - 1, 1);
+    let beside = t.lamps(0)[1] - UP * WALL;
     assert!(sim.yard_keeps(beside) && sim.yard_keeps(gate - UP), "the wall and the ground stay");
-    assert!(sim.yard_keeps(t.at(0, 2 * PITCH - 1, 1)), "and so does the next gate");
+    assert!(sim.yard_keeps(t.gate(1)), "and so does the next gate");
 }
 
 mod advanced;

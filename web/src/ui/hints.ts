@@ -6,7 +6,7 @@
 // highlighted and `[keys]` drawn as key caps (tip-text.ts).
 // A new world's opening scene comes first (`opening_step`, `opening.rs`): its tips replace the list until it
 // is done, on a stage in the middle of the screen that stays above open panels (`hint-stage.css`), a floating prompt points at what to do (`key-prompt.ts`), the card cheers briefly each time one of
-// its steps is done, and `onLineRuns` fires when its line starts again.
+// its steps is done, and `onLineRuns` fires when its line starts again. In the tutorial its head has a dot per task of the room.
 // Hand mining is taught as it happens (`hand_waste.rs`): each ore block broken by hand flashes what was kept and
 // lost under the crosshair, and after a few a warning card with the totals jumps ahead of every tip (the opening's
 // too) while the player keeps at it (H snoozes it for `SNOOZE_BLOCKS` more). Creative worlds skip both.
@@ -52,6 +52,7 @@ export class Hints {
   private readonly el = h('div', 'hint hidden');
   private readonly counter = h('span', 'hint-count');
   private readonly text = h('div', 'hint-text');
+  private readonly dots = h('span');
   private readonly prompt = new KeyPrompt();
   /** The controls card shown in ghost mode (`ghost-panel.ts`), drawn from `update`. */
   private readonly ghostPanel: GhostPanel;
@@ -98,8 +99,9 @@ export class Hints {
     this.notice.addEventListener('animationend', () => this.hideNotice());
     const head = h('div', 'hint-head');
     const key = h('span', 'hint-key');
-    if (!this.tutorial) richText(key, '[H] skip');
-    head.append(this.counter, key);
+    if (this.tutorial) this.dots.className = 'hint-dots';
+    else richText(key, '[H] skip');
+    head.append(this.counter, this.tutorial ? this.dots : key);
     this.el.append(head, this.text);
     this.el.addEventListener('animationend', () => this.el.classList.remove('hint-cheer'));
     this.corner.append(this.el);
@@ -181,6 +183,7 @@ export class Hints {
       if (this.shown !== OPENING || step !== this.openingStep) this.show(OPENING, g.opening_head(), text);
       else if (text !== this.openingText) this.draw(text);
       this.openingStep = step;
+      if (this.tutorial) this.drawDots();
       this.openingText = text;
       return;
     }
@@ -285,6 +288,13 @@ export class Hints {
     this.el.classList.remove('hint-cheer', 'hint-new');
     void this.el.offsetWidth; // restarts the animation
     this.el.classList.add(stepDone ? 'hint-cheer' : 'hint-new');
+  }
+
+  /** One dot per task of the room, the done ones filled. */
+  private drawDots(): void {
+    const [done, tasks] = this.game.room_progress();
+    if (this.dots.childElementCount !== tasks) this.dots.replaceChildren(...Array.from({ length: tasks }, () => h('i')));
+    [...this.dots.children].forEach((dot, i) => dot.classList.toggle('done', i < done));
   }
 
   /** The card's title and body from a tip's text. */

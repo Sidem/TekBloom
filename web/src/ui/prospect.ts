@@ -91,9 +91,10 @@ export class ProspectPanel {
     this.pointer.update(this.echo);
   }
 
-  /** U: marks the deposit looked at, or steps to the next one. */
-  nextTarget(): void {
-    this.echo.next();
+  /** U: marks the deposit looked at or takes the mark away; `step` (Shift+U) moves the mark to the next one. */
+  mark(step: boolean): void {
+    if (step) this.echo.next();
+    else this.echo.toggle();
     const d = this.echo.chosen ? this.echo.tracked?.deposit : null;
     if (d) this.game.deposit_marked(Math.floor(d.x), Math.floor(d.y), Math.floor(d.z)); // a tutorial task's job
   }
