@@ -62,6 +62,21 @@ float sunShadow(vec3 rel) {
 }
 `;
 
+/** How much of a card's texture shows (needs `v_card`, `v_bud`): a leaf card is a round patch, smaller while it buds; a
+ *  sprig (`v_card` from 2) is its texture's own outline, once. Mipmaps average thin twigs away, so far ones count more. */
+export const CARD_MASK = /* glsl */ `
+float cardMask(vec2 uv) {
+  if (v_card.x < 0.0) return 1.0;
+  if (v_card.x > 1.5) {
+    vec2 px = max(abs(dFdx(uv)), abs(dFdy(uv))) * 128.0;
+    vec2 in01 = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    return in01.x * in01.y * (1.0 + 0.3 * clamp(log2(max(px.x, px.y)), 0.0, 5.0));
+  }
+  vec2 d = (v_card * 2.0 - 1.0) / max(v_bud, 0.35);
+  return 1.0 - smoothstep(0.8, 1.0, dot(d, d));
+}
+`;
+
 /** Depth only: alpha-tested parts (leaves, cutout blocks, box textures) let light through where they are clear. */
 export const SHADOW_DEPTH_FRAG = /* glsl */ `#version 300 es
 precision highp float;
@@ -73,6 +88,7 @@ in vec3 v_uvl;
 #if defined(SHAPED) && defined(CUTOUT)
 in vec2 v_card;
 in float v_bud;
+${CARD_MASK}
 #endif
 #ifdef BOXES
 in float v_haze; // 0 for a beacon: light, not a thing, so it casts no shadow
@@ -88,10 +104,7 @@ void main() {
 #endif
   float a = texture(u_tex, v_uvl).a;
 #ifdef SHAPED
-  if (v_card.x >= 0.0) {
-    vec2 d = (v_card * 2.0 - 1.0) / max(v_bud, 0.35);
-    a *= 1.0 - smoothstep(0.8, 1.0, dot(d, d));
-  }
+  a *= cardMask(v_uvl.xy);
 #endif
   if (a < 0.5) discard;
 #endif

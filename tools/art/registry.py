@@ -27,6 +27,7 @@ import ores
 import plants
 import real
 import rocks
+import sprigs
 import stains
 import trees
 import wood
@@ -91,7 +92,7 @@ LAYERS = [
     Entry(2, "grass_top", real.grass_top, tiles=True, real=True),
     Entry(3, "grass_side", real.grass_side, real=True),
     Entry(4, "sand", real.sand, tiles=True, real=True),
-    Entry(5, "log_side", wood.bark, tiles=True, real=True),
+    Entry(5, "log_side", wood.oak_bark, tiles=True, real=True),
     Entry(6, "log_top", wood.log_end, real=True),
     Entry(109, "planks", wood.planks, tiles=True, real=True),
     Entry(119, "stone_bricks", masonry.bricks, tiles=True),
@@ -338,4 +339,8 @@ BELT_RAILS = [
 # The power lines' skins (`tex::CABLE_FIRST`, 625): twisted silver cable, its thread in each grid colour in palette order.
 CABLES = [Entry(625 + i, f"cable_{i}", lambda i=i: later.cable(i), tiles=True, real=True) for i in range(6)]
 
-LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS + CABLES
+# The trees' leafy twigs, four a species from `tex::SPRIG_FIRST`: whole twigs on cards, so they don't wrap.
+SPRIGS = [Entry(631 + 4 * s + i, f"leaves_{tree}_sprig_{i}", lambda t=tree, i=i: sprigs.sprig(t, i), cutout=True,
+                cover=(0.25, 0.55), real=True) for s, tree in enumerate(sprigs.TREES) for i in range(4)]
+
+LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS + CABLES + SPRIGS

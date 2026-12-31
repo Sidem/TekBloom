@@ -74,6 +74,23 @@ def bark(seed=0):
     return rgba(colour("bark", field, 1.4, seed=seed))
 
 
+def oak_bark(seed=0):
+    """An old oak's bark: long rounded ridges that run up the trunk, part and join again, with deep dark furrows between
+    them, broken across by short cracks; grey-brown crests, warm brown in the furrows; tiles."""
+    X, Y = coords()
+    Xw = X + (streaks(X, Y, 3, 2, 3, seed + 11) - 0.5) * 0.16  # ridges lean and wander
+    # Where one slow noise crosses its middle runs a furrow: lines that never end blindly but part and join.
+    net = np.abs(streaks(Xw % 1.0, Y, 12, 3, 2, seed + 12, 0.35) - 0.5) * 2
+    fine = np.abs(streaks(Xw % 1.0, Y, 21, 5, 2, seed + 13) - 0.5) * 2
+    ridge = np.clip(net / 0.4, 0, 1) ** 0.7 * (0.55 + 0.45 * np.clip(fine / 0.3, 0, 1))
+    cracks = np.clip((0.11 - np.abs(streaks(X, Y, 10, 16, 2, seed + 14) - 0.5)) / 0.11, 0, 1) * (streaks(X, Y, 5, 5, 2, seed + 15) > 0.52)
+    fibre = streaks(X, Y, 40, 7, 3, seed + 16)
+    h = ridge * (1 - 0.35 * cracks) + fibre * 0.3
+    light = relief_light(blur(h, 0.7) * 1.6, 1.0)
+    field = light * 0.3 + ridge * 0.7 + fibre * 0.45 - cracks * 0.2 - cavity(h, 3.0) * 0.5
+    return rgba(colour("bark", np.minimum(field, np.quantile(field, 0.65)) + fibre * 0.05, 1.0, seed=seed, lift=0.0, chroma=1.25))
+
+
 def log_end(seed=0):
     """The sawn end of a log: wobbly growth rings round an off-centre pith (darker heartwood, paler sapwood), a few
     radial drying checks, faint saw marks, and the bark's rim at the edge (a face, not a repeating tile)."""

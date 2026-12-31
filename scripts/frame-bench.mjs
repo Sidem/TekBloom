@@ -63,7 +63,8 @@ const PRELOAD = `() => {
     const frames = [];
     performance.now = () => t;
     Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
-    window.requestAnimationFrame = (f) => frames.push(f);
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => (window.tekbloom ? frames.push(f) : raf(f)); // the loading screen's frames still run
     window.__step = (n) => { for (let i = 0; i < n; i++) { t += 1000 / 60; for (const f of frames.splice(0)) f(t); } };
   }
   if (!location.search.includes('benchaa=off')) return;
@@ -191,7 +192,7 @@ async function load(query = '') {
 }
 
 async function importSave() {
-  await page.nav(base + (SHOTS ? '?shots' : ''));
+  await page.nav(base + (SHOTS ? '?play&shots' : '?play')); // past the title screen, where no world is loaded
   await wait(1500);
   await until(`!!(window.tekbloom && document.querySelector('#worlds input[type=file]'))`, 120, 'the worlds panel');
   const b64 = readFileSync(save).toString('base64');
@@ -204,7 +205,7 @@ async function importSave() {
   })()`);
   await until(`[...document.querySelectorAll('#worlds .world')].some((w) => w.textContent.includes('bench'))`, 60, 'the import');
   await run(`[...document.querySelectorAll('#worlds .world')].find((w) => w.textContent.includes('bench')).querySelector('button').click(); undefined`);
-  await until(`document.getElementById('world-name')?.textContent === 'bench' && !!window.tekbloom`, 120, 'the imported world');
+  await until(`window.tekbloom?.session?.meta.name === 'bench'`, 120, 'the imported world');
 }
 
 async function measure(name, rows, traces, warm = WARM_MS) {
@@ -249,16 +250,16 @@ const SAME_PAGE = [
   ['playing again', `delete tekbloom.renderer.resize; undefined`],
 ];
 const RELOADED = [
-  ['render distance 6', '?rd=6'],
-  ['render distance 4', '?rd=4'],
-  ['antialiasing off', '?benchaa=off'],
+  ['render distance 6', '?play&rd=6'],
+  ['render distance 4', '?play&rd=4'],
+  ['antialiasing off', '?play&benchaa=off'],
 ];
 
 const rows = [], traces = {};
 let gpu = null, stats = null;
 try {
   await importSave();
-  await load(SHOTS ? '?shots' : '');
+  await load(SHOTS ? '?play&shots' : '?play');
   gpu = JSON.parse(await run(`JSON.stringify(tekbloom.perf.gpu)`));
   stats = JSON.parse(await run(`JSON.stringify({ ...tekbloom.renderer.stats, drawn: [document.getElementById('game').width, document.getElementById('game').height], chunks: tekbloom.game.chunks_loaded(), belts: tekbloom.game.belts(), heapMB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), wasmMB: +(tekbloom.wasm.memory.buffer.byteLength / 1048576).toFixed(1) })`));
   console.log(browser, mode, JSON.stringify(gpu), JSON.stringify(stats));

@@ -199,8 +199,8 @@ fn deciduous_and_cherry_species_follow_accurate_phenology() {
 fn leaf_cards_encode_species_and_consistent_drop_hash() {
     use super::season::species_of;
     use crate::block::{
-        ACACIA_LEAVES, BAMBOO_LEAVES, BAOBAB_LEAVES, CHERRY_BLOSSOM, EUCALYPTUS_LEAVES, FACE_TEX, PALM_FRONDS,
-        PINE_LEAVES, REDWOOD_NEEDLES,
+        ACACIA_LEAVES, BAMBOO_LEAVES, BAOBAB_LEAVES, CHERRY_BLOSSOM, EUCALYPTUS_LEAVES, PALM_FRONDS, PINE_LEAVES,
+        REDWOOD_NEEDLES,
     };
     let all = [
         LEAVES,
@@ -221,7 +221,7 @@ fn leaf_cards_encode_species_and_consistent_drop_hash() {
         let quads: Vec<&[u32]> = out.shaped[start..].chunks(12).filter(|q| q[0] >> 24 & 7 == 0).collect();
         assert!(!quads.is_empty(), "species block {b} emitted no leaf cards");
         let want_sp = u32::from(species_of(b));
-        let base_layer = u32::from(FACE_TEX[b as usize][0]);
+        let first = u32::from(crate::block::tex::SPRIG_FIRST) + 4 * want_sp;
         for q in quads {
             let drop0 = ((q[0] >> 30) << 4) | ((q[1] >> 15) & 15);
             for i in 0..4 {
@@ -233,7 +233,10 @@ fn leaf_cards_encode_species_and_consistent_drop_hash() {
                 assert_eq!(sp, want_sp, "wrong species index for leaf block {b}");
                 assert_eq!(is_litter, 0, "crown card must not be marked as litter");
                 assert_eq!(drop_i, drop0, "all four corners of a card must share its drop hash");
-                assert!(layer == base_layer || b == LEAVES, "layer mismatch for {b}: {layer}");
+                assert!(
+                    (first..first + 4).contains(&layer),
+                    "leaf block {b} shows layer {layer}, not one of its twigs"
+                );
             }
         }
     }
@@ -344,6 +347,7 @@ fn palm_fronds_connect_to_trunk_crown_and_stay_within_packing_bounds() {
 fn far_cards(out: &MeshOutput) -> Vec<([[f32; 3]; 4], [f32; 3])> {
     out.shaped_far
         .chunks(12)
+        .filter(|q| q[0] >> 24 & 7 == 0) // not the distant wood
         .map(|q| {
             let p = std::array::from_fn(|i| {
                 let w = &q[i * 3..i * 3 + 3];
@@ -443,4 +447,153 @@ fn far_palm_crown_uses_fewer_quads_and_stays_in_bounds() {
             assert!(pt[0] > -1.99 && pt[1] > -1.99 && pt[2] > -1.99, "far palm vertex clamped: {pt:?}");
         }
     }
+}
+
+#[test]
+fn oak_twigs_grow_outward_and_birch_twigs_hang() {
+    use crate::block::tex;
+    let out = mesh(&mut Mesher::new(), &world(ball(6)), [0, 0, 0]);
+    let start = out.shaped_opaque as usize * 12;
+    // Per species: twigs on the crown's top, those of them pointing out of it, and the pictures used.
+    let (mut seen, mut outward, mut layers) = ([0; 2], [0; 2], [[0; 4]; 2]);
+    let (mut sunk, mut birches) = (0, 0);
+    for q in out.shaped[start..].chunks(12).filter(|q| q[0] >> 24 & 7 == 0) {
+        let sp = (q[2] >> 27 & 15) as usize;
+        let layer = (q[2] >> 16 & 2047) as u16;
+        let first = tex::SPRIG_FIRST + 4 * sp as u16;
+        assert!((first..first + 4).contains(&layer), "species {sp} layer {layer}");
+        layers[sp][(layer - first) as usize] += 1;
+        // Stalk (the first two corners, v 2) to tip (v 0), against the way out of the ball.
+        let at =
+            |i: usize| [q[i * 3] & 4095, q[i * 3] >> 12 & 4095, q[i * 3 + 1] & 4095].map(|v| v as f32 / 100.0 - 18.5);
+        assert_eq!((q[1] >> 13 & 3, q[7] >> 13 & 3), (2, 0), "the stalk is at the texture's bottom");
+        let (s, t) = (at(0), at(3));
+        // Its main twigs run to where their leaves are; what grows on them hangs.
+        if sp == 1 && q[1] >> 19 & 1 == 0 {
+            birches += 1;
+            sunk += usize::from(t[1] < s[1]);
+        }
+        let c: [f32; 3] = std::array::from_fn(|k| (at(0)[k] + at(2)[k]) * 0.5);
+        if c.iter().map(|v| v * v).sum::<f32>() > 4.5 * 4.5 && c[1] > 0.0 {
+            seen[sp] += 1;
+            outward[sp] += usize::from((0..3).map(|k| (t[k] - s[k]) * c[k]).sum::<f32>() > 0.0);
+        }
+    }
+    assert!(layers.iter().flatten().all(|&n| n > 0), "all four twigs of both are used: {layers:?}");
+    assert!(seen[0] > 100 && outward[0] * 100 >= seen[0] * 75, "{} of {} oak twigs point out", outward[0], seen[0]);
+    assert!(birches > 100 && sunk * 100 >= birches * 80, "{sunk} of {birches} birch twigs hang");
+}
+
+/// The species' trees grown on flat ground across the corner of four chunks: their blocks.
+fn grown(kind: usize, seed: u32) -> HashMap<(i32, i32, i32), BlockId> {
+    use crate::math::IVec3;
+    use crate::worldgen::{grow, height_of};
+    let mut blocks = HashMap::new();
+    let h = height_of(kind, seed.wrapping_mul(0x9E37_79B1));
+    grow(kind, IVec3::new(0, 3, 0), h, seed, crate::worldgen::WORLDGEN_VERSION, |p, b, _| {
+        blocks.insert((p.x, p.y, p.z), b);
+    });
+    blocks
+}
+
+/// Words 9 to 11 of a quad's corner `i`, decoded: position in world blocks.
+fn corner(q: &[u32], i: usize, chunk: [i32; 3]) -> [f32; 3] {
+    let w = &q[i * 3..i * 3 + 3];
+    let p = [w[0] & 4095, w[0] >> 12 & 4095, w[1] & 4095];
+    std::array::from_fn(|k| p[k] as f32 / 100.0 - 2.0 + (chunk[k] * 32) as f32)
+}
+
+/// How far `p` is from the line `a`..`b`.
+fn off_line(p: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
+    let (d, v): ([f32; 3], [f32; 3]) = (std::array::from_fn(|k| b[k] - a[k]), std::array::from_fn(|k| p[k] - a[k]));
+    let dd = (0..3).map(|k| d[k] * d[k]).sum::<f32>().max(1e-9);
+    let t = ((0..3).map(|k| v[k] * d[k]).sum::<f32>() / dd).clamp(0.0, 1.0);
+    (0..3).map(|k| (v[k] - d[k] * t).powi(2)).sum::<f32>().sqrt()
+}
+
+/// How far `p` is from a triangle, and how far behind its face (it is wound counter-clockwise seen from outside).
+fn to_triangle(p: [f32; 3], t: [[f32; 3]; 3]) -> (f32, f32) {
+    let sub = |a: [f32; 3], b: [f32; 3]| -> [f32; 3] { std::array::from_fn(|k| a[k] - b[k]) };
+    let dot = |a: [f32; 3], b: [f32; 3]| (0..3).map(|k| a[k] * b[k]).sum::<f32>();
+    let n = super::unit(super::cross(sub(t[1], t[0]), sub(t[2], t[0])));
+    let up = dot(sub(p, t[0]), n);
+    let inside = (0..3).all(|i| dot(super::cross(sub(t[(i + 1) % 3], t[i]), sub(p, t[i])), n) >= 0.0);
+    let edge = (0..3).map(|i| off_line(p, t[i], t[(i + 1) % 3])).fold(f32::MAX, f32::min);
+    (if inside { up.abs() } else { edge }, -up)
+}
+
+#[test]
+fn every_twig_starts_on_wood_or_on_a_twig_that_leads_to_it() {
+    use crate::block::SAND;
+    // Stalk, end of the painted stem, falling rank.
+    type Twig = ([f32; 3], [f32; 3], u32);
+    let mut all = 0;
+    for kind in 0..11usize {
+        if kind == 5 {
+            continue; // a palm's fronds root in its hub (`palm.rs`)
+        }
+        let (mut total, mut loose) = (0, 0);
+        for seed in 1..=4 {
+            let blocks = grown(kind, seed);
+            let w = world(|x, y, z| blocks.get(&(x, y, z)).copied().unwrap_or(if y == 3 { SAND } else { AIR }));
+            let (mut twigs, mut wood): (Vec<Twig>, Vec<[[f32; 3]; 4]>) = Default::default();
+            for i in 0..8 {
+                let c = [i % 2 - 1, i / 4, i / 2 % 2 - 1];
+                let out = mesh(&mut Mesher::new(), &w, c);
+                for q in out.shaped[..out.shaped_opaque as usize * 12].chunks(12) {
+                    if q[0] & 1 << 30 == 0 && (1..=3).contains(&(q[0] >> 24 & 7)) {
+                        wood.push(std::array::from_fn(|i| corner(q, i, c)));
+                    }
+                }
+                for q in out.shaped[out.shaped_opaque as usize * 12..].chunks(12).filter(|q| q[0] >> 24 & 7 == 0) {
+                    let p: [[f32; 3]; 4] = std::array::from_fn(|i| corner(q, i, c));
+                    let mid = |a: usize, b: usize| std::array::from_fn(|k| (p[a][k] + p[b][k]) * 0.5);
+                    let (foot, tip): ([f32; 3], [f32; 3]) = (mid(0, 1), mid(3, 2));
+                    let end = std::array::from_fn(|k| foot[k] + (tip[k] - foot[k]) * 0.8);
+                    let drop = (((q[0] >> 30 << 4) | (q[1] >> 15 & 15)) * 45 + 13) & 63;
+                    twigs.push((foot, end, drop));
+                }
+            }
+            // On wood: behind the bark nearest to it (inside the limb), or touching it.
+            let on_wood = |p: [f32; 3]| {
+                let mut best = (f32::MAX, 0.0);
+                for q in &wood {
+                    if (0..3).any(|k| (q[0][k] - p[k]).abs() > 2.5) {
+                        continue;
+                    }
+                    for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
+                        let (d, behind) = to_triangle(p, t);
+                        if d < best.0 {
+                            best = (d, behind);
+                        }
+                    }
+                }
+                best.0 < 0.03 || best.0 < 1.6 && best.1 > 0.0
+            };
+            let mut held: Vec<bool> = twigs.iter().map(|t| on_wood(t.0)).collect();
+            loop {
+                let next: Vec<usize> = (0..twigs.len())
+                    .filter(|&i| !held[i])
+                    .filter(|&i| {
+                        (0..twigs.len()).any(|j| {
+                            held[j] && twigs[j].2 <= twigs[i].2 && off_line(twigs[i].0, twigs[j].0, twigs[j].1) < 0.03
+                        })
+                    })
+                    .collect();
+                if next.is_empty() {
+                    break;
+                }
+                next.into_iter().for_each(|i| held[i] = true);
+            }
+            if let Some(i) = held.iter().position(|h| !h) {
+                eprintln!("kind {kind} seed {seed}: {:?}", twigs[i]);
+            }
+            total += twigs.len();
+            loose += held.iter().filter(|h| !**h).count();
+        }
+        eprintln!("kind {kind}: {loose} of {total} twigs start in the air");
+        assert!(total > 100, "kind {kind} drew {total} twigs");
+        all += loose;
+    }
+    assert_eq!(all, 0, "twigs start in the air");
 }

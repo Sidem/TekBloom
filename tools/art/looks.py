@@ -4,7 +4,7 @@ one of the six for every block face and turns it. A look is its base's recipe wi
 The ores, limestone and quartz already have looks 1-3 as their alternates (`registry.alts`, the same `make`), so they add
 looks 4 and 5 only.
 
-New layers follow the cables from `FIRST` in `BASES` order, five a base less its alternates: the engine's
+New layers follow the leafy twigs from `FIRST` in `BASES` order, five a base less its alternates: the engine's
 `looks::others` numbers them the same way, and its test reads `pack_looks.json` to check. They ship lossy (`build.py`).
 Add a base: append it here and to `WITH_LOOKS` in the engine, at the end of both."""
 import hints as hint_tiles
@@ -15,7 +15,7 @@ import registry
 import rocks
 import stains
 
-FIRST = 631  # the engine's tex::LOOKS_FIRST
+FIRST = 671  # the engine's tex::LOOKS_FIRST
 LOOKS = 6
 
 

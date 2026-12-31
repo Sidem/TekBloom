@@ -13,18 +13,22 @@ use crate::chunk::{index, Chunk};
 /// 2 aside, and the far half of a branch is its neighbour's.
 pub const REACH: usize = 5;
 
-const G: usize = N + 2 * REACH;
+/// The grid's cells along one side.
+pub const SIDE: usize = N + 2 * REACH;
+const G: usize = SIDE;
 const R: i32 = REACH as i32;
 
 pub struct TreeGrid {
     blocks: Vec<BlockId>,
     /// Whether each cell is part of a tree (a log or leaves), for the reads that ask only that.
     tree: Vec<bool>,
+    /// The world block at the chunk's lowest corner: what a hash of a cell (its scatter) is taken from.
+    pub origin: [i32; 3],
 }
 
 impl Default for TreeGrid {
     fn default() -> Self {
-        Self { blocks: vec![AIR; G * G * G], tree: vec![false; G * G * G] }
+        Self { blocks: vec![AIR; G * G * G], tree: vec![false; G * G * G], origin: [0; 3] }
     }
 }
 
@@ -61,6 +65,17 @@ impl TreeGrid {
         for (t, &b) in self.tree.iter_mut().zip(&self.blocks) {
             *t = is_log(b) || is_leaves(b);
         }
+    }
+
+    /// The cells whose block passes `f`, as a bit per x in a word per (y, z) row.
+    pub fn rows(&self, f: impl Fn(BlockId) -> bool) -> Vec<u64> {
+        let bits = |row: &[BlockId]| row.iter().enumerate().fold(0, |m, (x, &b)| m | u64::from(f(b)) << x);
+        self.blocks.chunks_exact(G).map(bits).collect()
+    }
+
+    /// The world cell of chunk-local `c`: the same whichever chunk asks.
+    pub fn world(&self, c: [i32; 3]) -> [i32; 3] {
+        std::array::from_fn(|k| self.origin[k] + c[k])
     }
 
     /// The flat index of chunk-local `(x, y, z)`, which must lie in the grid.

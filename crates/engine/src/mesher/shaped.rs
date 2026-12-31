@@ -1,5 +1,6 @@
 //! The shaped list: tree surfaces that are not cubes (branches, `logs.rs`; leaf cards, `foliage.rs`).
-//! Three `u32` per vertex, four vertices per quad (the host's shared quad index buffer), opaque quads then cutout ones:
+//! Three `u32` per vertex, four vertices per quad (the host's shared quad index buffer), opaque quads then cutout ones.
+//! Log sides among the cutout ones are twigs (`logs/limbs.rs`), which the host draws only near the camera:
 //!
 //! ```text
 //! word 0: bits  0..12  x   (blocks + SHAPED_OFFSET, in 1/SHAPED_SCALE: chunk-local, a little outside the chunk allowed)
@@ -12,7 +13,7 @@
 //! word 1: bits  0..12  z
 //!         bits 12..24  u   (a log: texture tiles in 1/256 around it; a card: bit 0 its corner across, bits 1..3
 //!                      its corner along in halves, bits 3..7 which part of the texture, bits 7..12 the blocks the
-//!                      texture spans in eighths)
+//!                      texture spans in eighths, 0: the whole texture once, a sprig, `foliage/sprig.rs`)
 //!         bits 24..32  light (sky | block << 4, as the cube mesher's light byte)
 //! word 2: bits  0..16  normal, octahedral (8 bits each)
 //!         bits 16..27  texture layer (11 bits, 0..=2047)
@@ -70,14 +71,24 @@ pub struct Vert {
     pub layer: u16,
 }
 
-/// The shaped quads of one chunk: opaque, cutout, translucent, and far-LOD leaf cards apart until joined.
+/// One of the lists a quad goes into.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum List {
+    Opaque,
+    Cutout,
+    Far,
+}
+
+/// The shaped quads of one chunk: opaque, cutout, translucent, and a distant chunk's trees apart until joined.
+/// Invariant: a chunk's logs come last among its opaque quads, and first in `far` (the host swaps the one for the other).
 #[derive(Default)]
 pub struct Shaped {
     pub opaque: Vec<u32>,
     pub cutout: Vec<u32>,
     pub translucent: Vec<u32>,
-    /// Fewer, larger leaf cards for canopies beyond 64 blocks (GFX-LEAF); zero remeshes when crossing the ring.
-    pub leaves_far: Vec<u32>,
+    /// The trees of a chunk past the near ring (GFX-LEAF): plain wood (`logs/far.rs`), then fewer, larger leaf cards;
+    /// zero remeshes when crossing the ring.
+    pub far: Vec<u32>,
 }
 
 impl Shaped {
@@ -85,26 +96,31 @@ impl Shaped {
         self.opaque.clear();
         self.cutout.clear();
         self.translucent.clear();
-        self.leaves_far.clear();
+        self.far.clear();
     }
 
     /// Appends a quad, wound counter-clockwise seen from where it faces, of vertices packed already (with layer 0),
     /// giving them `layer`. Not inlined: callers loop
     /// over it, and unrolled copies would each carry the `Vec` growth path.
     #[inline(never)]
-    pub fn packed(&mut self, cutout: bool, q: [[u32; 3]; 4], layer: u16) {
-        let out = if cutout { &mut self.cutout } else { &mut self.opaque };
+    pub fn put(&mut self, list: List, q: [[u32; 3]; 4], layer: u16) {
+        let out = match list {
+            List::Opaque => &mut self.opaque,
+            List::Cutout => &mut self.cutout,
+            List::Far => &mut self.far,
+        };
         for w in q {
             out.extend_from_slice(&[w[0], w[1], w[2] | u32::from(layer) << 16]);
         }
     }
 
-    /// Appends a far-LOD leaf card quad into `leaves_far`.
-    #[inline(never)]
+    pub fn packed(&mut self, cutout: bool, q: [[u32; 3]; 4], layer: u16) {
+        self.put(if cutout { List::Cutout } else { List::Opaque }, q, layer);
+    }
+
+    /// Appends a far-LOD leaf card quad.
     pub fn packed_far(&mut self, q: [[u32; 3]; 4], layer: u16) {
-        for w in q {
-            self.leaves_far.extend_from_slice(&[w[0], w[1], w[2] | u32::from(layer) << 16]);
-        }
+        self.put(List::Far, q, layer);
     }
 
     /// Appends a translucent shaped quad (e.g. stained glass slab, stair or skylight slope).

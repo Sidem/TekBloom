@@ -3,7 +3,7 @@
 // (`drawLeavesCutout`, GFX-LEAF). When `WEBGL_multi_draw` is present (`quad-pool.ts`), each pass draws up to 128 chunks
 // per pool page in one `multiDrawElementsWEBGL` call, falling back to a plain draw loop otherwise (GFX-DRAW).
 
-import { CHUNK, type ChunkMesh } from './chunk-meshes';
+import { CHUNK, chunkMinDist2, type ChunkMesh } from './chunk-meshes';
 import { RELIEF_UNIT } from './depth-map';
 import { createProgram, uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
@@ -15,9 +15,6 @@ export { uploadTurns } from './turn-glsl';
 
 type Rgb = readonly [number, number, number];
 const IDENTITY3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-/** Near leaf LOD stays active everywhere <= 48 blocks; 2-block hysteresis prevents ring-edge flicker. */
-const NEAR_LEAF_D2 = 48 * 48;
-const FAR_LEAF_D2 = 50 * 50;
 /** Ground cover and fallen litter fade out by 64 blocks; chunks further than this skip them entirely. */
 const COVER_MAX_D2 = 64 * 64;
 const leafCover = new Float32Array(10);
@@ -104,15 +101,6 @@ export function drawChunks(batch: MultiDrawBatch, p: TerrainProgram, list: reado
   return batch.end(u.u_drawOffset);
 }
 
-/** Squared distance from `eye` to the closest point of chunk `m`'s 32³ box. */
-function chunkMinDist2(m: ChunkMesh, ex: number, ey: number, ez: number): number {
-  const ox = m.x * CHUNK, oy = m.y * CHUNK, oz = m.z * CHUNK;
-  const dx = ex < ox ? ox - ex : ex > ox + CHUNK ? ex - (ox + CHUNK) : 0;
-  const dy = ey < oy ? oy - ey : ey > oy + CHUNK ? ey - (oy + CHUNK) : 0;
-  const dz = ez < oz ? oz - ez : ez > oz + CHUNK ? ez - (oz + CHUNK) : 0;
-  return dx * dx + dy * dy + dz * dz;
-}
-
 /** Active deciduous quad count from a chunk's 10-bit species mask and 8-bin cumulative counts. */
 function decidCount(mask: number, bins: Uint32Array): number {
   if (mask === 0) return 0;
@@ -152,20 +140,9 @@ export function drawLeavesCutout(batch: MultiDrawBatch, p: TerrainProgram, list:
       if (!sh || (sh.slot && sh.slot.page !== pg)) continue;
       if (sh.cutout === 0 && sh.farEvg === 0 && sh.farDecidMask === 0) continue;
       const minD2 = chunkMinDist2(m, ex, ey, ez);
-      let useFar: boolean;
-      if (mode === 0) {
-        if (minD2 <= NEAR_LEAF_D2) m.farLeaves = false;
-        else if (minD2 >= FAR_LEAF_D2) m.farLeaves = true;
-        useFar = m.farLeaves;
-      } else if (mode === 1) {
-        useFar = false;
-      } else if (mode === 2) {
-        useFar = minD2 > NEAR_LEAF_D2;
-      } else {
-        useFar = true;
-      }
+      const useFar = mode === 3 || (mode !== 1 && m.farTrees);
 
-      const drawCover = mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1 || (mode === 2 && minD2 <= NEAR_LEAF_D2);
+      const drawCover = mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1 || (mode === 2 && !m.farTrees);
       const drawLitter = mode === 0 && minD2 < COVER_MAX_D2 && (sh.litterMask & activeLitter) !== 0;
       const drawTufts = tuftsOn && (mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1);
       const nearCount = !useFar ? sh.nearEvg + decidCount(sh.nearDecidMask, sh.nearBins) : 0;
@@ -206,6 +183,17 @@ export function drawLeavesCutout(batch: MultiDrawBatch, p: TerrainProgram, list:
 
 /** The four chunk lists in drawing order: cubes, trunks, cutout cubes, leaf cards. */
 export const OPAQUE: Draws = (m) => [m.opaque, m.cubeSlot?.start ?? 0, m.vao, m.cubeSlot?.page ?? 0];
-export const SHAPED_OPAQUE: Draws = (m) => [m.shaped?.opaque ?? 0, m.shaped?.slot?.start ?? 0, m.shaped?.vao ?? null, m.shaped?.slot?.page ?? 0];
+/** Smoothed ground and shaped blocks with a distant chunk's plain wood before them, or the full trunks, limbs and twigs
+ *  after them (shaped.ts). */
+export const SHAPED_FAR: Draws = (m) => {
+  const s = m.shaped;
+  return s ? [s.farWood + s.opaque - s.wood, s.slot?.start ?? 0, s.vao, s.slot?.page ?? 0] : NOTHING;
+};
+export const SHAPED_OPAQUE: Draws = (m) => {
+  const s = m.shaped;
+  if (!s || m.farTrees) return SHAPED_FAR(m);
+  return [s.opaque + s.twigs, (s.slot?.start ?? 0) + s.farWood, s.vao, s.slot?.page ?? 0];
+};
+const NOTHING: ReturnType<Draws> = [0, 0, null, 0];
 export const CUTOUT: Draws = (m) => [m.cutout, (m.cubeSlot?.start ?? 0) + m.opaque, m.vao, m.cubeSlot?.page ?? 0];
-export const SHAPED_CUTOUT: Draws = (m) => [m.shaped?.cutout ?? 0, (m.shaped?.slot?.start ?? 0) + (m.shaped?.opaque ?? 0), m.shaped?.vao ?? null, m.shaped?.slot?.page ?? 0];
+export const SHAPED_CUTOUT: Draws = (m) => [m.shaped?.cutout ?? 0, (m.shaped?.slot?.start ?? 0) + (m.shaped?.farWood ?? 0) + (m.shaped?.opaque ?? 0), m.shaped?.vao ?? null, m.shaped?.slot?.page ?? 0];

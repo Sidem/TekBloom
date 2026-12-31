@@ -37,5 +37,5 @@ fn a_power_line_is_one_round_unbroken_cable_in_its_grids_skin() {
 #[test]
 fn the_cable_skins_sit_where_the_art_pack_paints_them() {
     assert_eq!(tex::CABLE_FIRST, 625);
-    assert_eq!(tex::LOOKS_FIRST, 631);
+    assert_eq!(tex::LOOKS_FIRST, 671);
 }

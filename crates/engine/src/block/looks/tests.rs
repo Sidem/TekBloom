@@ -7,7 +7,7 @@ fn turns(layer: u16) -> bool {
 
 #[test]
 fn the_six_looks_sit_after_every_other_layer_and_fit_the_box_layer_field() {
-    assert_eq!(tex::LOOKS_FIRST, 631);
+    assert_eq!(tex::LOOKS_FIRST, 671);
     assert_eq!(NEW_LAYERS, 35 * 5 - 5 * 3);
     assert_eq!(tex::COUNT, tex::LOOKS_FIRST as usize + NEW_LAYERS);
     const { assert!(tex::COUNT <= 1024, "box_pack keeps a layer in 10 bits") };

@@ -362,6 +362,7 @@ export class Renderer {
     };
     setHeldLights(f.held);
 
+    this.chunks.chooseTrees(f.eye);
     t.mark('shadows');
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll, this.linearOn), quads = 0;
     const wantShafts = this.shaftsOn && this.shadowsOn && !f.underwater;

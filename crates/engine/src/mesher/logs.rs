@@ -8,17 +8,27 @@
 //! pillar (`pillar.rs`): straight, full thickness, joined only to the placed logs above and below.
 //! Invariants: logs hide no neighbour's faces (`HIDES` in the mesher), so the ground shows round a trunk; light and
 //! shade are still those of an opaque block. Two chunks drawing the halves of one join compute its middle ring from
-//! the same blocks, so they meet. To give a log block its own thickness: a row in `node::radii`.
+//! the same blocks, so they meet. To give a log block its own thickness: a row in `girth::radii`.
+//! Living wood with a row in `habit.rs` is drawn in the natural look instead: curves and twigs (`limbs.rs`). Every log
+//! is also drawn once more, plainly, for distant chunks (`far.rs`).
 
-use super::shaped::{Shaped, HIDES};
+use super::foliage::way_out;
+use super::shaped::{List, Shaped, HIDES};
 use super::tree_grid::TreeGrid;
 use super::{pidx, N, STRIDE};
 use crate::block::{is_leaves, is_log, FACE_TEX, OPAQUE, PALM_LOG};
 
+mod anchor;
+mod far;
+mod girth;
+mod habit;
+mod limbs;
 mod node;
 mod pillar;
 mod ring;
-use node::{joins, Node, Nodes};
+pub use anchor::Wood;
+use habit::{habit, Habit};
+use node::Node;
 use pillar::pillar;
 use ring::Ring;
 
@@ -33,24 +43,27 @@ const TIP: f32 = 0.32;
 const UPRIGHT: f32 = 0.8;
 /// A run through a node bending less than this (the cosine between its two ways) is drawn as one straight stretch.
 const STRAIGHT: f32 = -0.9999;
+/// A trunk thinner than this share of its full thickness is its tree's leader: wood like a limb's.
+const LEADER: f32 = 0.75;
 
-/// Every log node owned by the chunk (by its lowest corner) as wood, into `out`'s opaque list.
-pub fn mesh_logs(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], out: &mut Shaped) {
-    let (mut near, mut nodes) = (Vec::new(), Nodes::default());
+/// Every log node owned by the chunk (by its lowest corner) as wood, into `out`'s opaque list. Returns what it worked
+/// out, for the twigs that grow on it.
+pub fn mesh_logs(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], out: &mut Shaped) -> Wood {
+    let mut wood = Wood::default();
     for y in 0..N as i32 {
         for z in 0..N as i32 {
             for x in 0..N as i32 {
                 if !is_log(g.at(x, y, z)) {
                     continue;
                 }
-                let n = nodes.of(g, [x, y, z]);
+                let (n, near) = wood.node(g, [x, y, z]);
                 if n.corner == [x, y, z] {
-                    joins(g, &n, &mut nodes, &mut near);
-                    draw(g, pad, light, &n, &near, out);
+                    draw(g, pad, light, &n, near, out);
                 }
             }
         }
     }
+    wood
 }
 
 /// One stretch of wood from a node: from its middle to `to`, its radius going from `r0` to `r1`.
@@ -59,13 +72,51 @@ struct Seg {
     r0: f32,
     r1: f32,
     sides: usize,
+    far_sides: usize,
     tiles: f32,
+}
+
+/// The stretches a node draws to the nodes it joins, and whether one of those stands above it and one below.
+fn segs(n: &Node, near: &[Node]) -> (Vec<Seg>, bool, bool) {
+    let mut segs: Vec<Seg> = Vec::with_capacity(near.len());
+    let (mut up, mut down) = (false, false);
+    for o in near {
+        let d = unit(sub(o.centre, n.centre));
+        up |= d[1] > UPRIGHT;
+        down |= d[1] < -UPRIGHT;
+        let (sides, tiles) = ring::detail(n.radius.max(o.radius));
+        let far_sides = far::sides(n.radius.max(o.radius));
+        // Vertical trunk steps (e.g. a 2×2 redwood narrowing to 1×1) always taper across their midpoint, never skipped.
+        let trunk_step = n.trunk && o.trunk && d[1].abs() > UPRIGHT;
+        if !trunk_step && o.radius * THIN < n.radius {
+            continue; // the thin side draws all the way into our centre
+        }
+        let seg = if !trunk_step && n.radius * THIN < o.radius {
+            // Subtle branch collar where a living limb enters a much thicker trunk.
+            let r1 = if n.leafy { (n.radius * 1.28).min(o.radius * 0.88) } else { n.radius };
+            Seg { to: o.centre, r0: n.radius, r1, sides, far_sides, tiles }
+        } else {
+            let mid = std::array::from_fn(|k| (n.centre[k] + o.centre[k]) * 0.5);
+            Seg { to: mid, r0: n.radius, r1: (n.radius + o.radius) * 0.5, sides, far_sides, tiles }
+        };
+        segs.push(seg);
+    }
+    (segs, up, down)
+}
+
+/// Whether a node stands on the ground (a placed log does so with no root flare).
+fn rooted(g: &TreeGrid, n: &Node) -> bool {
+    let below = g.at(n.corner[0], n.corner[1] - 1, n.corner[2]);
+    OPAQUE[below as usize] && !is_log(below) && !pillar(n.block)
+}
+
+/// How a node grows if it is drawn in the natural look.
+fn natural(g: &TreeGrid, n: &Node) -> Option<Habit> {
+    habit(n.block).filter(|_| n.leafy && !rooted(g, n) && n.width == 1)
 }
 
 #[inline(never)]
 fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, near: &[Node], out: &mut Shaped) {
-    let mut segs: Vec<Seg> = Vec::with_capacity(near.len());
-    let (mut up, mut down) = (false, false);
     let c = n.corner;
     let walled = n.width == 1
         && STRIDE.iter().all(|&s| {
@@ -75,31 +126,13 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
     if walled {
         return;
     }
-    for o in near {
-        let d = unit(sub(o.centre, n.centre));
-        up |= d[1] > UPRIGHT;
-        down |= d[1] < -UPRIGHT;
-        let (sides, tiles) = ring::detail(n.radius.max(o.radius));
-        // Vertical trunk steps (e.g. a 2×2 redwood narrowing to 1×1) always taper across their midpoint, never skipped.
-        let trunk_step = n.trunk && o.trunk && d[1].abs() > UPRIGHT;
-        if !trunk_step && o.radius * THIN < n.radius {
-            continue; // the thin side draws all the way into our centre
-        }
-        let seg = if !trunk_step && n.radius * THIN < o.radius {
-            // Subtle branch collar where a living limb enters a much thicker trunk.
-            let r1 = if n.leafy { (n.radius * 1.28).min(o.radius * 0.88) } else { n.radius };
-            Seg { to: o.centre, r0: n.radius, r1, sides, tiles }
-        } else {
-            let mid = std::array::from_fn(|k| (n.centre[k] + o.centre[k]) * 0.5);
-            Seg { to: mid, r0: n.radius, r1: (n.radius + o.radius) * 0.5, sides, tiles }
-        };
-        segs.push(seg);
-    }
+    let (segs, up, down) = segs(n, near);
     let f = Ring {
         light: node_light(pad, light, c),
         occlusion: 7 - (leaves_round(g, c) / 5).min(4),
         side_layer: FACE_TEX[n.block as usize][0],
         end_layer: FACE_TEX[n.block as usize][2],
+        list: List::Opaque,
     };
     let (own_sides, own_tiles) = ring::detail(n.radius);
     let below = g.at(c[0], c[1] - 1, c[2]);
@@ -108,8 +141,15 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
     let at_y = |y: f32| [n.centre[0], y, n.centre[2]];
     let r = n.radius;
     // A lone log: a short upright trunk, capped where it shows.
-    // A pillar (a placed log) stands straight on the ground: no root flare.
-    let rooted = OPAQUE[below as usize] && !is_log(below) && !pillar(n.block);
+    let rooted = rooted(g, n);
+    let foot = rooted && up && !down;
+    let ends = far::Ends {
+        lone: near.is_empty(),
+        foot,
+        free: !foot && (near.len() == 1 || (down && !up)),
+        hidden: [HIDES[below as usize], HIDES[above as usize]],
+    };
+    far::draw(&Ring { list: List::Far, ..f }, n, &segs, &ends, out);
     if near.is_empty() {
         let foot = rooted;
         let rings: &[(f32, f32)] =
@@ -120,6 +160,17 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
         }
         if !HIDES[above as usize] {
             f.cap(at_y(top), [0.0, 1.0, 0.0], r, own_sides, out);
+        }
+        return;
+    }
+    if let Some(hb) = natural(g, n) {
+        let (curves, root) = limbs::curves(&hb, n, &segs, near, near.len() == 1 || (down && !up));
+        for c in &curves {
+            limbs::curve(&f, c, out);
+        }
+        // A trunk throws twigs too once it has thinned into its crown.
+        if !n.trunk || n.radius < girth::radii(n.block).1 * LEADER {
+            limbs::twigs(&f, &hb, n, root, g.world(c), way_out(g, c), out);
         }
         return;
     }

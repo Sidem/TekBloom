@@ -152,13 +152,13 @@ fn every_woods_placed_log_is_a_pillar_as_thick_as_its_trunk() {
     let mut nodes = super::node::Nodes::default();
     let mut near = Vec::new();
     let mid = nodes.of(&g, [5, 6, 5]);
-    assert_eq!((mid.width, mid.radius), (1, super::node::radii(PINE_LOG).1), "a pine's full trunk thickness");
+    assert_eq!((mid.width, mid.radius), (1, super::girth::radii(PINE_LOG).1), "a pine's full trunk thickness");
     super::node::joins(&g, &mid, &mut nodes, &mut near);
     let mut joined: Vec<[i32; 3]> = near.iter().map(|n| n.corner).collect();
     joined.sort_unstable();
     assert_eq!(joined, [[5, 5, 5], [5, 7, 5]], "only straight up and down, never into the tree beside it");
     let pole = nodes.of(&g, [9, 5, 9]);
-    assert_eq!(pole.radius, super::node::radii(crate::block::BAMBOO).1, "bamboo stands as a thin pole");
+    assert_eq!(pole.radius, super::girth::radii(crate::block::BAMBOO).1, "bamboo stands as a thin pole");
 }
 
 #[test]
@@ -352,7 +352,8 @@ fn a_branch_across_a_chunk_border_meets_itself() {
     };
     let chunks = two_chunks(block);
     let air = Chunk::uniform(AIR);
-    let mut sides: [Vec<[u32; 3]>; 2] = [Vec::new(), Vec::new()];
+    // The points where bark ends: an edge of one quad only, as a join's ring is in the chunk that draws up to it.
+    let mut ends: [Vec<[u32; 3]>; 2] = [Vec::new(), Vec::new()];
     for cx in 0..2 {
         let mut refs = [&air; 27];
         refs[neighbor_index(0, 0, 0)] = &chunks[cx];
@@ -361,23 +362,24 @@ fn a_branch_across_a_chunk_border_meets_itself() {
         } else {
             refs[neighbor_index(-1, 0, 0)] = &chunks[0];
         }
-        let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
-        let opaque = m.shaped_opaque as usize;
-        for (q, _) in quads(&m).into_iter().take(opaque) {
-            for mut p in q {
-                p[0] += cx as u32 * 3200;
-                if p[0] == fixed(32.0) {
-                    sides[cx].push(p);
-                }
+        let mut mesher = Mesher::new();
+        mesher.set_origin([cx as i32 * 32, 0, 0]);
+        let m = mesher.mesh(&refs, &DAYLIGHT, None);
+        let mut edges: HashMap<([u32; 3], [u32; 3]), i32> = HashMap::new();
+        for (q, _) in opaque_log_quads(&m) {
+            let q = q.map(|p| [p[0] + cx as u32 * 3200, p[1], p[2]]);
+            for i in 0..4 {
+                let (a, b) = (q[i], q[(i + 1) % 4]);
+                *edges.entry((a.min(b), a.max(b))).or_default() += 1;
             }
         }
+        ends[cx] = edges.into_iter().filter(|&((a, b), n)| n == 1 && a != b).flat_map(|((a, b), _)| [a, b]).collect();
+        ends[cx].sort_unstable();
+        ends[cx].dedup();
     }
-    for s in &mut sides {
-        s.sort_unstable();
-        s.dedup();
-    }
-    assert!(sides[0].len() >= 4, "the join's ring (4 sides at least) lies on the border: {:?}", sides[0]);
-    assert_eq!(sides[0], sides[1], "both chunks draw the same ring there");
+    let ring: Vec<_> = ends[0].iter().filter(|p| ends[1].contains(p)).collect();
+    assert!(ring.len() >= 4, "both chunks draw the join's ring (4 sides at least) at the same points: {ring:?}");
+    assert!(ring.iter().all(|p| p[0].abs_diff(fixed(32.0)) < 60), "at the border: {ring:?}");
 }
 
 #[test]
@@ -762,4 +764,188 @@ fn a_grown_trees_drawn_wood_is_a_tree_with_no_loops() {
             }
         }
     }
+}
+
+/// A crooked living oak limb out of a trunk, among leaves, with a much thinner limb going on from it.
+fn oak_limb(c: &mut Chunk) {
+    c.set(8, 2, 8, STONE);
+    for y in 3..10 {
+        c.set(8, y, 8, OAK_TREE_LOG);
+    }
+    for (x, y, z) in [(9, 8, 8), (10, 9, 8), (11, 9, 9), (12, 10, 9), (13, 10, 9), (14, 11, 10)] {
+        c.set(x, y, z, OAK_TREE_LOG);
+    }
+    for y in 6..14 {
+        for z in 5..13 {
+            for x in 5..18 {
+                if c.get(x, y, z) == AIR {
+                    c.set(x, y, z, LEAVES);
+                }
+            }
+        }
+    }
+}
+
+/// A ring of a stretch of wood: its middle and radius.
+type Hoop = ([f32; 3], f32);
+
+/// Every quad of wood, the twigs of the cutout list too.
+fn all_wood(out: &MeshOutput) -> Vec<([[u32; 3]; 4], u32)> {
+    quads(out).into_iter().filter(|q| (1..=6).contains(&q.1)).collect()
+}
+
+/// The wood's stretches: each its two end rings and the sides round it.
+fn stretches(wood: &[([[u32; 3]; 4], u32)]) -> Vec<([Hoop; 2], usize)> {
+    let (mut out, mut from) = (Vec::new(), 0);
+    for i in 0..wood.len() {
+        // A stretch's quads go round it: it is whole when its low ring comes back to where it began.
+        if i < from + 2 || wood[i].0[1] != wood[from].0[0] {
+            continue;
+        }
+        let quads = &wood[from..=i];
+        let ring = |corner: usize| {
+            let ps: Vec<[f32; 3]> = quads.iter().map(|(q, _)| q[corner].map(|v| v as f32 / 100.0 - 2.0)).collect();
+            let mid: [f32; 3] = std::array::from_fn(|k| ps.iter().map(|p| p[k]).sum::<f32>() / ps.len() as f32);
+            let r = ps.iter().map(|&p| super::dot(super::sub(p, mid), super::sub(p, mid)).sqrt()).fold(0.0, f32::max);
+            (mid, r)
+        };
+        out.push(([ring(0), ring(3)], quads.len()));
+        from = i + 1;
+    }
+    out
+}
+
+#[test]
+fn oak_twigs_all_grow_out_of_the_wood() {
+    // A twig is a 3-sided stretch: the middle of its thick end lies inside some other stretch, so no stick floats.
+    let all = stretches(&all_wood(&mesh_single(oak_limb)));
+    let inside = |p: [f32; 3], [(a, ra), (b, rb)]: [([f32; 3], f32); 2]| {
+        let d = super::sub(b, a);
+        let t = (super::dot(super::sub(p, a), d) / super::dot(d, d).max(1e-6)).clamp(0.0, 1.0);
+        let off = super::sub(p, std::array::from_fn(|k| a[k] + d[k] * t));
+        super::dot(off, off).sqrt() < ra + (rb - ra) * t + 0.015
+    };
+    let mut twigs = 0;
+    for (i, (ends, _)) in all.iter().enumerate().filter(|(_, s)| s.1 == 3) {
+        let foot = if ends[0].1 > ends[1].1 { ends[0].0 } else { ends[1].0 };
+        assert!(all.iter().enumerate().any(|(j, s)| j != i && inside(foot, s.0)), "a twig floats at {foot:?}");
+        twigs += 1;
+    }
+    assert!(twigs >= 5 * 8, "every limb log throws twigs: {twigs}");
+}
+#[test]
+fn living_limbs_of_natural_woods_are_curved_and_throw_twigs_and_no_others_do() {
+    use crate::block::{
+        BIRCH_LEAVES, BIRCH_LOG, CHERRY_BLOSSOM, CHERRY_LOG, PINE_LEAVES, PINE_LOG, REDWOOD_LOG, REDWOOD_NEEDLES,
+    };
+    let wood_of = |leaf: BlockId, log: BlockId| {
+        let m = mesh_single(|c| {
+            oak_limb(c);
+            for i in 0..32 * 32 * 32 {
+                let (x, y, z) = (i % 32, i / 32 % 32, i / 1024);
+                match c.get(x, y, z) {
+                    OAK_TREE_LOG => c.set(x, y, z, log),
+                    LEAVES => c.set(x, y, z, leaf),
+                    _ => {}
+                }
+            }
+        });
+        let limbs = opaque_log_quads(&m).len();
+        (limbs, all_wood(&m).len() - limbs)
+    };
+    let plain = wood_of(LEAVES, SNAG_LOG);
+    assert_eq!(plain.1, 0, "a snag has no row in `habit.rs`");
+    for (leaf, log) in [(PINE_LEAVES, PINE_LOG), (REDWOOD_NEEDLES, REDWOOD_LOG)] {
+        assert_eq!(wood_of(leaf, log).1, 0, "a conifer's needles hide its twigs, so it has none");
+    }
+    for (leaf, log) in [(LEAVES, OAK_TREE_LOG), (BIRCH_LEAVES, BIRCH_LOG), (CHERRY_BLOSSOM, CHERRY_LOG)] {
+        let (limbs, twigs) = wood_of(leaf, log);
+        assert!(limbs * 5 > plain.0 * 6, "log {log}: curved limbs take more quads ({limbs} to {})", plain.0);
+        // Twigs go to the cutout list, which the host draws only near the camera: two a log, four 3-sided stretches
+        // each, from the six limb logs and the trunk's thin top.
+        assert!(twigs > 6 * 24 && twigs % 24 == 0, "log {log}: {twigs}");
+        assert_eq!(wood_of(AIR, log).1, 0, "bare wood throws none");
+    }
+}
+
+/// The distant wood of a chunk: `MeshOutput::shaped_far` without its leaf cards.
+fn far_wood(out: &MeshOutput) -> Vec<([[u32; 3]; 4], u32)> {
+    quads_slice(&out.shaped_far).into_iter().filter(|q| q.1 != 0).collect()
+}
+
+#[test]
+fn distant_wood_of_every_species_holds_together_with_a_fraction_of_the_quads() {
+    use crate::math::IVec3;
+    use crate::worldgen::{grow, height_of, KINDS};
+    for kind in 0..KINDS.len() {
+        for seed in [1u32, 17, 42, 99, 2026] {
+            // One tree in the middle of a chunk column, meshed chunk by chunk.
+            let mut cols: [Chunk; 2] = [Chunk::uniform(AIR), Chunk::uniform(AIR)];
+            for i in 0..32 * 32 * 4 {
+                cols[0].set(i % 32, i / 1024, i / 32 % 32, STONE);
+            }
+            let h = height_of(kind, seed.wrapping_mul(0x9E37_79B1));
+            grow(kind, IVec3::new(16, 3, 16), h, seed, crate::worldgen::WORLDGEN_VERSION, |p, b, _| {
+                if (0..32).contains(&p.x) && (0..32).contains(&p.z) && (4..64).contains(&p.y) {
+                    cols[(p.y / 32) as usize].set(p.x as usize, (p.y % 32) as usize, p.z as usize, b);
+                }
+            });
+            let air = Chunk::uniform(AIR);
+            let (mut wood, mut near) = (Vec::new(), 0);
+            for cy in 0..2 {
+                let mut refs = [&air; 27];
+                refs[neighbor_index(0, 0, 0)] = &cols[cy];
+                refs[neighbor_index(0, if cy == 0 { 1 } else { -1 }, 0)] = &cols[1 - cy];
+                let mut mesher = Mesher::new();
+                mesher.set_origin([0, cy as i32 * 32, 0]);
+                let m = mesher.mesh(&refs, &DAYLIGHT, None);
+                near += opaque_log_quads(&m).len();
+                let up = |p: [u32; 3]| [p[0], p[1] + cy as u32 * 3200, p[2]];
+                wood.extend(far_wood(&m).into_iter().map(|(q, k)| (q.map(up), k)));
+            }
+            let tag = format!("species {kind} seed {seed}");
+            // Oaks and birches a quarter to a third; a crooked cherry, a fork at every other log, about half.
+            let share = if kind <= 3 { 40 } else { 60 };
+            assert!(wood.len() * 100 < near * share, "{tag}: {} quads for {near} near ones", wood.len());
+            assert!(wood.iter().all(|q| q.1 < 4), "{tag}: a living tree shows no cut");
+            // Each end of a stretch is a point, stands on the ground, or lies in or on another stretch.
+            let all = stretches(&wood);
+            assert_eq!(all.iter().map(|s| s.1).sum::<usize>(), wood.len(), "{tag}: every quad is part of a whole ring");
+            for (i, (ends, _)) in all.iter().enumerate() {
+                for &(p, r) in ends {
+                    let held = r < 0.05
+                        || p[1] < 4.05
+                        || all.iter().enumerate().any(|(j, &([(a, ra), (b, rb)], _))| {
+                            let d = super::sub(b, a);
+                            let t = (super::dot(super::sub(p, a), d) / super::dot(d, d).max(1e-6)).clamp(0.0, 1.0);
+                            let off = super::sub(p, std::array::from_fn(|k| a[k] + d[k] * t));
+                            j != i && super::dot(off, off).sqrt() < ra + (rb - ra) * t + 0.05
+                        });
+                    assert!(held, "{tag}: a stretch ends in the air at {p:?}, {r} thick");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_distant_stump_shows_its_cut_and_logs_come_last_among_the_opaque_quads() {
+    let stump = |c: &mut Chunk| {
+        c.set(5, 4, 5, STONE);
+        for y in 5..8 {
+            c.set(5, y, 5, OAK_TREE_LOG);
+        }
+    };
+    let far = far_wood(&mesh_single(stump));
+    assert_eq!(far.iter().filter(|q| q.1 == END_Y).count(), super::far::sides(0.4) / 2, "one cut, on top");
+    assert!(closed(&far_wood(&mesh_single(|c| c.set(5, 5, 5, OAK_TREE_LOG)))), "a lone log is closed");
+    // The host takes the opaque list's last quads without the rigid mark for the logs the far wood stands in for.
+    let m = mesh_single(|c| {
+        stump(c);
+        c.set(12, 5, 12, crate::block::WOOD_FENCE);
+        c.set(2, 5, 2, LOG);
+    });
+    let rigid: Vec<bool> = m.shaped[..m.shaped_opaque as usize * 12].chunks(12).map(|q| q[0] & 1 << 30 != 0).collect();
+    let first_log = rigid.iter().position(|r| !r).unwrap();
+    assert!(first_log > 0 && rigid[first_log..].iter().all(|r| !r), "blocks, then logs");
 }

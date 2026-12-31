@@ -414,8 +414,12 @@ pub const LIP: u16 = LEATHER + 1;
 pub const DENIM: u16 = LIP + 1;
 /// Power lines' skins (`factory/lines.rs`): twisted silver cable, its thread in each grid colour (`GRID_COLOURS` layers).
 pub const CABLE_FIRST: u16 = DENIM + 1;
+/// Leafy twigs, a whole one a layer, four a species in `SPECIES_*` order (`mesher/foliage/style.rs`' `twig`), for the
+/// crowns' cards (`textures/trees.rs`).
+pub const SPRIG_FIRST: u16 = CABLE_FIRST + GRID_COLOURS as u16;
+pub const SPRIG_LAST: u16 = SPRIG_FIRST + 4 * crate::mesher::SPECIES_COUNT as u16 - 1;
 /// The natural layers' and concrete's other looks (`block/looks.rs`), after every other layer.
-pub const LOOKS_FIRST: u16 = CABLE_FIRST + GRID_COLOURS as u16;
+pub const LOOKS_FIRST: u16 = SPRIG_LAST + 1;
 pub const COUNT: usize = LOOKS_FIRST as usize + super::looks::NEW_LAYERS;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.

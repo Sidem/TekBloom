@@ -63,7 +63,10 @@ impl Game {
                 let mut refs = [&air; 27];
                 refs[neighbor_index(0, 0, 0)] = &parts[i];
                 refs[neighbor_index(0, if i == 0 { 1 } else { -1 }, 0)] = &parts[1 - i];
-                let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
+                // Scattered by world cell, as it stood: it falls in the shape it had.
+                let mut mesher = Mesher::new();
+                mesher.set_origin([base.x, base.y + 32 * i as i32, base.z]);
+                let m = mesher.mesh(&refs, &DAYLIGHT, None);
                 if m.shaped.is_empty() {
                     continue;
                 }

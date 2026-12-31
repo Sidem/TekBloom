@@ -9,6 +9,7 @@ grey) and `pack.json` (layer table). The six looks (`looks.py`) ship apart, loss
 """
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,13 @@ SLICE_ROWS = 127 * 128
 # The looks are never set beside their own original texel for texel, so they go lossy: q92 keeps them within a few
 # levels of the painting (32-42 dB) at about a quarter of the lossless size.
 LOOKS_QUALITY = 92
+# Layers are painted this many at a time.
+WORKERS = 6
+ENTRIES = registry.LAYERS + looks.LAYERS
+
+
+def paint(i):
+    return grade.finish(ENTRIES[i], ENTRIES[i].make())
 
 
 def show(tile, cutout):
@@ -50,10 +58,10 @@ def main():
     want = set(sys.argv[1:])
     OUT.mkdir(parents=True, exist_ok=True)
     cells, tiles, extra = [], [], []
-    for e in registry.LAYERS + looks.LAYERS:
-        if want and e.name not in want:
-            continue
-        tile = grade.finish(e, e.make())
+    chosen = [i for i, e in enumerate(ENTRIES) if not want or e.name in want]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        painted = list(pool.map(paint, chosen, chunksize=4))
+    for e, tile in zip((ENTRIES[i] for i in chosen), painted):
         (extra if e.layer >= looks.FIRST else tiles).append(tile)
         Image.fromarray(tile[..., :4], "RGBA").save(OUT / f"{e.layer:03d}_{e.name}.png")
         img = show(tile, e.cutout)

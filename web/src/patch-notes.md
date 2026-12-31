@@ -4,6 +4,13 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-31 · v0.31.0 · More natural trees
+- Trees look a lot more like real ones now. Before, their branches ended in thick spikes and the leaves were round clumps around them. Now the limbs bend and get thinner toward their ends, and every leaf sits on a twig that grows out of a branch.
+- Each kind of tree has its own twigs: pines have long needles, redwoods short ones in flat sprays, cherries carry their blossoms in bunches, baobab leaves are shaped like a hand, and palms have whole fronds.
+- Oaks, birches, cherries and baobabs show their twigs when they're bare, e.g. in winter.
+- Trees of all kinds are drawn with simpler branches when they're far away, so a forest should cost your graphics card about as much as before.
+- Only the look changed. Trees stand where they stood in your world and give the same wood.
+
 ## 2026-12-30 · v0.30.1 · One tutorial room at a time
 - The next lesson starts when you walk into its room. Before, its instructions appeared as soon as you finished the last room, while you were still standing in the old one. Until you walk in, the card tells you to go through the gate, and the open gate is outlined.
 - When the tutorial wants you to take something from the hotbar, its key now hops above the slot. Before, the slot got an orange ring that looked almost the same as the selected slot, so it was easy to think you already had it in hand.

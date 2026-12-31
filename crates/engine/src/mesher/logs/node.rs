@@ -9,16 +9,14 @@
 use rustc_hash::FxHashMap;
 
 use super::super::tree_grid::TreeGrid;
+use super::girth::thickness;
+use super::habit::habit;
+use super::limbs::wander;
 use super::pillar::{pillar, pillar_joins, pillar_node};
-use crate::block::{
-    is_leaves, is_log, BlockId, ACACIA_LOG, BAMBOO, BAOBAB_LOG, BIRCH_LOG, CHERRY_LOG, EUCALYPTUS_LOG, OPAQUE,
-    PALM_LOG, PINE_LOG, REDWOOD_LOG, SNAG_LOG,
-};
+use crate::block::{is_leaves, is_log, BlockId, BAMBOO, OPAQUE, PALM_LOG};
 
 /// A node's radius per log in a square trunk: 2×2 is this much, 3×3 half again.
 const SQUARE_RADIUS: f32 = 0.47;
-/// The load (logs above and around, `thickness`) at which a log is as thick as its species' trunk.
-const LOAD_FULL: f32 = 5.0;
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -53,21 +51,6 @@ impl Node {
     }
 }
 
-/// A species' thinnest twig and its trunk's radius, in blocks.
-pub fn radii(b: BlockId) -> (f32, f32) {
-    match b {
-        BIRCH_LOG => (0.09, 0.3),
-        SNAG_LOG => (0.12, 0.35),
-        BAMBOO => (0.13, 0.13),
-        PALM_LOG => (0.25, 0.35),
-        EUCALYPTUS_LOG => (0.09, 0.36),
-        CHERRY_LOG | ACACIA_LOG => (0.09, 0.38),
-        PINE_LOG => (0.08, 0.36),
-        REDWOOD_LOG | BAOBAB_LOG => (0.1, 0.42),
-        _ => (0.1, 0.4),
-    }
-}
-
 /// The nodes of one chunk's drawing by log cell, each worked out once.
 #[derive(Default)]
 pub struct Nodes(FxHashMap<[i32; 3], Node>);
@@ -97,8 +80,10 @@ fn node_of(g: &TreeGrid, c: [i32; 3]) -> Node {
             trunk: true,
         };
     }
-    let centre = std::array::from_fn(|k| c[k] as f32 + 0.5 + bend(g, c)[k]);
     let (radius, leafy, trunk) = thickness(g, c, block);
+    let bent = bend(g, c);
+    let stray = habit(block).filter(|_| leafy && !trunk).map_or([0.0; 3], |hb| wander(&hb, g.world(c)));
+    let centre = std::array::from_fn(|k| c[k] as f32 + 0.5 + bent[k] + stray[k]);
     Node { corner: c, width: 1, centre, radius, block, leafy, trunk }
 }
 
@@ -154,7 +139,7 @@ pub fn joins(g: &TreeGrid, n: &Node, nodes: &mut Nodes, out: &mut Vec<Node>) {
     }
 }
 
-fn log(g: &TreeGrid, c: [i32; 3]) -> bool {
+pub(super) fn log(g: &TreeGrid, c: [i32; 3]) -> bool {
     let b = g.at(c[0], c[1], c[2]);
     is_log(b) && !pillar(b)
 }
@@ -178,7 +163,7 @@ fn has_outward_branch(g: &TreeGrid, c: [i32; 3], skip: [i32; 3]) -> bool {
 
 /// Whether `a` and `a + d` form a skeleton edge: direct neighbours, minus ladder rungs and D-handles between branches.
 /// Symmetric (`linked(g, a, d) == linked(g, a + d, -d)`), so neighbouring chunks always agree across their border.
-fn linked(g: &TreeGrid, a: [i32; 3], d: [i32; 3]) -> bool {
+pub(super) fn linked(g: &TreeGrid, a: [i32; 3], d: [i32; 3]) -> bool {
     if !direct(g, a, d) {
         return false;
     }
@@ -278,7 +263,7 @@ fn square(g: &TreeGrid, c: [i32; 3]) -> Option<([i32; 3], i32)> {
 
 /// Whether `c` belongs to a vertical trunk column (a square trunk, a branchless stem like palm/bamboo, standing on
 /// solid ground, or part of a vertical stack of at least 3 logs) rather than a lateral branch or stepping elbow.
-fn is_trunk_col(g: &TreeGrid, c: [i32; 3]) -> bool {
+pub(super) fn is_trunk_col(g: &TreeGrid, c: [i32; 3]) -> bool {
     let b = g.at(c[0], c[1], c[2]);
     if !log(g, c) {
         return false;
@@ -304,7 +289,7 @@ fn is_trunk_col(g: &TreeGrid, c: [i32; 3]) -> bool {
 }
 
 /// Whether `c` sits near leaves (a living tree rather than bare/cut wood or a dead snag).
-fn is_leafy(g: &TreeGrid, c: [i32; 3]) -> bool {
+pub(super) fn is_leafy(g: &TreeGrid, c: [i32; 3]) -> bool {
     for dy in -1..=4 {
         for dz in -3..=3 {
             for dx in -3..=3 {
@@ -331,70 +316,4 @@ fn trunk_d2(g: &TreeGrid, c: [i32; 3]) -> u32 {
         }
     }
     best
-}
-
-/// A single log's `(radius, leafy, trunk)`: a trunk tapers upward with the wood load above it; any non-trunk branch
-/// (including rising branch elbows) tapers smoothly outward from the nearest trunk column to its species' twig.
-/// Wood with no leaves near (bare low trunk, dead tree, player-built logs) keeps its full thickness.
-fn thickness(g: &TreeGrid, c: [i32; 3], b: BlockId) -> (f32, bool, bool) {
-    let (tip, base) = radii(b);
-    let trunk = is_trunk_col(g, c);
-    let leafy = is_leafy(g, c);
-    if !leafy {
-        return (base, false, trunk);
-    }
-    if !trunk {
-        let mut r = limb(g, c, tip, base);
-        // Free living twig tips stay slender so they never look like thick wooden spears.
-        let mut degree = 0;
-        for i in 0..27 {
-            let d = [i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1];
-            if d != [0; 3] && log(g, [c[0] + d[0], c[1] + d[1], c[2] + d[2]]) && linked(g, c, d) {
-                degree += 1;
-                if degree > 1 {
-                    break;
-                }
-            }
-        }
-        if degree <= 1 {
-            r = r.min(tip + (base * LIMB_SHARE - tip) * 0.25);
-        }
-        return (r, true, false);
-    }
-    let mut load = 0.0;
-    for dy in 0..=4 {
-        for dz in -2..=2i32 {
-            for dx in -2..=2i32 {
-                if log(g, [c[0] + dx, c[1] + dy, c[2] + dz]) {
-                    load += 1.0 / (1 + dx.abs() + dz.abs()) as f32;
-                }
-            }
-        }
-    }
-    (tip + (base - tip) * (load / LOAD_FULL).min(1.0), true, true)
-}
-
-/// How far out a limb thins to a twig, and its thickness where it leaves the trunk as a share of the trunk's.
-const LIMB_REACH: f32 = 4.0;
-const LIMB_SHARE: f32 = 0.52;
-
-/// A limb log's radius, smoothly tapering by Euclidean horizontal distance from the nearest true trunk column.
-fn limb(g: &TreeGrid, c: [i32; 3], tip: f32, base: f32) -> f32 {
-    let mut best_d2 = f32::MAX;
-    for dy in -2..=2 {
-        for dz in -4..=4i32 {
-            for dx in -4..=4i32 {
-                let d2 = (dx * dx + dz * dz) as f32;
-                if d2 < best_d2 && is_trunk_col(g, [c[0] + dx, c[1] + dy, c[2] + dz]) {
-                    best_d2 = d2;
-                }
-            }
-        }
-    }
-    if best_d2 == f32::MAX {
-        return tip;
-    }
-    let dist = (best_d2.sqrt() - 1.0).max(0.0);
-    let t = (dist / LIMB_REACH).min(1.0);
-    tip + (base * LIMB_SHARE - tip) * (1.0 - t)
 }

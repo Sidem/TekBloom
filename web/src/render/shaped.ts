@@ -1,5 +1,6 @@
 // Branches, leaf cards and ground cover: the chunk meshes' "shaped" list (engine `mesher/shaped.rs` says how a vertex
-// is packed: three u32, position, normal, light and texture together). On upload, cutout quads are partitioned once into
+// is packed: three u32, position, normal, light and texture together). A distant chunk's plain wood goes before the opaque
+// quads, whose last ones are the logs it stands in for, so near and far wood are one run each. On upload, cutout quads are partitioned once into
 // contiguous sub-slices (rigid blocks, near leaves evergreen + 8 drop-hash bins, ground cover, flowers, litter, tufts,
 // and far-LOD leaves evergreen + 8 drop-hash bins), so terrain.ts and shadows.ts skip hidden tufts, dormant flowers,
 // inactive litter, bare winter crowns and distant ground cover and swap near/far canopies with zero remeshing (GFX-LEAF).
@@ -16,16 +17,21 @@ const farCounts = new Uint32Array(8);
 const nearPos = new Uint32Array(8);
 const farPos = new Uint32Array(8);
 
-/** A chunk's shaped list on the GPU: opaque quads, partitioned cutout + far leaf slices, then translucent. */
+/** A chunk's shaped list on the GPU: far wood, opaque quads, partitioned cutout + far leaf slices, then translucent. */
 export interface ShapedPart {
   vao: WebGLVertexArrayObject;
   vbo: WebGLBuffer | null; // null when backed by a `ShapedPool` page
   slot: QuadSlot | null;
   capacity: number;
+  /** Plain wood for a distant chunk (engine `mesher/logs/far.rs`), first in the part, and the logs at the end of `opaque` it replaces. */
+  farWood: number;
+  wood: number;
   opaque: number;
   cutout: number;
   translucent: number;
   translucentFirst: number;
+  /** Twigs (engine `mesher/logs/limbs.rs`), right after the opaque quads: wood shown only near the camera. */
+  twigs: number;
   rigidFirst: number; rigid: number;
   nearFirst: number; nearEvg: number; nearDecidMask: number; nearBins: Uint32Array;
   coverFirst: number; cover: number;
@@ -37,12 +43,16 @@ export interface ShapedPart {
 
 const dropBin = (w0: number, w1: number) => (((((w0 >>> 30) << 4) | ((w1 >>> 15) & 15)) * 45 + 13) & 63) >>> 3;
 
+const kindOf = (w0: number) => (w0 >>> 24) & 7;
+/** Whether an opaque quad is a log's, not smoothed ground or a shaped block (both marked rigid). */
+const isWood = (w0: number) => (w0 & (1 << 30)) === 0;
+
 function copyQuad(dst: Uint32Array, dq: number, src: Uint32Array, sq: number): void {
   const di = dq * 12, si = sq * 12;
   for (let k = 0; k < 12; k++) dst[di + k] = src[si + k];
 }
 
-/** Uploads `words` (plus optional `farWords` far-LOD leaf cards) into `part` (in `pool` when provided, else standalone); null when empty. */
+/** Uploads `words` (plus optional `farWords`: far-LOD wood, then leaf cards) into `part` (in `pool` when provided, else standalone); null when empty. */
 export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null, quadIndex: WebGLBuffer,
   words: Uint32Array, opaque: number, cutout: number, translucent = 0,
   farWords?: Uint32Array, seasonMask?: Uint32Array, pool?: ShapedPool): ShapedPart | null {
@@ -68,8 +78,8 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
       gl.bindVertexArray(null);
     }
     part = {
-      vao, vbo, slot, capacity: 0, opaque: 0, cutout: 0, translucent: 0, translucentFirst: 0,
-      rigidFirst: 0, rigid: 0, nearFirst: 0, nearEvg: 0, nearDecidMask: 0, nearBins: new Uint32Array(9),
+      vao, vbo, slot, capacity: 0, farWood: 0, wood: 0, opaque: 0, cutout: 0, translucent: 0, translucentFirst: 0,
+      twigs: 0, rigidFirst: 0, rigid: 0, nearFirst: 0, nearEvg: 0, nearDecidMask: 0, nearBins: new Uint32Array(9),
       coverFirst: 0, cover: 0, flowersFirst: 0, flowers: 0, litterFirst: 0, litter: 0, litterMask: 0,
       tuftsFirst: 0, tufts: 0, farFirst: 0, farEvg: 0, farDecidMask: 0, farBins: new Uint32Array(9),
     };
@@ -78,22 +88,28 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
     part.slot = pool.alloc(totalQuads);
     part.vao = pool.pages[part.slot.page].vao;
   }
-  const base = part.slot ? part.slot.start : 0;
+  let farWood = 0, wood = 0;
+  while (farWood < farCount && kindOf(farWords![farWood * 12]) !== 0) farWood++;
+  while (wood < opaque && isWood(words[(opaque - 1 - wood) * 12])) wood++;
+  const base = (part.slot ? part.slot.start : 0) + farWood;
   let uploadData: Uint32Array;
   if (cutout === 0 && farCount === 0) {
     uploadData = words;
     part.rigidFirst = part.nearFirst = part.coverFirst = part.flowersFirst = part.litterFirst = part.tuftsFirst = part.farFirst = base + opaque;
-    part.rigid = part.nearEvg = part.nearDecidMask = part.cover = part.flowers = part.litter = part.litterMask = part.tufts = part.farEvg = part.farDecidMask = 0;
+    part.twigs = part.rigid = part.nearEvg = part.nearDecidMask = part.cover = part.flowers = part.litter = part.litterMask = part.tufts = part.farEvg = part.farDecidMask = 0;
     part.nearBins.fill(0);
     part.farBins.fill(0);
     part.translucentFirst = base + opaque;
   } else {
     const need = totalQuads * 12;
     if (scratch.length < need) scratch = new Uint32Array(Math.max(need, scratch.length * 2, 4096));
-    if (opaque > 0) scratch.set(words.subarray(0, opaque * 12), 0);
+    // Quads are placed in `out`, which starts at the opaque ones, past the far wood.
+    const out = scratch.subarray(farWood * 12);
+    if (farWood > 0) scratch.set(farWords!.subarray(0, farWood * 12), 0);
+    if (opaque > 0) out.set(words.subarray(0, opaque * 12), 0);
     nearCounts.fill(0);
     farCounts.fill(0);
-    let nRigid = 0, nNearEvg = 0, nearDecidMask = 0, nCover = 0, nFlowers = 0, nLitter = 0, litterMask = 0, nTufts = 0;
+    let nTwigs = 0, nRigid = 0, nNearEvg = 0, nearDecidMask = 0, nCover = 0, nFlowers = 0, nLitter = 0, litterMask = 0, nTufts = 0;
     let nFarEvg = 0, farDecidMask = 0;
     const roleOf = (li: number) => (seasonMask && li < 2048 ? (seasonMask[li >>> 4] >>> ((li & 15) * 2)) & 3 : 0);
 
@@ -111,12 +127,14 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
         if (role === 1) nTufts++;
         else if (role === 3) nFlowers++;
         else nCover++;
+      } else if (kind <= 3) {
+        nTwigs++;
       } else {
         nRigid++;
       }
     }
     if (farWords) {
-      for (let q = 0; q < farCount; q++) {
+      for (let q = farWood; q < farCount; q++) {
         const i = q * 12;
         const w0 = farWords[i], w1 = farWords[i + 1], w2 = farWords[i + 2];
         const sp = Math.min((w2 >>> 27) & 15, 9);
@@ -125,9 +143,10 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
       }
     }
 
-    // Partition order: tufts | litter | flowers | cover | nearEvg | nearBins[0..8] | rigid | farEvg | farBins[0..8].
+    // Partition order: twigs | tufts | litter | flowers | cover | nearEvg | nearBins[0..8] | rigid | farEvg | farBins[0..8].
     // Keeps far chunks (rigid + far) as 1 contiguous draw and near chunks (cover/flowers/litter + near + rigid) as 1 draw.
-    let pTufts = opaque;
+    let pTwigs = opaque;
+    let pTufts = pTwigs + nTwigs;
     let pLitter = pTufts + nTufts;
     let pFlowers = pLitter + nLitter;
     let pCover = pFlowers + nFlowers;
@@ -141,6 +160,7 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
     part.farBins[0] = 0;
     for (let b = 0; b < 8; b++) { farPos[b] = cur; cur += farCounts[b]; part.farBins[b + 1] = cur - (pFarEvg + nFarEvg); }
 
+    part.twigs = nTwigs;
     part.tuftsFirst = base + pTufts; part.tufts = nTufts;
     part.litterFirst = base + pLitter; part.litter = nLitter; part.litterMask = litterMask;
     part.flowersFirst = base + pFlowers; part.flowers = nFlowers;
@@ -163,21 +183,23 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
       } else if (kind === 7 && (w0 & (1 << 30)) === 0) {
         const role = roleOf((w2 >>> 16) & 2047);
         dq = role === 1 ? pTufts++ : role === 3 ? pFlowers++ : pCover++;
+      } else if (kind <= 3) {
+        dq = pTwigs++;
       } else {
         dq = pRigid++;
       }
-      copyQuad(scratch, dq, words, sq);
+      copyQuad(out, dq, words, sq);
     }
     if (farWords) {
-      for (let q = 0; q < farCount; q++) {
+      for (let q = farWood; q < farCount; q++) {
         const i = q * 12;
         const w0 = farWords[i], w1 = farWords[i + 1], w2 = farWords[i + 2];
         const sp = Math.min((w2 >>> 27) & 15, 9);
         const dq = (EVERGREEN_MASK & (1 << sp)) !== 0 ? pFarEvg++ : farPos[dropBin(w0, w1)]++;
-        copyQuad(scratch, dq, farWords, q);
+        copyQuad(out, dq, farWords, q);
       }
     }
-    if (translucent > 0) scratch.set(words.subarray((opaque + cutout) * 12, (opaque + cutout + translucent) * 12), cur * 12);
+    if (translucent > 0) out.set(words.subarray((opaque + cutout) * 12, (opaque + cutout + translucent) * 12), cur * 12);
     uploadData = scratch.subarray(0, need);
   }
 
@@ -192,6 +214,8 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, uploadData);
     }
   }
+  part.farWood = farWood;
+  part.wood = wood;
   part.opaque = opaque;
   part.cutout = cutout;
   part.translucent = translucent;
@@ -302,7 +326,8 @@ void main() {
   vec3 rel0 = offset + p;
   float dist2 = dot(rel0, rel0);
   if (kind == 0u) {
-    // A leaf card: its corner, which part of the texture, and the blocks the texture spans (engine foliage.rs).
+    // A leaf card: a whole twig on a crown (engine foliage.rs), or fallen leaves (cover.rs: which part of the texture,
+    // and the blocks it spans).
     uint b = (w1 >> 12u) & 4095u;
     vec2 corner = vec2(float(b & 1u), float((b >> 1u) & 3u) * 0.5);
     uint part = (b >> 3u) & 15u;
@@ -318,7 +343,12 @@ void main() {
       hidden = true;
     } else if (!isLitter && cover < 0.999 && u_seasonGround[2].x > 0.01) {
       float age = clamp((cover - cardHash) / 0.22, 0.0, 1.0);
-      v_bud = mix(1.0, mix(0.42, 1.0, age), u_seasonGround[2].x);
+      // A twig others grow on is out before them, or they would hang in the air.
+      v_bud = mix(1.0, mix((b & 128u) != 0u ? 0.88 : 0.42, 1.0, age), u_seasonGround[2].x);
+    }
+    if (!isLitter) {
+      v_card = corner + 2.0; // told apart in CARD_MASK
+      uv = (corner - vec2(0.5, 1.0)) / v_bud + vec2(0.5, 1.0); // a budding twig is small, its stalk in place
     }
 #ifndef DEPTH_ONLY
     v_leafMeta = sp | (isLitter ? 16u : 0u) | 32u;
@@ -330,16 +360,13 @@ void main() {
       vec3 wp = worldOrigin + p;
       vec2 wdir = u_wind.xy;
       vec2 wperp = vec2(-wdir.y, wdir.x);
-      float flex = SPECIES_FLEX[sp];
+      // None where it leaves the wood. What moves a joint depends on its place only, so twigs that meet there stay met.
+      float wAmp = u_wind.z * SPECIES_FLEX[sp] * windFade * float(b >> 8u) / 12.0;
       float gust = sin(dot(wp.xz, wdir) * 0.16 - u_wind.w * 0.65 + wp.y * 0.07) * 0.65
-                 + sin(dot(wp.xz, wdir * 0.6 + wperp * 0.8) * 0.31 - u_wind.w * 1.15 + cardHash * 4.5) * 0.35;
-      float flutter = sin(u_wind.w * 2.9 + cardHash * 6.28318 + dot(wp, vec3(0.7, 0.4, 0.5))) * (0.35 + 0.65 * corner.y);
-      float wAmp = u_wind.z * flex * windFade;
-      vec2 swayXZ = wdir * (0.14 * wAmp * (0.45 + 0.55 * gust))
-                  + wperp * (0.045 * wAmp * gust + 0.028 * wAmp * flutter);
-      float swayY = (0.022 * wAmp * flutter - 0.03 * wAmp * max(0.0, gust)) * (0.4 + 0.6 * corner.x);
-      p.xz += swayXZ;
-      p.y += swayY;
+                 + sin(dot(wp.xz, wdir * 0.6 + wperp * 0.8) * 0.31 - u_wind.w * 1.15) * 0.35;
+      float flutter = sin(u_wind.w * 2.9 + cardHash * 6.28318 + dot(wp, vec3(0.7, 0.4, 0.5))) * (1.0 - corner.y);
+      p.xz += wdir * (0.14 * wAmp * (0.45 + 0.55 * gust)) + wperp * (0.045 * wAmp * gust + 0.028 * wAmp * flutter);
+      p.y += 0.022 * wAmp * flutter - 0.03 * wAmp * max(0.0, gust);
     }
   } else if (kind >= 1u && kind <= 3u) {
     uint a = kind - 1u;

@@ -51,7 +51,7 @@ mod tree_grid;
 mod water;
 pub use cover::{bears_cover, Cover};
 use face_layer::face_layer;
-pub use foliage::{pack_foliage, pack_ground, season_layers};
+pub use foliage::{pack_foliage, pack_ground, season_layers, SPECIES_COUNT};
 pub use quad::MeshOutput;
 use quad::{
     corner, corner_rgb, emit_quad, grow, CORNER_BITS, KEY_CUTOUT, KEY_FLAG, KEY_LAYER, KEY_LIQUID, KEY_TRANSLUCENT,
@@ -223,8 +223,9 @@ impl Mesher {
                 && self.pad.iter().any(|&b| is_log(b) || is_leaves(b));
             if trees {
                 self.trees.fill(n);
-                logs::mesh_logs(&self.trees, &self.pad, light, &mut self.shaped);
-                foliage::mesh_leaves(&self.trees, light, self.origin, &mut self.shaped);
+                self.trees.origin = self.origin;
+                let wood = logs::mesh_logs(&self.trees, &self.pad, light, &mut self.shaped);
+                foliage::mesh_leaves(&self.trees, wood, light, self.origin, &mut self.shaped);
             }
         }
         let count = self.opaque.len() + self.cutout.len() + self.liquid.len() + self.translucent.len();
@@ -252,7 +253,7 @@ impl Mesher {
             shaped_opaque: shaped_quads(&self.shaped.opaque),
             shaped_cutout: shaped_quads(&self.shaped.cutout),
             shaped_translucent: shaped_quads(&self.shaped.translucent),
-            shaped_far: self.shaped.leaves_far.clone(),
+            shaped_far: self.shaped.far.clone(),
         }
     }
 

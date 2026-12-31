@@ -18,7 +18,7 @@ import * as S from './shaders';
 import { shapedVert } from './shaped';
 import { CASCADES, setSunLight, SHADOW_DEPTH_FRAG, SHADOW_UNIT } from './shadow-glsl';
 import type { Sky } from './sky';
-import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
+import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_FAR, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
 
 type Vec3 = readonly [number, number, number];
 type Fog = { color: [number, number, number]; range: [number, number] };
@@ -176,7 +176,7 @@ export class ShadowPass {
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.5, 2);
     const at = i === 0 ? { ...look, viewProj: c.mat } : { ...look, viewProj: c.mat, wind: NO_WIND };
-    const draws: Draws[] = [OPAQUE, SHAPED_OPAQUE, CUTOUT, SHAPED_CUTOUT];
+    const draws: Draws[] = [OPAQUE, i < 2 ? SHAPED_OPAQUE : SHAPED_FAR, CUTOUT, SHAPED_CUTOUT];
     const cubePages = this.chunks.cubePool.pages.length;
     const shapedPages = this.chunks.shapedPool.pages.length;
     let calls = 0;

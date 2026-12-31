@@ -6,7 +6,7 @@
 // and concrete, by one of six looks turned in place on every block face (`turnUv` in turn-glsl.ts), which keeps greedy
 // quads merged. `WATER` is the translucent liquid variant (render/water.ts); its GLSL lives in water-glsl.ts.
 import { RELIEF_GLSL } from './depth-map';
-import { SHADOW_GLSL } from './shadow-glsl';
+import { CARD_MASK, SHADOW_GLSL } from './shadow-glsl';
 import { TURN_GLSL } from './turn-glsl';
 import { WATER_FRAG, WATER_FRAG_DECL, WATER_VERT, WATER_VERT_DECL } from './water-glsl';
 
@@ -325,12 +325,7 @@ flat in uint v_leafMeta;
 in float v_leafHash;
 in float v_bud;
 uniform vec4 u_seasonFoliage[30];
-float cardMask() {
-  if (v_card.x < 0.0) return 1.0;
-  vec2 d = (v_card * 2.0 - 1.0) / max(v_bud, 0.35);
-  return 1.0 - smoothstep(0.8, 1.0, dot(d, d));
-}
-#endif
+${CARD_MASK}#endif
 #ifdef WATER
 ${WATER_FRAG_DECL}
 #endif
@@ -370,7 +365,11 @@ ${WATER_FRAG}
   }
 #endif
 #ifdef SHAPED
-  c.a *= cardMask();
+  c.a *= cardMask(uvl.xy);
+  if (v_card.x > 1.5) { // a flat twig seen along its card would smear into streaks: it thins out instead
+    vec3 cr = cross(dFdx(v_rel), dFdy(v_rel));
+    c.a *= smoothstep(0.06, 0.32, abs(dot(cr, v_rel)) / max(length(cr) * length(v_rel), 1e-9));
+  }
 #endif
 #ifdef CUTOUT
   if (c.a < 0.5) discard;

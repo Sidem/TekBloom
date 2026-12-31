@@ -2,7 +2,7 @@
 //! A ring's points come from its axis alone (`basis`, the same whichever way the stretch runs), so two stretches that
 //! share a ring share its points exactly. To change how round thick wood is: `detail`.
 
-use super::super::shaped::{pack, Shaped, Vert, KIND_END, KIND_SIDE};
+use super::super::shaped::{pack, List, Shaped, Vert, KIND_END, KIND_SIDE};
 
 /// The most sides a ring has; thinner wood takes every second or third of them (`detail`).
 pub const MAX_SIDES: usize = 24;
@@ -11,7 +11,7 @@ const S15: f32 = 0.258_819;
 const C30: f32 = 0.866_025_4;
 const C45: f32 = std::f32::consts::FRAC_1_SQRT_2;
 /// (cos, sin) a 24th of a turn apart: a table, not `sin_cos` per vertex.
-const TURN: [(f32, f32); MAX_SIDES] = [
+pub(super) const TURN: [(f32, f32); MAX_SIDES] = [
     (1.0, 0.0),
     (C15, S15),
     (C30, 0.5),
@@ -61,6 +61,9 @@ pub struct Ring {
     pub occlusion: u32,
     pub side_layer: u16,
     pub end_layer: u16,
+    /// Where it is drawn: `Cutout` for twigs (the host draws that list's log sides only near the camera, with the full
+    /// leaves), `Far` for a distant chunk's plain wood.
+    pub list: List,
 }
 
 impl Ring {
@@ -114,7 +117,7 @@ impl Ring {
         }
         let [low, high] = &ring;
         for i in 0..sides {
-            out.packed(false, [low[i], low[i + 1], high[i + 1], high[i]], self.side_layer);
+            out.put(self.list, [low[i], low[i + 1], high[i + 1], high[i]], self.side_layer);
         }
     }
 
@@ -184,7 +187,7 @@ impl Ring {
         } else {
             (&mid_ring, mid_sides, &join_ring, join_sides)
         };
-        stitch(low, n_lo, high, n_hi, self.side_layer, out);
+        self.stitch(low, n_lo, high, n_hi, out);
     }
 
     /// A flat cut at `p` facing `facing` (a unit vector), `r` blocks across: end grain.
@@ -202,36 +205,36 @@ impl Ring {
         fan[sides] = self.vert(p, [0.0; 3], facing, 0.0, KIND_END + a as u32);
         for i in (0..sides).step_by(2) {
             let [c, r0, r1, r2] = [fan[sides], fan[i], fan[i + 1], fan[(i + 2) % sides]];
-            out.packed(false, if outward { [c, r0, r1, r2] } else { [c, r2, r1, r0] }, self.end_layer);
+            out.put(self.list, if outward { [c, r0, r1, r2] } else { [c, r2, r1, r0] }, self.end_layer);
         }
     }
 
-    fn vert(&self, p: [f32; 3], delta: [f32; 3], normal: [f32; 3], u: f32, kind: u32) -> [u32; 3] {
+    pub(super) fn vert(&self, p: [f32; 3], delta: [f32; 3], normal: [f32; 3], u: f32, kind: u32) -> [u32; 3] {
         let cell = p.map(|v| v.floor() as i32);
         let off = std::array::from_fn(|j| (p[j] - cell[j] as f32) + delta[j]);
         pack(&Vert { cell, off, normal, u, kind, occlusion: self.occlusion, light: self.light, layer: 0 })
     }
-}
 
-/// Connects two closed rings of `n_lo` and `n_hi` vertices watertightly (degenerate-quad triangles when side counts
-/// differ, regular quads when equal).
-fn stitch(low: &[[u32; 3]], n_lo: usize, high: &[[u32; 3]], n_hi: usize, layer: u16, out: &mut Shaped) {
-    if n_lo >= n_hi {
-        for i in 0..n_lo {
-            let (j0, j1) = (i * n_hi / n_lo, (i + 1) * n_hi / n_lo);
-            out.packed(false, [low[i], low[i + 1], high[j1], high[j0]], layer);
-        }
-    } else {
-        for j in 0..n_hi {
-            let (i0, i1) = (j * n_lo / n_hi, (j + 1) * n_lo / n_hi);
-            out.packed(false, [low[i0], low[i1], high[j + 1], high[j]], layer);
+    /// Connects two closed rings of `n_lo` and `n_hi` vertices watertightly (degenerate-quad triangles when side counts
+    /// differ, regular quads when equal).
+    pub(super) fn stitch(&self, low: &[[u32; 3]], n_lo: usize, high: &[[u32; 3]], n_hi: usize, out: &mut Shaped) {
+        if n_lo >= n_hi {
+            for i in 0..n_lo {
+                let (j0, j1) = (i * n_hi / n_lo, (i + 1) * n_hi / n_lo);
+                out.put(self.list, [low[i], low[i + 1], high[j1], high[j0]], self.side_layer);
+            }
+        } else {
+            for j in 0..n_hi {
+                let (i0, i1) = (j * n_lo / n_hi, (j + 1) * n_lo / n_hi);
+                out.put(self.list, [low[i0], low[i1], high[j + 1], high[j]], self.side_layer);
+            }
         }
     }
 }
 
 /// For a direction: its main axis (0 x, 1 y, 2 z), the direction turned to point along that axis' positive side, and
 /// two unit vectors across it with `e1 × e2` along it. The same for a direction and its opposite.
-fn basis(d: [f32; 3]) -> (usize, [f32; 3], [f32; 3], [f32; 3]) {
+pub(super) fn basis(d: [f32; 3]) -> (usize, [f32; 3], [f32; 3], [f32; 3]) {
     let a = if d[0].abs() >= d[1].abs() && d[0].abs() >= d[2].abs() {
         0
     } else if d[1].abs() >= d[2].abs() {

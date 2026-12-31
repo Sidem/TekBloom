@@ -37,6 +37,15 @@ pub fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
     }
 }
 
+/// A leafy twig alone on its tile: a stalk from the bottom edge into a round tuft.
+pub fn sprig(x: i32, y: i32) -> [u8; 4] {
+    if (x - 8).pow(2) + (y - 6).pow(2) <= 36 {
+        leaves_in(&BAOBAB, 550, x, y, 4)
+    } else {
+        [92, 70, 48, if x == 8 && y > 6 { 255 } else { 0 }]
+    }
+}
+
 /// Bark of plates split by dark furrows running up the trunk (pine, acacia).
 fn plates(base: [u8; 3], furrow: [u8; 3], seed: u32, x: i32, y: i32) -> [u8; 4] {
     if smooth(seed, x * 3, y / 2, 4) < 0.3 {

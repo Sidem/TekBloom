@@ -21,8 +21,21 @@ export interface ChunkMesh {
   translucent: number;
   shaped: ShapedPart | null;
   dist: number;
-  /** Hysteresis flag for GFX-LEAF near/far canopy selection (terrain.ts). */
-  farLeaves: boolean;
+  /** Its trees are drawn as from afar: plain wood, no twigs, fewer leaf cards (`chooseTrees`, GFX-LEAF). */
+  farTrees: boolean;
+}
+
+/** Trees are drawn in full everywhere within 48 blocks; 2 blocks more before they turn plain keep the ring from flickering. */
+const NEAR_TREES_D2 = 48 * 48;
+const FAR_TREES_D2 = 50 * 50;
+
+/** Squared distance from (ex, ey, ez) to the closest point of chunk `m`'s 32³ box. */
+export function chunkMinDist2(m: ChunkMesh, ex: number, ey: number, ez: number): number {
+  const ox = m.x * CHUNK, oy = m.y * CHUNK, oz = m.z * CHUNK;
+  const dx = ex < ox ? ox - ex : ex > ox + CHUNK ? ex - (ox + CHUNK) : 0;
+  const dy = ey < oy ? oy - ey : ey > oy + CHUNK ? ey - (oy + CHUNK) : 0;
+  const dz = ez < oz ? oz - ez : ez > oz + CHUNK ? ez - (oz + CHUNK) : 0;
+  return dx * dx + dy * dy + dz * dz;
 }
 
 export const chunkKey = (x: number, y: number, z: number) => ((x + 1048576) * 2097152 + (z + 1048576)) * 16 + y;
@@ -49,7 +62,7 @@ export class ChunkMeshes {
 
   /**
    * Creates or replaces a chunk mesh. `verts` and `shaped` may be views into wasm memory; they are consumed immediately.
-   * Quads come opaque, then cutout, then liquid, then translucent. `shapedFar` holds the far-LOD leaf cards.
+   * Quads come opaque, then cutout, then liquid, then translucent. `shapedFar` holds the far-LOD trees.
    */
   upsert(x: number, y: number, z: number, verts: Uint32Array, opaque: number, cutout: number, liquid: number,
     translucent: number, shaped: Uint32Array, shapedOpaque: number, shapedCutout: number, shapedTranslucent: number,
@@ -65,7 +78,7 @@ export class ChunkMeshes {
     }
     const gl = this.gl;
     if (!mesh) {
-      mesh = { x, y, z, vao: null, cubeSlot: null, opaque: 0, cutout: 0, liquid: 0, translucent: 0, shaped: null, dist: 0, farLeaves: false };
+      mesh = { x, y, z, vao: null, cubeSlot: null, opaque: 0, cutout: 0, liquid: 0, translucent: 0, shaped: null, dist: 0, farTrees: false };
       this.all.set(key, mesh);
     }
     if (total === 0) {
@@ -85,6 +98,16 @@ export class ChunkMeshes {
   remove(x: number, y: number, z: number): void {
     const key = chunkKey(x, y, z), mesh = this.all.get(key);
     if (mesh) this.delete(key, mesh);
+  }
+
+  /** Chooses each chunk's near or far trees for a camera at `eye`; once a frame, before the shadow and main passes. */
+  chooseTrees(eye: readonly [number, number, number]): void {
+    for (const m of this.all.values()) {
+      if (!m.shaped) continue;
+      const d2 = chunkMinDist2(m, eye[0], eye[1], eye[2]);
+      if (d2 <= NEAR_TREES_D2) m.farTrees = false;
+      else if (d2 >= FAR_TREES_D2) m.farTrees = true;
+    }
   }
 
   /** Fills `out` with the meshes inside `planes` (camera-relative to `eye`), nearest first. */

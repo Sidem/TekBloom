@@ -3,7 +3,8 @@
 //! beside each other or beside a tree stand as separate pillars. Tree wood ignores pillars (`node.rs` `log`), and a
 //! pillar on the ground has no root flare (`logs.rs`). Which blocks are placed logs: `block::is_placed_log`.
 
-use super::node::{radii, Node, Nodes};
+use super::girth::radii;
+use super::node::{Node, Nodes};
 use crate::block::{is_placed_log, is_placed_species_log, tree_log_of, BlockId};
 use crate::mesher::tree_grid::TreeGrid;
 
