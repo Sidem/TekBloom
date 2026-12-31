@@ -31,6 +31,7 @@ pub mod footprint;
 mod forecast;
 mod generator;
 pub mod grid_colour;
+mod guide_queries;
 mod hitbox;
 mod joined;
 mod lab;

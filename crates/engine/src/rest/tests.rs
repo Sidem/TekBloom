@@ -3,6 +3,7 @@
 use super::*;
 use crate::action::Action;
 use crate::item::BED_ITEM;
+use crate::math::Vec3;
 use crate::sim::tests::SEED;
 use crate::Game;
 
@@ -428,4 +429,27 @@ fn home_rest_shelter_refill_safety_stop_and_wake_targets() {
     }
     assert_eq!(s.rest_speed(), 1, "fast rest stopped cleanly at Dawn");
     let _ = (AIR, START);
+}
+
+#[test]
+fn a_bed_by_day_says_why_nothing_happens() {
+    let mut g = Game::new(SEED, 2);
+    crate::tests::run_until_ready(&mut g);
+    let at = g.body().pos.floor() + IVec3::new(2, 0, 0);
+    assert!(g.sim.put_bed(A, at, 0) && !crate::daytime::is_dark(g.sim.cal()));
+    let click = |g: &mut Game| {
+        let d = Vec3::new(f64::from(at.x) + 0.5, f64::from(at.y) + 0.3, f64::from(at.z) + 0.5) - g.body().eye();
+        let body = g.body_mut();
+        (body.yaw, body.pitch) = (f64::atan2(d.x, -d.z), f64::atan2(d.y, d.x.hypot(d.z)));
+        g.set_using(true);
+        g.update(1.0 / 60.0);
+        g.set_using(false);
+        g.update(1.0 / 60.0);
+    };
+    click(&mut g);
+    assert_eq!(g.target.map(|h| h.id), Some(BED), "it looks at the bed");
+    assert!(g.take_line_notice().contains("dark"));
+    g.sim.tick = night_tick();
+    click(&mut g);
+    assert!(g.take_line_notice().is_empty() && g.rest_hands.lying_cell().is_some(), "at night it takes the player");
 }

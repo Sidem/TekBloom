@@ -243,3 +243,48 @@ fn a_camera_far_outside_the_world_reads_empty_surroundings() {
         assert_eq!((r[FRESH], r[TREES], r[DIN]), (0.0, 0.0, 0.0), "nothing near to hear from y {y}");
     }
 }
+
+/// The scene's stone, dug in the order the card marks it, leaves a way out at every step; dug straight down it doesn't.
+#[test]
+fn the_marked_stone_is_dug_in_steps_and_a_pit_is_a_hole() {
+    for seed in [2, 7, 1337, 2024] {
+        let mut g = Game::new_normal(seed, 3);
+        run_until_ready(&mut g);
+        let o = g.sim.opening.unwrap();
+        let mut dug: Vec<IVec3> = Vec::new();
+        while let Some(at) = o.pit_stone(&g.sim.world) {
+            g.sim.world.set_block_anywhere(at, crate::block::AIR);
+            dug.push(at);
+            let feet = *dug.iter().min_by_key(|c| c.y).unwrap();
+            stand(&mut g, feet);
+            assert!(dug.len() > 12 || !g.in_a_hole(), "seed {seed}: stuck after {} stones", dug.len());
+        }
+        assert_eq!(dug.len(), 18, "seed {seed}");
+        // All of it gone, three deep and more than one wide: no jump leads out, and the tip says so.
+        stand(&mut g, *dug.iter().min_by_key(|c| c.y).unwrap());
+        assert!(g.in_a_hole() && !g.shaft_rescue_tip().is_empty(), "seed {seed}");
+    }
+}
+
+#[test]
+fn a_step_a_ladder_or_open_ground_is_no_hole() {
+    let mut g = world();
+    let floor = g.body().pos.floor();
+    stand(&mut g, floor);
+    assert!(!g.in_a_hole(), "on the ground");
+    // A shaft two deep under open sky.
+    let deep = floor - IVec3::new(0, 2, 0);
+    for y in [1, 2] {
+        g.sim.world.set_block_anywhere(floor - IVec3::new(0, y, 0), crate::block::AIR);
+    }
+    stand(&mut g, deep);
+    assert!(g.in_a_hole(), "two deep");
+    g.sim.world.set_block_anywhere(deep, crate::block::STONE);
+    stand(&mut g, deep + IVec3::new(0, 1, 0));
+    assert!(!g.in_a_hole(), "one deep is a jump");
+}
+
+fn stand(g: &mut Game, feet: IVec3) {
+    g.teleport(f64::from(feet.x) + 0.5, f64::from(feet.y), f64::from(feet.z) + 0.5);
+    g.body_mut().on_ground = true;
+}

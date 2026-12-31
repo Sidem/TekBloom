@@ -158,12 +158,6 @@ impl Factory {
         self.miners.iter().find(|m| m.out.count(coal) > 0).map(|m| m.pos)
     }
 
-    /// Position of a miner on iron ore that currently holds iron ore in its output buffer.
-    pub fn iron_miner_with_ore(&self) -> Option<IVec3> {
-        let iron = ItemId::block(IRON_ORE);
-        self.miners.iter().find(|m| m.ore == iron && m.out.count(iron) > 0).map(|m| m.pos)
-    }
-
     /// Position of a placed electric miner whose output buffer is full and has no belt or box taking ore away.
     pub fn backed_up_electric_miner(&self) -> Option<IVec3> {
         self.miners.iter().find(|m| !m.is_coal() && m.outs.is_empty() && m.out.total() >= 32).map(|m| m.pos)

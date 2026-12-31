@@ -8,7 +8,7 @@ import './leave-prompt.css';
 import type { Game } from '../wasm/engine.js';
 import { exportAll, exportWorld } from '../save/export';
 import { holdsClosing, loadAskBeforeClosing, saveAskBeforeClosing } from '../save/leave-guard';
-import { message, type Session } from '../save/session';
+import { isLeaving, message, type Session } from '../save/session';
 import type { WorldStore } from '../save/store';
 import { button, h } from './dom';
 
@@ -61,7 +61,7 @@ export class LeavePrompt {
     document.body.append(this.dialog);
 
     window.addEventListener('beforeunload', (e) => {
-      if (!holdsClosing(this.enabled, this.game.play_seconds(), this.covered)) return;
+      if (isLeaving() || !holdsClosing(this.enabled, this.game.play_seconds(), this.covered)) return;
       e.preventDefault();
       e.returnValue = '';
       this.status.textContent = '';

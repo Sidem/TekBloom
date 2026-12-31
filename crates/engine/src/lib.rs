@@ -367,6 +367,8 @@ pub struct Game {
     tracked_quest: Option<usize>,
     /// The panel the host shows over the world (`guide_target.rs`); never saved.
     open_panel: Option<guide_target::OpenPanel>,
+    /// The player looked at where more furnaces and boxes are crafted (`guide_target.rs`); never saved.
+    kit_seen: bool,
     /// What the tutorial watches the hands and screens for (`tutorial/facts.rs`); never saved.
     lesson_watch: tutorial::Watch,
     /// Which town buildings stand complete (`town_preview.rs`); never saved.
@@ -516,6 +518,7 @@ impl Game {
             copper_patch: Default::default(),
             tracked_quest: None,
             open_panel: None,
+            kit_seen: false,
             lesson_watch: Default::default(),
             standing: Default::default(),
             file_pins: Vec::new(),

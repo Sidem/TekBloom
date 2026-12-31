@@ -390,7 +390,8 @@ impl Inventory {
         self.version += 1;
     }
 
-    /// Shift-click: moves a stack between the hotbar and the backpack.
+    /// Shift-click: moves a stack between the hotbar and the backpack. Into a full hotbar it trades places with the slot in
+    /// hand (the last one with empty hands), so the click always does what it says.
     pub fn quick_move(&mut self, slot: usize) {
         let capacity = self.capacity();
         if slot >= capacity || self.slots[slot].is_empty() {
@@ -401,8 +402,27 @@ impl Inventory {
         let left = add_to_slots(&mut self.slots[target], s.item, s.count);
         if left > 0 {
             self.slots[slot] = Stack { item: s.item, count: left };
+            if slot >= HOTBAR_SLOTS && self.slots[..HOTBAR_SLOTS].iter().all(|h| h.item != s.item) {
+                self.slots.swap(slot, if self.selected < HOTBAR_SLOTS { self.selected } else { HOTBAR_SLOTS - 1 });
+            }
         }
         self.version += 1;
+    }
+
+    /// Brings `item` from the backpack to the hotbar: an empty slot, else the rightmost that is not in hand and holds none
+    /// of `keep`, whose stack goes to the backpack. Nothing when the hotbar has the item or no slot to give.
+    pub fn bring_to_hotbar(&mut self, item: ItemId, keep: &[ItemId]) {
+        let held = |s: &Stack| !s.is_empty() && s.item == item;
+        if self.slots[..HOTBAR_SLOTS].iter().any(held) {
+            return;
+        }
+        let Some(from) = self.open().iter().position(held) else { return };
+        let gives = |i: &usize| *i != self.selected && !keep.contains(&self.slots[*i].item);
+        let to = (0..HOTBAR_SLOTS).find(|&i| self.slots[i].is_empty()).or_else(|| (0..HOTBAR_SLOTS).rev().find(gives));
+        if let Some(to) = to {
+            self.slots.swap(from, to);
+            self.version += 1;
+        }
     }
 
     /// Shift-right-click: moves every stack of the item in `slot` between the hotbar and the backpack.

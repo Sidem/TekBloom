@@ -26,10 +26,11 @@ use crate::opening::{miners_on, Opening, Progress};
 use crate::recipes::RECIPES;
 use crate::research::{ids, is_deed, Ring, TechState, BELT_DEED_TARGET, TECHS};
 use crate::wood;
+use crate::world::World;
 
-use super::defs::{b, QUESTS};
-use super::guide::quest_guidance;
-pub use super::guide::{guide_craft_for_quest, quest_goal_for};
+use super::defs::{b, FIRST_GRID_CRAFT_ID, FIRST_GRID_GATHER_ID, QUESTS};
+pub use super::guide::guide_craft_for_quest;
+use super::guide::quest_next;
 use super::{
     eval_pipeline, ObjectiveSnap, PartSpec, PipeEval, PipelineSnap, PipelineSpec, QuestSnap, Quests, TargetSpec,
     FLAG_SLEPT, FLAG_TORCH_OFFHAND, FLAG_TORCH_PLACED,
@@ -50,13 +51,19 @@ pub struct EvalContext<'a> {
     /// It is dark outside, and the player is in bed.
     pub dark: bool,
     pub lying: bool,
+    /// The hand holds something no wire can be pulled with.
+    pub hands_full: bool,
+    /// What the player's craft queue will hand out.
+    pub crafting: Vec<ItemId>,
+    /// For the stone left in the opening's pit; None where no words are asked for.
+    pub world: Option<&'a World>,
     /// The factory's stock, counted on first use; start with `Default::default()`.
     pub stock: OnceCell<Stock>,
 }
 
 impl EvalContext<'_> {
     /// How many of `item` the factory holds outside fuel slots.
-    fn remote(&self, item: ItemId) -> u32 {
+    pub(super) fn remote(&self, item: ItemId) -> u32 {
         self.stock.get_or_init(|| self.factory.count_stock()).count(item)
     }
 }
@@ -350,8 +357,8 @@ fn eval_body(id: usize, ctx: &EvalContext<'_>, bars: bool) -> (Vec<PipelineSnap>
         7 => (
             vec![],
             vec![
-                flag("Belt coal fuel into a Stone Furnace", f.coal_line_reaches_smelter(open_smelter), b(COAL_ORE)),
-                flag("Feed ore by belt into a Stone Furnace", f.ore_line_reaches_smelter(open_smelter), b(SMELTER)),
+                flag("Belt coal fuel into a Smelter", f.coal_line_reaches_smelter(open_smelter), b(COAL_ORE)),
+                flag("Feed ore by belt into a Smelter", f.ore_line_reaches_smelter(open_smelter), b(SMELTER)),
                 flag("Take smelted ingots away by belt or box", f.smelter_has_output(open_smelter), b(STORAGE)),
             ],
         ),
@@ -506,7 +513,9 @@ pub fn evaluate_quest(id: usize, ctx: &EvalContext<'_>) -> Option<QuestSnap> {
             o.cur = o.target;
         }
     }
-    let (next_action, context_hint) = quest_guidance(id, ctx, &pipelines, &objectives, done);
+    // Building the grid shows no material bars, but its words need to know what is still missing.
+    let grid = (id == FIRST_GRID_CRAFT_ID && !done).then(|| eval_body(FIRST_GRID_GATHER_ID, ctx, true).0);
+    let next = quest_next(id, ctx, grid.as_ref().unwrap_or(&pipelines), &objectives, done);
     Some(QuestSnap {
         id,
         chapter: def.chapter,
@@ -514,8 +523,11 @@ pub fn evaluate_quest(id: usize, ctx: &EvalContext<'_>) -> Option<QuestSnap> {
         title: def.title,
         subtitle: def.subtitle,
         blurb: def.blurb,
-        next_action,
-        context_hint,
+        next_action: next.act,
+        context_hint: next.hint,
+        goal: next.goal,
+        hold: next.hold,
+        put: next.put,
         done,
         unlocks: def.unlocks,
         pipelines,

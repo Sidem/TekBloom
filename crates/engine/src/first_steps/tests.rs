@@ -1,6 +1,7 @@
 use crate::action::Action;
-use crate::block::{AIR, COAL_MINER, COPPER_ORE};
+use crate::block::{AIR, COAL_MINER, COPPER_ORE, STONE};
 use crate::hints::GO_ELECTRIC;
+use crate::item::{IRON_INGOT, IRON_PLATE, IRON_ROD};
 use crate::math::IVec3;
 use crate::minimap::{MARK_FIELDS, MARK_GOAL};
 use crate::opening::{Progress, PROMPT_COPPER};
@@ -24,7 +25,19 @@ fn go_electric_sends_the_player_to_the_copper_patch_until_a_miner_digs_it() {
 
     let text = g.hint_text(GO_ELECTRIC as u32);
     assert!(text.contains("Burner Miner") && text.contains("It lies about"), "names the miner and the way: {text}");
+    // The quest card's own step has the marker; the line's boxes hold iron to fetch until they are empty.
+    let o = g.sim.opening.unwrap();
+    for at in [o.source, o.out] {
+        g.sim.factory.take_contents(at, |_, n| n);
+    }
+    g.give(IRON_INGOT.0, 22);
+    g.run_ticks(1);
     assert_eq!(g.hint_marker().get(3), Some(&(PROMPT_COPPER as f32)), "the Copper prompt floats over it");
+    assert!(g.guide_craft().is_empty(), "nothing glows that the pack can't pay for");
+    g.give(IRON_PLATE.0, 4);
+    g.give(IRON_ROD.0, 3);
+    g.give(STONE, 8);
+    g.run_ticks(1);
     assert_eq!(g.guide_craft(), [COAL_MINER], "none held: the build menu points at one");
 
     // The maps flag it, in the world map's marks.
@@ -43,9 +56,10 @@ fn go_electric_sends_the_player_to_the_copper_patch_until_a_miner_digs_it() {
     g.run_ticks(1);
     assert_eq!(g.copper_goal(), None);
     assert!(!g.hint_text(GO_ELECTRIC as u32).contains("It lies about"));
-    assert!(g.hint_marker().is_empty());
-    g.minimap_redraw();
-    assert_eq!(g.minimap.goal, None, "the flag comes down");
+    let miner = patch + IVec3::new(0, 1, 0);
+    assert_ne!(g.guide_goal().map(|goal| goal.0), Some(patch), "the flag leaves the patch");
+    let f = &g.sim.factory;
+    assert!(f.coal_miners().any(|m| m.pos == miner && !m.burns), "for the miner, which needs coal");
 }
 
 #[test]

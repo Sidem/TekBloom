@@ -1,118 +1,117 @@
-//! Live single-line next action, contextual hint, map destination, and build-menu recipe highlight for any quest
-//! (`quests/`). Keeps HUD, minimap/world map, and Home resume card pointing at the exact same next action.
+//! What the player should do next for any quest (`quests/`): one `Next` with the words, the place and the thing to take in
+//! hand, so the HUD card, floating prompt, minimap/world map and Home resume card point at the same action. Also which
+//! recipe the build menu makes glow. The first electric grid's steps are in `grid_guide.rs`.
+//!
+//! Invariants: read-only; words and place are always decided together. Markup in the words: `*highlight*`, `[key]`.
+//! To extend: an arm in `quest_next` for a new quest id.
 
 use crate::block::{
-    BlockId, BED, COAL_ORE, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LOG, MINER, PLANKS, POLE, QUARRY, SMELTER, TORCH,
+    BlockId, BED, COAL_ORE, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LOG, MINER, PLANKS, POLE, QUARRY, SMELTER, STORAGE,
+    TORCH,
 };
 use crate::factory::Kind;
+use crate::inventory::{HOTBAR_SLOTS, NO_SLOT};
 use crate::item::{self, ItemId, RED_PACK, SCANNER, STICK};
 use crate::math::IVec3;
-use crate::opening::miners_on;
+use crate::opening::{PROMPT_BED, PROMPT_COAL, PROMPT_COPPER, PROMPT_IRON, PROMPT_OPEN};
 
 use super::defs::{BED_QUEST_ID, FIRST_GRID_CRAFT_ID, FIRST_GRID_GATHER_ID, TORCH_QUEST_ID};
 use super::eval::{can_craft_item, EvalContext};
-use super::{ObjectiveSnap, PipelineSnap};
+use super::{grid_guide, ObjectiveSnap, PipelineSnap};
 
-/// Where the map and floating marker should point for quest `id`: `(world_cell, marker_ore_or_block)`.
-pub fn quest_goal_for(id: usize, ctx: &EvalContext<'_>, pipes: &[PipelineSnap]) -> Option<(IVec3, BlockId)> {
-    let f = ctx.factory;
-    let o = ctx.opening;
-    // 1. If a smelter has ore waiting with no fuel, point to coal stock (or smelter if carrying coal).
-    if id == FIRST_GRID_GATHER_ID {
-        if let Some(sm) = f.smelter_needing_fuel() {
-            if ctx.inv.count(COAL_ORE.into()) > 0 {
-                return Some((sm, SMELTER));
-            }
-            if let Some(coal_src) = f.coal_stock_pos() {
-                return Some((coal_src, COAL_ORE));
-            }
-            return Some((sm, SMELTER));
-        }
-        // 2. When all materials are ready globally but a limiting input sits in a remote box/smelter/miner, mark it!
-        let all_ready = !pipes.is_empty() && pipes.iter().all(|p| p.ready_to_craft() >= p.goal);
-        if all_ready {
-            if let Some(p) = pipes.iter().find(|p| p.remote_ready > 0 && p.remote_pos.is_some()) {
-                if let Some(pos) = p.remote_pos {
-                    let mark = if p.raw_item == ItemId::block(COPPER_ORE) {
-                        COPPER_ORE
-                    } else if p.raw_item == ItemId::block(IRON_ORE) {
-                        IRON_ORE
-                    } else {
-                        SMELTER
-                    };
-                    return Some((pos, mark));
-                }
-            }
-        }
-        // 3. If iron still needed and iron miner has ore waiting, point to iron miner!
-        if pipes.first().is_some_and(|p| p.total() < p.goal) {
-            if let Some(im) = f.iron_miner_with_ore() {
-                return Some((im, IRON_ORE));
-            }
-        }
-        // 4. If copper still needed and no miner is digging copper yet, point to starter copper patch!
-        if pipes.get(1).is_some_and(|p| p.total() < p.goal)
-            && miners_on(f, COPPER_ORE).is_none()
-            && !f.has_electric_miner_on(COPPER_ORE)
-        {
-            if let Some(cu) = ctx.copper_patch {
-                return Some((cu, COPPER_ORE));
-            }
-        }
-    }
-    match id {
-        FIRST_GRID_GATHER_ID => None,
-        FIRST_GRID_CRAFT_ID => {
-            if f.count(Kind::Generator) == 0 {
-                // Point to copper patch as recommended first powered site if ready to place.
-                if ctx.inv.count(GENERATOR.into()) > 0 || ctx.inv.count(MINER.into()) > 0 {
-                    return ctx.copper_patch.map(|c| (c, COPPER_ORE));
-                }
-            }
-            if let Some(sel) = ctx.selected_pole {
-                if let Some((pos, _)) = f.unwired_power_machine_near(sel) {
-                    return Some((pos, GENERATOR));
-                }
-            }
-            if !f.any_electric_miner_powered() {
-                if let Some(cu) = ctx.copper_patch {
-                    return Some((cu, COPPER_ORE));
-                }
-            }
-            None
-        }
-        4 => o.and_then(|o| o.coal).map(|p| (p, COAL_ORE)),
-        5 => o.and_then(|o| o.iron).map(|p| (p, IRON_ORE)),
-        6 => ctx.copper_patch.map(|p| (p, COPPER_ORE)),
-        BED_QUEST_ID => o.and_then(|o| o.hut).map(|h| (h.bunk, BED)),
-        _ => {
-            // For any other pipeline quest whose materials are all ready globally, mark the limiting remote container.
-            let all_ready = !pipes.is_empty() && pipes.iter().all(|p| p.ready_to_craft() >= p.goal);
-            all_ready.then(|| pipes.iter().find_map(|p| p.remote_pos.map(|pos| (pos, SMELTER)))).flatten()
-        }
+/// How near a place the player is asked to take the thing for it in hand; farther off they are still walking.
+const HAND_RANGE: i32 = 12;
+/// This near the bed they are told to wait for the dark, not to follow the lights.
+const BED_RANGE: i32 = 6;
+
+/// Where a quest sends the player.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Goal {
+    pub at: IVec3,
+    /// The ore or block there, for the map's flag and the card's bearing.
+    pub block: BlockId,
+    /// What floats over it (`opening::PROMPT_*`; `PROMPT_NONE` when there is nothing to press).
+    pub prompt: u8,
+}
+
+impl Goal {
+    pub(super) fn open(at: IVec3, block: BlockId) -> Goal {
+        Goal { at, block, prompt: PROMPT_OPEN }
     }
 }
 
+/// The next action of a quest.
+#[derive(Default)]
+pub(super) struct Next {
+    pub act: String,
+    pub hint: String,
+    pub goal: Option<Goal>,
+    /// What to take in hand before anything else; `ItemId::NONE` for empty hands.
+    pub hold: Option<ItemId>,
+    /// What to put into the machine at `goal`.
+    pub put: Option<ItemId>,
+}
+
+impl Next {
+    pub(super) fn new(act: &str) -> Next {
+        Next { act: act.to_string(), ..Next::default() }
+    }
+
+    pub(super) fn at(act: &str, goal: Goal) -> Next {
+        Next { goal: Some(goal), ..Next::new(act) }
+    }
+}
+
+/// "Take it in hand" for `item`, when it is in the pack but not held and `goal` is near (or nowhere in particular).
+pub(super) fn take_in_hand(ctx: &EvalContext<'_>, item: ItemId, goal: Option<Goal>) -> Option<Next> {
+    if goal.is_some_and(|g| far(ctx, g.at) > HAND_RANGE) {
+        return None;
+    }
+    let inv = ctx.inv;
+    if inv.selected != NO_SLOT && inv.selected_stack().count > 0 && inv.selected_stack().item == item {
+        return None;
+    }
+    let slot = inv.open().iter().position(|s| s.count > 0 && s.item == item)?;
+    let name = item::name(item);
+    let act = if slot < HOTBAR_SLOTS {
+        format!("*Take it in hand:* press [{}] to select the *{name}*", slot + 1)
+    } else {
+        format!("*Your {name} is in the backpack:* press [E] to open it")
+    };
+    Some(Next { act, goal, hold: Some(item), ..Next::default() })
+}
+
+/// How far the player is from `at` over the ground, in blocks.
+fn far(ctx: &EvalContext<'_>, at: IVec3) -> i32 {
+    let d = at - ctx.player_pos;
+    d.x.abs().max(d.z.abs())
+}
+
+pub(super) fn being_made(item: ItemId) -> Next {
+    Next::new(&format!("*Being made:* your *{}* is ready in a moment", item::name(item)))
+}
+
+/// To the box or miner that holds coal, with `words` for why.
+pub(super) fn coal_from_box(ctx: &EvalContext<'_>, words: &str) -> Next {
+    let coal = ctx.factory.coal_stock_pos();
+    Next { goal: coal.map(|at| Goal::open(at, STORAGE)), ..Next::new(words) }
+}
+
 /// Which item the Build menu (`[E]`) should glow for quest `id` (extending the opening's glowing-tab guidance to
-/// the first generator, poles, and Miner Mk1).
+/// the first generator, poles, and Miner Mk1). Nothing that is being made already.
 pub fn guide_craft_for_quest(id: usize, ctx: &EvalContext<'_>) -> Option<ItemId> {
     let f = ctx.factory;
     let inv = ctx.inv;
+    let lacks = |item: ItemId| inv.count(item) == 0 && !ctx.crafting.contains(&item);
     match id {
         FIRST_GRID_GATHER_ID | FIRST_GRID_CRAFT_ID => {
-            let need_gen = f.count(Kind::Generator) == 0 && inv.count(GENERATOR.into()) == 0;
-            let need_pole = f.count(Kind::Pole) == 0 && inv.count(POLE.into()) == 0;
-            let need_miner = f.electric_miners() == 0 && inv.count(MINER.into()) == 0;
-            if need_gen && can_craft_item(ctx, GENERATOR.into()) {
-                return Some(GENERATOR.into());
-            }
-            if need_pole && can_craft_item(ctx, POLE.into()) {
-                return Some(POLE.into());
-            }
-            if need_miner && can_craft_item(ctx, MINER.into()) {
-                return Some(MINER.into());
-            }
-            None
+            let wanted = [
+                (GENERATOR, f.count(Kind::Generator) == 0),
+                (POLE, f.count(Kind::Pole) == 0),
+                (MINER, f.electric_miners() == 0),
+            ];
+            let mut items = wanted.into_iter().filter(|w| w.1).map(|w| ItemId::block(w.0));
+            items.find(|&item| lacks(item) && can_craft_item(ctx, item))
         }
         10 if f.count(Kind::Lab) == 0 && inv.count(LAB.into()) == 0 && can_craft_item(ctx, LAB.into()) => {
             Some(LAB.into())
@@ -122,221 +121,120 @@ pub fn guide_craft_for_quest(id: usize, ctx: &EvalContext<'_>) -> Option<ItemId>
         15 if f.count(Kind::Quarry) == 0 && inv.count(QUARRY.into()) == 0 && can_craft_item(ctx, QUARRY.into()) => {
             Some(QUARRY.into())
         }
-        TORCH_QUEST_ID if inv.count(TORCH.into()) == 0 && can_craft_item(ctx, TORCH.into()) => Some(TORCH.into()),
+        TORCH_QUEST_ID if lacks(TORCH.into()) && can_craft_item(ctx, TORCH.into()) => Some(TORCH.into()),
         _ => None,
     }
 }
 
-/// Computes `(next_action, context_hint)` for quest `id` so the HUD, resume card, and Journal give one clear action.
-pub fn quest_guidance(
+/// The next action of quest `id`. `pipes` are its own materials, or for `FIRST_GRID_CRAFT_ID` those it is built from.
+pub(super) fn quest_next(
     id: usize,
     ctx: &EvalContext<'_>,
     pipes: &[PipelineSnap],
     objs: &[ObjectiveSnap],
     done: bool,
-) -> (String, String) {
+) -> Next {
     if done {
-        return ("Completed".to_string(), String::new());
+        return Next::new("Completed");
     }
-    let f = ctx.factory;
-    let inv = ctx.inv;
-    let mut hint = String::new();
-    if f.backed_up_electric_miner().is_some() {
-        hint = "Your electric miner's output is filling up — set a box or belt beside it.".to_string();
+    let mut next = match id {
+        FIRST_GRID_GATHER_ID => grid_guide::gather(ctx, pipes),
+        FIRST_GRID_CRAFT_ID => grid_guide::build(ctx, pipes),
+        4..=6 => electric_miner(id, ctx),
+        TORCH_QUEST_ID => torch(ctx, objs),
+        BED_QUEST_ID => return bed(ctx),
+        _ => other(pipes, objs),
+    };
+    if next.hint.is_empty() && id != TORCH_QUEST_ID && ctx.factory.backed_up_electric_miner().is_some() {
+        next.hint = "Your electric miner's output is filling up — set a box or belt beside it.".to_string();
     }
+    next
+}
 
-    match id {
-        FIRST_GRID_GATHER_ID => {
-            // 1. Out-of-fuel smelter with ore waiting.
-            if f.smelter_needing_fuel().is_some() {
-                let act = if inv.count(COAL_ORE.into()) > 0 {
-                    "Refuel the smelter with coal so your ore keeps smelting".to_string()
-                } else {
-                    "Smelter is out of fuel — grab coal from your coal box to relight it".to_string()
-                };
-                return (act, hint);
-            }
-            // 2. Iron missing & iron miner has ore waiting -> "Bring iron home".
-            if let Some(p_iron) = pipes.first() {
-                if p_iron.total() < p_iron.goal && f.iron_miner_with_ore().is_some() {
-                    return (
-                        "Take iron ore from your iron miner and put it in the lit smelter".to_string(),
-                        "Watch ingots flow into the output box; press [Shift+H] for full counts.".to_string(),
-                    );
-                }
-            }
-            // 3. When all materials are ready globally but a limiting input is remote, point to that container!
-            let all_ready = !pipes.is_empty() && pipes.iter().all(|p| p.ready_to_craft() >= p.goal);
-            if all_ready {
-                if let Some(p) = pipes.iter().find(|p| p.remote_ready > 0 && p.backpack_ready < p.goal) {
-                    let what = item::name(if p.ingot_item != ItemId::NONE { p.ingot_item } else { p.raw_item });
-                    let where_txt = if p.remote_label.is_empty() { "storage" } else { p.remote_label };
-                    return (format!("Collect {what} from the {where_txt}"), hint);
-                }
-            }
-            // 4. Raw ore waiting to smelt.
-            if let Some(p) = pipes.iter().find(|p| p.ingot_item != ItemId::NONE && p.raw_units > 0) {
-                return (format!("Smelt {} {} in a Stone Furnace", p.raw_units, item::name(p.raw_item)), hint);
-            }
-            // 5. Missing copper -> explain burner miner move / recovery tradeoff.
-            if let Some(p_cu) = pipes.get(1) {
-                if p_cu.total() < p_cu.goal {
-                    let miss = p_cu.goal - p_cu.total();
-                    let note = if miners_on(f, COPPER_ORE).is_none() {
-                        "Tip: move a Burner Miner to Copper (or craft a 3rd) — hand-mining wastes most of each block."
-                    } else {
-                        "Your Burner Miner on Copper is digging ore for the grid."
-                    };
-                    return (format!("Gather {miss} more Copper Ore (smelt into ingots)"), note.to_string());
-                }
-            }
-            // 6. Missing iron / stone / wood.
-            if let Some(p_iron) = pipes.first() {
-                if p_iron.total() < p_iron.goal {
-                    let miss = p_iron.goal - p_iron.total();
-                    return (format!("Mine & smelt {miss} more Iron Ore"), hint);
-                }
-            }
-            if let Some(p_stone) = pipes.get(2) {
-                if p_stone.total() < p_stone.goal {
-                    let miss = p_stone.goal - p_stone.total();
-                    return (
-                        format!("Mine {miss} Stone for the Coal Generator"),
-                        "Use the shallow stone near the line or dig a stepped trench.".to_string(),
-                    );
-                }
-            }
-            if let Some(p_wood) = pipes.get(3) {
-                if p_wood.total() < p_wood.goal {
-                    return ("Chop a tree for wood (makes sticks for 2 Power Poles)".to_string(), hint);
-                }
-            }
-            ("Materials ready in backpack — press [E] to craft your first grid".to_string(), hint)
+/// Quests 4 to 6: an electric miner on coal, iron and copper.
+fn electric_miner(id: usize, ctx: &EvalContext<'_>) -> Next {
+    let o = ctx.opening;
+    let (ore, name, prompt, patch) = match id {
+        4 => (COAL_ORE, "Coal", PROMPT_COAL, o.and_then(|o| o.coal)),
+        5 => (IRON_ORE, "Iron", PROMPT_IRON, o.and_then(|o| o.iron)),
+        _ => (COPPER_ORE, "Copper", PROMPT_COPPER, ctx.copper_patch),
+    };
+    let mut hint = String::new();
+    let act = if !ctx.factory.has_electric_miner_on(ore) {
+        if ore == COAL_ORE {
+            hint = "Move the generator, extend poles, or run a belt — full kit breakdown is in [Shift+H].".to_string();
+            "Place a Miner Mk1 on Coal (your generator uses coal)".to_string()
+        } else {
+            format!("Place a Miner Mk1 on the {name} deposit")
         }
-        FIRST_GRID_CRAFT_ID => {
-            if f.count(Kind::Generator) == 0 {
-                if inv.count(GENERATOR.into()) > 0 {
-                    return (
-                        "Place your Coal Generator near Copper (or Coal)".to_string(),
-                        "A nearby pole reaches both the generator and your first electric miner.".to_string(),
-                    );
-                }
-                if can_craft_item(ctx, GENERATOR.into()) {
-                    return ("Press [E] and craft a Coal Generator (glowing in Production)".to_string(), hint);
-                }
-                return ("Collect ingots and stone to craft a Coal Generator in [E]".to_string(), hint);
-            }
-            if !f.any_generator_fueled() {
-                return (
-                    "[Right-click] your Coal Generator and add coal ore (or logs)".to_string(),
-                    "Coal from your first mine powers 60 kW.".to_string(),
-                );
-            }
-            if f.count(Kind::Pole) == 0 {
-                if inv.count(POLE.into()) > 0 {
-                    return (
-                        "Place a Power Pole within 5 blocks of the Coal Generator".to_string(),
-                        "Placing a pole selects it automatically for wiring.".to_string(),
-                    );
-                }
-                if can_craft_item(ctx, POLE.into()) {
-                    return ("Press [E] and craft 2 Power Poles".to_string(), hint);
-                }
-                return ("Gather 1 Copper Ingot + 2 Sticks to craft 2 Power Poles in [E]".to_string(), hint);
-            }
-            if !f.any_generator_wired() {
-                if let Some(sel) = ctx.selected_pole {
-                    let used = f.slots_used(sel);
-                    let cap = f.pole_slots(sel).unwrap_or(4);
-                    return (
-                        "Aim at the Coal Generator and [Right-click] to connect".to_string(),
-                        format!("Pole already selected ({used}/{cap} wired) — no need to click the pole again."),
-                    );
-                }
-                return ("[Right-click] your Power Pole, then [Right-click] the Coal Generator".to_string(), hint);
-            }
-            if f.electric_miners() == 0 {
-                if inv.count(MINER.into()) > 0 {
-                    return (
-                        "Place your Miner Mk1 on Copper (or any ore) within 5 blocks of a pole".to_string(),
-                        "Putting your first electric miner on Copper pays for expanding the grid.".to_string(),
-                    );
-                }
-                if can_craft_item(ctx, MINER.into()) {
-                    return ("Press [E] and craft a Miner Mk1 (glowing in Production)".to_string(), hint);
-                }
-                return ("Gather 14 Iron + 3 Copper Ingots to craft a Miner Mk1 in [E]".to_string(), hint);
-            }
-            if !f.any_electric_miner_powered() {
-                if let Some(sel) = ctx.selected_pole {
-                    let used = f.slots_used(sel);
-                    let cap = f.pole_slots(sel).unwrap_or(4);
-                    return (
-                        "Aim at your Miner Mk1 and [Right-click] to connect it to power".to_string(),
-                        format!("Pole selected ({used}/{cap} wired) — draws 5 kW once connected."),
-                    );
-                }
-                return ("[Right-click] a nearby Power Pole, then [Right-click] your Miner Mk1".to_string(), hint);
-            }
-            ("First powered grid is running!".to_string(), hint)
-        }
-        4 => {
-            if !f.has_electric_miner_on(COAL_ORE) {
-                return (
-                    "Place a Miner Mk1 on Coal (your generator uses coal)".to_string(),
-                    "Move the generator, extend poles, or run a belt — full kit breakdown is in [Shift+H].".to_string(),
-                );
-            }
-            let act = if ctx.selected_pole.is_some() {
-                "Aim at your Coal Miner Mk1 and [Right-click] to wire it to power".to_string()
+    } else if ctx.selected_pole.is_some() {
+        format!("Aim at your {name} Miner Mk1 and [Right-click] to wire it to power")
+    } else {
+        format!("Extend Power Poles and connect your {name} Miner Mk1 to power")
+    };
+    Next { act, hint, goal: patch.map(|at| Goal { at, block: ore, prompt }), ..Next::default() }
+}
+
+/// The first night's torches: craft, set one down, one in the left hand.
+fn torch(ctx: &EvalContext<'_>, objs: &[ObjectiveSnap]) -> Next {
+    let inv = ctx.inv;
+    let done = |i: usize| objs.get(i).is_some_and(|o| o.done);
+    if done(0) && inv.count(TORCH.into()) > 0 {
+        return take_in_hand(ctx, TORCH.into(), None).unwrap_or_else(|| {
+            Next::new(if done(1) {
+                "Press [J] to hold the *Torch* in your left hand: it lights your way"
             } else {
-                "Extend Power Poles and connect your Coal Miner Mk1 to power".to_string()
-            };
-            (act, hint)
-        }
-        5 | 6 => {
-            let ore_name = if id == 5 { "Iron" } else { "Copper" };
-            let ore_id = if id == 5 { IRON_ORE } else { COPPER_ORE };
-            if !f.has_electric_miner_on(ore_id) {
-                return (format!("Place a Miner Mk1 on the {ore_name} deposit"), hint);
-            }
-            let act = if ctx.selected_pole.is_some() {
-                format!("Aim at your {ore_name} Miner Mk1 and [Right-click] to connect it")
-            } else {
-                format!("Connect your {ore_name} Miner Mk1 to a powered Power Pole")
-            };
-            (act, hint)
-        }
-        TORCH_QUEST_ID if !objs.first().is_some_and(|o| o.done) => {
-            if can_craft_item(ctx, TORCH.into()) {
-                return ("Press [E] and craft *Torches* (glowing)".to_string(), String::new());
-            }
-            let wood = inv.count(STICK) + inv.count_like(PLANKS.into()) + inv.count_like(LOG.into());
-            if wood == 0 {
-                return (
-                    "Chop a tree: hit the *target* on its trunk, it falls twice as fast".to_string(),
-                    "Wood makes sticks; a stick and coal make 4 torches.".to_string(),
-                );
-            }
-            ("Take a piece of *Coal* from your coal box".to_string(), "A stick and coal make 4 torches.".to_string())
-        }
-        BED_QUEST_ID => {
-            let act = match (ctx.lying, ctx.dark) {
-                (true, _) => "*Look up* until it is morning",
-                (false, true) => "Follow the lights to the *bed* and [Right-click] it",
-                (false, false) => "The sun goes down: follow the lights to the *bed*",
-            };
-            (act.to_string(), String::new())
-        }
-        _ => {
-            // Default: first incomplete objective (or remote collection prompt if pipeline requires collecting).
-            if let Some(p) = pipes.iter().find(|p| p.remote_ready > 0 && p.backpack_ready < p.goal) {
-                let what = item::name(if p.ingot_item != ItemId::NONE { p.ingot_item } else { p.raw_item });
-                let where_txt = if p.remote_label.is_empty() { "storage" } else { p.remote_label };
-                return (format!("Collect {what} from the {where_txt}"), hint);
-            }
-            let act = objs.iter().find(|o| !o.done).map_or_else(|| "Completed".to_string(), |o| o.label.to_string());
-            (act, hint)
-        }
+                "Place a *Torch* on the ground or a wall: [Right-click]"
+            })
+        });
     }
+    if ctx.crafting.contains(&TORCH.into()) {
+        return being_made(TORCH.into());
+    }
+    if can_craft_item(ctx, TORCH.into()) {
+        return Next::new("Press [E] and craft *Torches* (glowing)");
+    }
+    let wood = inv.count(STICK) + inv.count_like(PLANKS.into()) + inv.count_like(LOG.into());
+    let mut next = if wood == 0 {
+        Next::new("Chop a tree: hit the *target* on its trunk, it falls twice as fast")
+    } else {
+        coal_from_box(ctx, "Take a piece of *Coal* from your coal box")
+    };
+    next.hint = "A stick and coal make 4 torches.".to_string();
+    next
+}
+
+/// The first night in the hut's bed, which takes nobody before dark (`rest/hands.rs`).
+fn bed(ctx: &EvalContext<'_>) -> Next {
+    let bunk = ctx.opening.and_then(|o| o.hut).map(|h| h.bunk);
+    let goal = bunk.map(|at| Goal { at, block: BED, prompt: PROMPT_BED });
+    if ctx.lying {
+        return Next { goal, ..Next::new("*Look up* until it is morning") };
+    }
+    let act = match (ctx.dark, bunk.is_some_and(|at| far(ctx, at) <= BED_RANGE)) {
+        (true, _) => "Follow the lights to the *bed* and [Right-click] it",
+        (false, true) => {
+            // Nothing to press yet.
+            let goal = goal.map(|g| Goal { prompt: crate::opening::PROMPT_NONE, ..g });
+            let hint = "Or go on building until then: the lights show the way back.".to_string();
+            return Next { goal, hint, ..Next::new("*Wait here until it is dark*, then [Right-click] the *bed*") };
+        }
+        (false, false) => "The sun goes down: follow the lights to the *bed*",
+    };
+    Next { goal, ..Next::new(act) }
+}
+
+/// Any other quest: finished materials to fetch, else its first open objective.
+fn other(pipes: &[PipelineSnap], objs: &[ObjectiveSnap]) -> Next {
+    if let Some(p) = pipes.iter().find(|p| p.remote_ready > 0 && p.backpack_ready < p.goal) {
+        let what = item::name(if p.ingot_item != ItemId::NONE { p.ingot_item } else { p.raw_item });
+        let (label, block) = match p.remote_label {
+            "" => ("storage", STORAGE),
+            "smelter" => ("smelter", SMELTER),
+            label => (label, STORAGE),
+        };
+        let goal = p.remote_pos.map(|at| Goal::open(at, block));
+        return Next { goal, ..Next::new(&format!("Collect {what} from the {label}")) };
+    }
+    objs.iter().find(|o| !o.done).map_or_else(|| Next::new("Completed"), |o| Next::new(o.label))
 }

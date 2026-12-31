@@ -40,6 +40,8 @@ const REPEAT = -4;
 const LESSON = -5;
 /** `shown` for the trapped-in-pit climbing rescue tip. */
 const RESCUE = -6;
+/** `shown` for the quest's next action while an open panel hides its card (`quest_panel_text`). */
+const QUEST = -7;
 /** `shown` / skipped-set base for contextual food & hut lessons (`food_lesson_now`, `FOOD_BASE + id`). */
 const FOOD_BASE = 2000;
 /** The hand-mining warning stays this long after the latest ore block broken by hand. */
@@ -137,6 +139,7 @@ export class Hints {
       this.update();
       return;
     }
+    if (this.shown === QUEST) return;
     if (this.shown === RESCUE) {
       this.skipped.add(RESCUE);
       this.update();
@@ -185,6 +188,14 @@ export class Hints {
       this.openingStep = step;
       if (this.tutorial) this.drawDots();
       this.openingText = text;
+      return;
+    }
+    // An open box, machine or build menu hides the quest card: its next action goes on the stage above.
+    const quest = !this.openingSkipped && this.isQuestActive() ? g.quest_panel_text() : '';
+    if (quest) {
+      if (this.shown !== QUEST) this.show(QUEST, 'Your goal', quest);
+      else if (quest !== this.tipText) this.draw(quest);
+      this.tipText = quest;
       return;
     }
     // A machine that has stood stalled near the player: its lesson goes ahead of the side and main tips.
@@ -278,12 +289,13 @@ export class Hints {
     // The card the player just finished (an opening step, a stalled machine mended) is followed by a cheer.
     const stepDone = (this.shown === OPENING || this.shown === LESSON) && tip !== WASTE && !this.openingSkipped;
     this.shown = tip;
-    const place = tip === OPENING ? this.stage : this.corner;
+    const place = tip === OPENING || tip === QUEST ? this.stage : this.corner;
     if (this.el.parentElement !== place) place.append(this.el);
     this.el.classList.toggle('hidden', tip === -1);
     if (tip === -1) return;
     this.counter.textContent = head;
     this.el.classList.toggle('hint-warn', tip === WASTE);
+    this.el.classList.toggle('hint-bound', tip === QUEST);
     this.draw(text);
     this.el.classList.remove('hint-cheer', 'hint-new');
     void this.el.offsetWidth; // restarts the animation

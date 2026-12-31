@@ -12,8 +12,10 @@ use crate::inventory::{HOTBAR_SLOTS, NO_SLOT};
 use crate::item::{self, ItemId};
 use crate::math::IVec3;
 use crate::opening::{Panel, Progress, Step};
-use crate::quests::{FIRST_GRID_CRAFT_ID, FLAG_KIT_CRAFTED};
+use crate::quests::FLAG_KIT_CRAFTED;
 use crate::Game;
+
+mod quest_ring;
 
 /// What the host rings: the names its elements carry (`data-guide="<name>:<argument>"`). The box's Take all button, the
 /// machine's put-in button for an item, a hotbar slot on the HUD, a backpack slot in the open inventory, the recipe tile
@@ -88,10 +90,12 @@ impl Game {
         (near && !held && inv.count(item) > 0).then_some(item)
     }
 
-    /// The new world's miners run and nobody has crafted a furnace or a box yet, nor gone on to electricity.
+    /// The new world's miners run and the player neither crafted a furnace or a box nor looked at where, nor went on to
+    /// electricity.
     fn start_kit_unknown(&self) -> bool {
         let f = &self.sim.factory;
         !self.is_creative()
+            && !self.kit_seen
             && self.sim.opening.is_some_and(|o| o.progress == Progress::Over && o.hut.is_some())
             && !self.sim.quests.has_flag(FLAG_KIT_CRAFTED)
             && f.electric_miners() == 0
@@ -118,6 +122,15 @@ impl Game {
         self.inventory().open().iter().position(|s| s.count > 0 && s.item == item)
     }
 
+    /// The host opened `panel` or closed the last one. Closing the build menu ends the word on the starter kit.
+    pub(crate) fn panel_changed(&mut self, panel: Option<OpenPanel>) {
+        let build = |p: Option<OpenPanel>| p.is_some_and(|p| p.kind == Panel::Build);
+        if build(self.open_panel) && !build(panel) && self.opening_now() == Step::StartKit {
+            self.kit_seen = true;
+        }
+        self.open_panel = panel;
+    }
+
     pub(crate) fn panel_kind(&self) -> Option<Panel> {
         self.open_panel.map(|p| p.kind)
     }
@@ -126,8 +139,8 @@ impl Game {
     pub(crate) fn guide_target_now(&self) -> Option<(&'static str, i32)> {
         let panel = self.open_panel;
         let step = self.opening_now();
-        if step == Step::Done && !self.is_tutorial() && self.sim.quests.is_done(FIRST_GRID_CRAFT_ID) {
-            return None; // past the first grid nobody needs the ring
+        if step == Step::Done && !self.is_tutorial() {
+            return self.quest_ring();
         }
         if step == Step::Select {
             let slot = self.slot_of(self.to_take_in_hand(self.scene_step())?)?;
@@ -155,12 +168,7 @@ impl Game {
             Panel::Build if self.short_of_ingots(step) => None,
             Panel::Machine => self.fuel_to_put_in(panel.at).map(|item| (TARGET_PUT_IN, i32::from(item.0))),
             Panel::Build if matches!(step, Step::Craft | Step::CraftIron) && self.miner_craft_queued() => None,
-            Panel::Build => {
-                // Of several, one the pack pays for.
-                let items = self.guide_craft_items();
-                let item = items.iter().find(|&&item| self.affordable(item) > 0).or(items.first())?;
-                Some((TARGET_RECIPE, i32::from(item.0)))
-            }
+            Panel::Build => self.payable_craft().map(|item| (TARGET_RECIPE, i32::from(item.0))),
             _ => None,
         }
     }

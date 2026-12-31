@@ -68,7 +68,7 @@ export class KeyPrompt {
   private slot(i: number): Slot {
     if (!this.slots[i]) {
       const el = h('div', 'key-prompt hidden');
-      document.getElementById('hud')!.append(el);
+      document.getElementById('hud')!.prepend(el); // under the HUD's cards: a prompt at the screen's edge covers none
       this.slots[i] = { el, kind: 0 };
     }
     return this.slots[i];

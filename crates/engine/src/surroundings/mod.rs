@@ -8,6 +8,7 @@
 
 pub mod crops;
 pub mod grass;
+mod hole;
 pub mod roof;
 
 use crate::block::{self, AIR};

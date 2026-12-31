@@ -7,7 +7,7 @@
 //! a coal deposit counts, not only one on the marked patch. Scenes without patches (before version 67) show none.
 //! To change a step: its text in `Step::text`, its condition in `mining_step`, its prompt in `mining_marker`.
 
-use crate::block::{BlockId, AIR, COAL_MINER, COAL_ORE, IRON_ORE, SOLID};
+use crate::block::{BlockId, AIR, COAL_MINER, COAL_ORE, IRON_ORE, SOLID, STONE};
 use crate::factory::{CoalMinerView, Factory, DIRS};
 use crate::inventory::Inventory;
 use crate::item::ItemId;
@@ -56,6 +56,39 @@ impl Opening {
             Step::BoxCoal => on(f, COAL_ORE).map(|m| (m.pos, PROMPT_RIGHT_CLICK)),
             _ => None,
         }
+    }
+}
+
+/// The bare stone beside the line (`Sim::build_opening`) in the order to dig it: cells from the source box as (back along
+/// the line, across it, down). The first corner's second block stays to the last, as the step to walk out on.
+const PIT: [(i32, i32, i32); 18] = [
+    (2, 0, 1),
+    (2, 1, 1),
+    (3, 1, 1),
+    (3, 0, 1),
+    (3, -1, 1),
+    (2, -1, 1),
+    (2, 1, 2),
+    (3, 1, 2),
+    (3, 0, 2),
+    (2, 0, 2),
+    (3, -1, 2),
+    (3, 1, 3),
+    (2, 1, 3),
+    (3, 0, 3),
+    (2, 0, 3),
+    (3, -1, 3),
+    (2, -1, 2),
+    (2, -1, 3),
+];
+
+impl Opening {
+    /// The next stone to dig in the scene's pit, while any is left.
+    pub(crate) fn pit_stone(&self, world: &World) -> Option<IVec3> {
+        let along = DIRS[self.run() as usize];
+        let across = DIRS[(self.run() as usize + 1) % 4];
+        let cells = PIT.iter().map(|&(r, d, y)| self.source - along * r + across * d - IVec3::new(0, y, 0));
+        cells.into_iter().find(|&c| world.block_anywhere(c) == Some(STONE))
     }
 }
 

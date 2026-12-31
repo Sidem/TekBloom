@@ -276,3 +276,42 @@ fn a_fuzzed_sort_keeps_every_item_and_leaves_the_hotbar_alone() {
         assert_eq!(inv.slots, again, "sorting twice changes nothing");
     }
 }
+
+/// Into a full hotbar a Shift-click trades with the slot in hand; it used to do nothing.
+#[test]
+fn quick_move_into_a_full_hotbar_trades_places() {
+    let mut inv = Inventory::default();
+    for (slot, s) in inv.slots.iter_mut().enumerate().take(HOTBAR_SLOTS) {
+        *s = Stack { item: ItemId(1 + slot as u16), count: 1 };
+    }
+    let (new, from) = (Stack { item: ItemId(50), count: 2 }, HOTBAR_SLOTS + 4);
+    inv.slots[from] = new;
+    inv.selected = 3;
+    inv.quick_move(from);
+    assert_eq!((inv.slots[3], inv.slots[from]), (new, Stack { item: ItemId(4), count: 1 }));
+    // With empty hands the last slot gives way; what the hotbar holds already stays where it is.
+    inv.quick_move(3);
+    inv.slots[3] = Stack { item: ItemId(4), count: 1 };
+    let from = inv.slots.iter().position(|s| s.item == ItemId(50)).unwrap();
+    inv.selected = NO_SLOT;
+    inv.quick_move(from);
+    assert_eq!(inv.slots[HOTBAR_SLOTS - 1], new);
+}
+
+#[test]
+fn a_crafted_machine_finds_room_in_the_hotbar_but_never_in_hand() {
+    let mut inv = Inventory::default();
+    let (wanted, pole) = (ItemId(50), ItemId(51));
+    for (slot, s) in inv.slots.iter_mut().enumerate().take(HOTBAR_SLOTS) {
+        *s = Stack { item: ItemId(1 + slot as u16), count: 1 };
+    }
+    inv.slots[HOTBAR_SLOTS - 1].item = pole;
+    inv.selected = HOTBAR_SLOTS - 2;
+    inv.slots[HOTBAR_SLOTS + 2] = Stack { item: wanted, count: 1 };
+    inv.bring_to_hotbar(wanted, &[wanted, pole]);
+    assert_eq!(inv.slots[HOTBAR_SLOTS - 3].item, wanted, "neither the pole nor the slot in hand");
+    assert_eq!(inv.slots[HOTBAR_SLOTS + 2].item, ItemId(HOTBAR_SLOTS as u16 - 2), "nothing is lost");
+    let before = inv.slots;
+    inv.bring_to_hotbar(wanted, &[wanted, pole]);
+    assert!(before == inv.slots, "there already");
+}

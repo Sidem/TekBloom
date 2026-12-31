@@ -190,6 +190,8 @@ impl Game {
 fn read_game(r: &mut ByteReader, seed: u32, layers: Layers, view_radius: u32) -> Option<Game> {
     let mut g = Game::with_generator(WorldGen::with_layers(seed, layers), view_radius);
     g.sim.read_state(r)?;
+    // The word on the starter kit was read before the world was saved.
+    g.kit_seen = g.sim.opening.is_some_and(|o| o.progress == crate::opening::Progress::Over);
     g.local = PlayerId(r.u8()?);
     let bodies = r.count()?;
     if bodies > 256 {

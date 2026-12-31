@@ -3,17 +3,19 @@
 use super::*;
 use crate::action::Action;
 use crate::block::{
-    BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LOG, POLE, QUARRY, SMELTER,
+    BELT, COAL_MINER, COAL_ORE, CONSTRUCTOR, COPPER_ORE, GENERATOR, IRON_ORE, LAB, LOG, MINER, POLE, QUARRY, SMELTER,
     SPLITTER, STONE, TORCH,
 };
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::codex::Codex;
 use crate::deposits::{DepositKey, Tier};
 use crate::factory::{Factory, LabBlocker};
-use crate::inventory::Inventory;
-use crate::item::{COPPER_INGOT, GREEN_KIT, GREEN_PACK, IRON_INGOT, IRON_PLATE, RED_PACK, SCANNER, STICK};
+use crate::inventory::{Inventory, HOTBAR_SLOTS, NO_SLOT};
+use crate::item::{ItemId, COPPER_INGOT, GREEN_KIT, GREEN_PACK, IRON_INGOT, IRON_PLATE, RED_PACK, SCANNER, STICK};
 use crate::math::IVec3;
-use crate::opening::Progress;
+use crate::opening::{
+    Progress, PROMPT_BED, PROMPT_COPPER, PROMPT_HOLD_LEFT, PROMPT_IRON, PROMPT_NONE, PROMPT_OPEN, PROMPT_WIRE,
+};
 use crate::research::{ids, Ring, TECHS};
 use crate::sim::{PlayerId, Sim};
 use crate::world::World;
@@ -43,6 +45,9 @@ fn mk_ctx<'a>(
         copper_patch: None,
         dark: false,
         lying: false,
+        hands_full: false,
+        crafting: Vec::new(),
+        world: None,
         stock: Default::default(),
     }
 }
@@ -403,4 +408,192 @@ fn stock_counts_boxes_but_not_fuel() {
     f.insert(gen, COAL_ORE.into(), 4);
     let stock = f.count_stock();
     assert_eq!((stock.count(IRON_INGOT), stock.count(COAL_ORE.into()), stock.count(COPPER_INGOT)), (12, 3, 0));
+}
+
+/// A world past its opening whose line and boxes are empty, the player beside the line with an empty pack.
+fn at_the_first_grid() -> (crate::Game, crate::opening::Opening) {
+    let mut g = crate::Game::new_normal(2024, 2);
+    g.sim.factory.by_hand = true;
+    g.sim.opening.as_mut().unwrap().progress = Progress::Over;
+    g.sim.quests.done |= FLAG_KIT_CRAFTED;
+    let o = g.sim.opening.unwrap();
+    for at in [o.source, o.out] {
+        g.sim.factory.take_contents(at, |_, n| n);
+    }
+    g.sim.players[0].as_mut().unwrap().inventory = Inventory::default();
+    beside(&mut g, o.out);
+    (g, o)
+}
+
+fn beside(g: &mut crate::Game, at: IVec3) {
+    g.teleport(f64::from(at.x) + 2.5, f64::from(at.y), f64::from(at.z) + 0.5);
+}
+
+fn pack(g: &mut crate::Game) -> &mut Inventory {
+    &mut g.sim.players[0].as_mut().unwrap().inventory
+}
+
+/// The card's words, and the place that marker, map and bearing share.
+fn card(g: &crate::Game) -> (String, Option<(IVec3, u8)>) {
+    let q = g.quest_now().expect("an open quest");
+    let goal = q.goal.map(|goal| (goal.at, goal.prompt));
+    assert_eq!(g.guide_goal().map(|goal| goal.0), goal.map(|goal| goal.0), "the map says the same: {}", q.next_action);
+    let floats = g.hint_marker().get(3).map(|&kind| kind as u8);
+    assert_eq!(floats, goal.map(|goal| goal.1).filter(|&p| p != PROMPT_NONE), "so does the marker: {}", q.next_action);
+    (q.next_action, goal)
+}
+
+fn place(g: &mut crate::Game, item: crate::block::BlockId, pos: IVec3, against: IVec3) {
+    let slot = pack(g).slots.iter().position(|s| s.item == item.into()).unwrap() as u8;
+    g.act(Action::PlaceBlock { pos, slot, facing: 0, against });
+    g.run_ticks(1);
+}
+
+const UP: IVec3 = IVec3::new(0, 1, 0);
+
+#[test]
+fn the_way_to_the_grids_materials_is_one_step_at_a_time() {
+    let (mut g, o) = at_the_first_grid();
+    let (iron, copper) = (o.iron.unwrap(), g.starter_copper_patch().unwrap());
+    let says = |g: &crate::Game, words: &str, goal: Option<(IVec3, u8)>| {
+        let (act, at) = card(g);
+        assert!(act.contains(words) && at == goal, "wanted {words:?} at {goal:?}, got {act:?} at {at:?}");
+    };
+    says(&g, "Iron Ore", Some((iron, PROMPT_IRON)));
+
+    // A miner in the pack goes on the iron, and burns before it digs.
+    pack(&mut g).add(COAL_MINER.into(), 1);
+    says(&g, "Set your *Burner Miner* on *Iron*", Some((iron, PROMPT_IRON)));
+    place(&mut g, COAL_MINER, iron + UP, iron);
+    pack(&mut g).add(COAL_ORE.into(), 2);
+    says(&g, "no fuel", Some((iron + UP, PROMPT_OPEN)));
+    g.sim.factory.insert(iron + UP, COAL_ORE.into(), 2);
+    pack(&mut g).remove(COAL_ORE.into(), 2);
+
+    // It digs: meanwhile the stone, from the bare rock beside the line, then wood, then the wait.
+    says(&g, "*Stone*", o.pit_stone(&g.sim.world).map(|at| (at, PROMPT_HOLD_LEFT)));
+    pack(&mut g).add(STONE.into(), 12);
+    says(&g, "Chop a tree", None);
+    pack(&mut g).add(STICK, 2);
+    says(&g, "is digging *Iron Ore*", Some((iron + UP, PROMPT_NONE)));
+
+    // Ore in a box is collected there, ore in the pack goes into the Smelter: never "smelt" what isn't at hand.
+    g.sim.factory.box_store(o.out, IRON_ORE.into(), 22);
+    says(&g, "Collect the *Iron Ore* from your box", Some((o.out, PROMPT_OPEN)));
+    g.sim.factory.take_contents(o.out, |_, n| n);
+    pack(&mut g).add(IRON_ORE.into(), 22);
+    let smelter = g.sim.factory.smelter_near(o.out).unwrap();
+    says(&g, "Put your 22 *Iron Ore* in the *Smelter*", Some((smelter, PROMPT_OPEN)));
+
+    // Its panel rings that ore, also with another kind in the pack.
+    pack(&mut g).add(COPPER_ORE.into(), 5);
+    g.set_open_panel("machine", smelter.x, smelter.y, smelter.z);
+    assert_eq!(g.guide_target(), format!("put-in:{IRON_ORE}"));
+    assert!(g.quest_panel_text().contains("Put it in"), "{}", g.quest_panel_text());
+    g.set_open_panel("", 0, 0, 0);
+    pack(&mut g).remove(COPPER_ORE.into(), 5);
+
+    // Iron is covered: the only miner moves on, or another one is set on the copper.
+    pack(&mut g).remove(IRON_ORE.into(), 22);
+    pack(&mut g).add(IRON_INGOT, 22);
+    says(&g, "Move a *Burner Miner* to Copper", Some((iron + UP, PROMPT_HOLD_LEFT)));
+    pack(&mut g).add(IRON_ORE.into(), 9);
+    says(&g, "Move a *Burner Miner* to Copper", Some((iron + UP, PROMPT_HOLD_LEFT)));
+    pack(&mut g).add(COAL_MINER.into(), 1);
+    // Coal comes along when a box has some: the patch is a long way from it.
+    g.sim.factory.box_store(o.out, COAL_ORE.into(), 5);
+    says(&g, "Take *Coal* along", Some((o.out, PROMPT_OPEN)));
+    g.sim.factory.take_contents(o.out, |_, n| n);
+    pack(&mut g).add(COAL_ORE.into(), 2);
+    says(&g, "Set your *Burner Miner* on *Copper*", Some((copper, PROMPT_COPPER)));
+    // Near the patch it has to be in hand first, wherever it lies.
+    beside(&mut g, copper + UP);
+    pack(&mut g).selected = 8;
+    assert!(card(&g).0.contains("Take it in hand"), "{}", card(&g).0);
+    let slot = pack(&mut g).slots.iter().position(|s| s.item == COAL_MINER.into()).unwrap();
+    assert_eq!(g.guide_target(), format!("hotbar:{slot}"));
+    pack(&mut g).slots.swap(slot, 20);
+    assert!(card(&g).0.contains("in the backpack") && g.guide_target().is_empty(), "{}", card(&g).0);
+    g.set_open_panel("build", 0, 0, 0);
+    assert_eq!(g.guide_target(), "pack:20");
+    assert!(g.quest_panel_text().contains("[Shift]"), "{}", g.quest_panel_text());
+}
+
+#[test]
+fn the_first_grid_is_built_with_what_is_in_hand() {
+    let (mut g, o) = at_the_first_grid();
+    let copper = g.starter_copper_patch().unwrap();
+    g.sim.quests.done |= 1 << FIRST_GRID_GATHER_ID;
+    for (item, n) in [(IRON_INGOT, 22), (COPPER_INGOT, 8), (STONE.into(), 12), (STICK, 2), (COAL_ORE.into(), 4)] {
+        pack(&mut g).add(item, n);
+    }
+    // A hotbar full of odds and ends, as after the first minutes.
+    for i in 0..4 {
+        pack(&mut g).add(ItemId::block([LOG, SPLITTER, BELT, QUARRY][i]), 1);
+    }
+    pack(&mut g).selected = 0;
+    assert!(pack(&mut g).slots[..HOTBAR_SLOTS].iter().all(|s| !s.is_empty()));
+    let craft = |g: &mut crate::Game, item: crate::block::BlockId| {
+        assert_eq!(g.guide_craft(), [item]);
+        let recipe = crate::recipes::RECIPES.iter().position(|r| r.output == item.into()).unwrap();
+        assert_eq!(g.craft(recipe as u32, 1), 1);
+        g.run_ticks(1);
+        assert!(card(g).0.contains("Being made") && !g.guide_craft().contains(&item), "{}", card(g).0);
+        g.skip_time(60.0);
+        let inv = pack(g);
+        assert!(inv.slots[..HOTBAR_SLOTS].iter().any(|s| s.item == item.into()), "it lies in the hotbar");
+    };
+    g.set_open_panel("build", 0, 0, 0);
+    assert!(g.quest_panel_text().contains("Coal Generator"), "{}", g.quest_panel_text());
+    assert_eq!(g.guide_target(), format!("recipe:{GENERATOR}"));
+    g.set_open_panel("", 0, 0, 0);
+    assert_eq!(g.quest_panel_text(), "", "the card is in sight again");
+    craft(&mut g, GENERATOR);
+    assert_eq!(card(&g).1, Some((copper, PROMPT_COPPER)));
+
+    let (gen, pole) = (o.out + IVec3::new(0, 3, 0), o.out + IVec3::new(2, 3, 0));
+    let hold = |g: &mut crate::Game, item: crate::block::BlockId| {
+        let slot = pack(g).slots.iter().position(|s| s.item == item.into()).unwrap();
+        pack(g).selected = slot;
+    };
+    let put = |g: &mut crate::Game, item: crate::block::BlockId, at: IVec3| {
+        assert!(pack(g).remove(item.into(), 1));
+        let crate::sim::Sim { factory, world, .. } = &mut g.sim;
+        factory.place(world, item, at, 0, at, 0);
+    };
+    put(&mut g, GENERATOR, gen);
+    assert_eq!(card(&g).1, Some((gen, PROMPT_OPEN)), "{}", card(&g).0);
+    g.sim.factory.insert(gen, COAL_ORE.into(), 4);
+    craft(&mut g, POLE);
+    beside(&mut g, gen);
+    assert!(card(&g).0.contains("Take it in hand"), "{}", card(&g).0);
+    hold(&mut g, POLE);
+    assert!(card(&g).0.contains("Place a *Power Pole*"), "{}", card(&g).0);
+    put(&mut g, POLE, pole);
+
+    // The wire: free hands, the pole, the generator.
+    pack(&mut g).selected = pack(&mut g).slots.iter().position(|s| s.item == LOG.into()).unwrap();
+    assert!(card(&g).0.contains("Free your hands"), "{}", card(&g).0);
+    assert_eq!(g.guide_target(), format!("hotbar:{NO_SLOT}"));
+    pack(&mut g).selected = NO_SLOT;
+    assert_eq!(card(&g).1, Some((pole, PROMPT_WIRE)), "{}", card(&g).0);
+    g.sim.factory.connect(pole, gen);
+    pack(&mut g).selected = 0;
+    craft(&mut g, MINER);
+    assert_eq!(card(&g).1, Some((copper, PROMPT_COPPER)), "{}", card(&g).0);
+}
+
+#[test]
+fn the_first_night_asks_for_what_can_be_done_now() {
+    let (mut g, o) = at_the_first_grid();
+    let bunk = o.hut.unwrap().bunk;
+    g.sim.quests.done |= 1 << TORCH_QUEST_ID;
+    g.set_tracked_quest(BED_QUEST_ID as i32);
+    beside(&mut g, bunk);
+    assert!(!crate::daytime::is_dark(g.sim.cal()));
+    let (act, goal) = card(&g);
+    assert!(act.contains("Wait here until it is dark") && goal == Some((bunk, PROMPT_NONE)), "{act} {goal:?}");
+    g.sim.tick = crate::daytime::DAY_TICKS - crate::daytime::START;
+    let (act, goal) = card(&g);
+    assert!(act.contains("[Right-click]") && goal == Some((bunk, PROMPT_BED)), "{act} {goal:?}");
 }

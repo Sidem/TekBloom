@@ -273,7 +273,9 @@ impl Sim {
         for q in std::mem::replace(&mut self.pending, later) {
             self.apply(q.player, q.action);
         }
+        let crafted_from = self.events.len();
         self.run_crafting();
+        self.hand_over_crafts(crafted_from);
         self.run_helpers();
         self.step_hunger();
         self.step_rest();

@@ -138,7 +138,11 @@ impl Subject {
                 }
                 .into(),
             ),
-            Subject::Goal { ore } => (format!("{} patch", ore_name(ore)), "Active objective destination.".into()),
+            Subject::Goal { ore } => {
+                let name =
+                    if block::is_ore(ore) { format!("{} patch", ore_name(ore)) } else { block::def(ore).name.into() };
+                (name, "Active objective destination.".into())
+            }
             Subject::Ruin => ("Ruin".into(), "Seen through the telescope: the last factory's rusted machines.".into()),
         }
     }

@@ -191,3 +191,8 @@
     }
   }
 }
+
+/* It goes with the panel it speaks of: nothing to skip. */
+.hint-bound .hint-key {
+  display: none;
+}

@@ -89,7 +89,15 @@ impl Game {
             self.get_up();
             return true;
         }
-        let Some((at, spot)) = self.rest_spot() else { return false };
+        let Some((at, spot)) = self.rest_spot() else {
+            // A bed by day: say why nothing happens, unless the hand holds something of its own to do.
+            let early = self.target.is_some_and(|h| h.id == BED) && self.inventory().selected_stack().is_empty();
+            if early && !crate::daytime::is_dark(self.sim.cal()) {
+                self.spend_use();
+                self.line.notice = "Too early for bed: wait until it is dark".to_string();
+            }
+            return early;
+        };
         self.spend_use();
         self.rest_hands.lying = Some((at, spot, self.sim.tick));
         if let Some((_, yaw)) = self.sim.bed_lie_pose(at) {

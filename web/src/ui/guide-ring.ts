@@ -5,7 +5,7 @@
 // once its chip was clicked). It also tells the engine which panel is open (`set_open_panel`), so the tip's words follow,
 // and moves the inventory screen (in the tutorial any screen it names) down (`guide-docked`) to leave room for the card
 // above it. To teach another screen: a row in `named` (main.ts) and its name in the engine's `Panel::from_name`. A target
-// below the fold of its panel is scrolled into view once; the ring goes while the player scrolls it away. While an item's
+// below the fold of its panel is scrolled into view while it is new; the ring goes while the player scrolls it away. While an item's
 // page (`item-guide.ts`) covers the build menu, a recipe's ring sits on the button that leads back to the menu.
 // A thing to read instead of a button to press gets the light and its note as well (guide-note.ts); a slot of the hotbar
 // gets its key above it instead of the ring (guide-key.ts).
@@ -30,6 +30,8 @@ export interface NamedScreen {
 
 /** How often the target is asked for and looked up, in ms; the ring itself follows its element every frame. */
 const LOOK_MS = 100;
+/** How long a new target is kept in view, in ms: the guide's card docks a frame later and takes height from the panel. */
+const SETTLE_MS = 600;
 
 export class GuideRing {
   private readonly el = h('div', 'guide-ring hidden');
@@ -38,6 +40,7 @@ export class GuideRing {
   private panel = '';
   /** The panel and target last scrolled into view. */
   private shown = '';
+  private settled = 0;
   private readonly note: GuideNote;
   private readonly key = new GuideKey();
 
@@ -72,8 +75,9 @@ export class GuideRing {
       const target = this.wanted() ? this.game.guide_target() : '';
       this.found = target ? guideElement(target) : null;
       const what = this.found ? `${key} ${target}` : '';
-      if ((inv || name) && what !== this.shown) this.found?.scrollIntoView({ block: 'center' });
+      if (what !== this.shown) this.settled = now + SETTLE_MS;
       this.shown = what;
+      if ((inv || name) && now < this.settled && this.found && !onTop(this.found)) this.found.scrollIntoView({ block: 'center' });
       if ((inv || name) && this.found && !onTop(this.found)) this.found = null;
       if (inv && !this.found && target.startsWith('recipe:')) this.found = guideElement('build-menu');
     }

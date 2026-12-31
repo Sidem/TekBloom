@@ -13,11 +13,11 @@ use wasm_bindgen::prelude::*;
 
 use crate::block::{self, COPPER_ORE};
 use crate::daytime::{is_dark, sun_time};
-use crate::factory::DIRS;
+use crate::item::ItemId;
 use crate::math::IVec3;
 use crate::prospect::READING_SCAN;
 use crate::quests::{
-    evaluate_quest, quest_completed_live, quest_goal_for, EvalContext, BED_QUEST_ID, CHAPTERS, QUESTS, TORCH_QUEST_ID,
+    evaluate_quest, quest_completed_live, EvalContext, BED_QUEST_ID, CHAPTERS, QUESTS, TORCH_QUEST_ID,
 };
 use crate::sim::FirstDay;
 use crate::worldgen::compass;
@@ -103,22 +103,12 @@ impl Game {
         dx * dx + dz * dz <= 18.0 * 18.0
     }
 
-    /// Contextual rescue hint if the player dug into a steep/narrow pit and cannot jump out directly; empty otherwise.
+    /// Contextual rescue hint if the player dug a hole that no jump leads out of (`surroundings/hole.rs`); empty otherwise.
     pub fn shaft_rescue_tip(&self) -> String {
         if self.is_creative() || self.body().flying {
             return String::new();
         }
-        let p = self.body().pos.floor();
-        let surface = self.sim.world.generator().height_at(p.x, p.z);
-        if surface - p.y < 3 {
-            return String::new();
-        }
-        let solid = |c: IVec3| self.sim.world.get_block(c).is_some_and(|b| block::SOLID[b as usize]);
-        let walled_sides = DIRS
-            .iter()
-            .filter(|&&d| solid(p + d) && (solid(p + d + IVec3::new(0, 1, 0)) || solid(p + d + IVec3::new(0, 2, 0))))
-            .count();
-        if walled_sides < 3 {
+        if !self.in_a_hole() {
             return String::new();
         }
         "Climbing out: look straight down, press [Space] to jump, and [Right-click] to place solid blocks \
@@ -164,7 +154,8 @@ impl Game {
             unlocks.join(",")
         );
         let bearing = if !snap.done {
-            quest_goal_for(idx, &ctx, &snap.pipelines).map_or_else(String::new, |(cell, block)| {
+            snap.goal.map_or_else(String::new, |goal| {
+                let (cell, block) = (goal.at, goal.block);
                 let eye = self.body().eye();
                 let (dx, dz) = (cell.x - eye.x.floor() as i32, cell.z - eye.z.floor() as i32);
                 let far = ((dx * dx + dz * dz) as f64).sqrt().round() as i32;
@@ -229,6 +220,11 @@ impl Game {
         *self.copper_patch.get_or_init(|| self.sim.world.generator().starter_patch(COPPER_ORE))
     }
 
+    /// What the local player's craft queue will hand out.
+    fn queued_crafts(&self) -> Vec<ItemId> {
+        self.sim.player(self.local).map_or_else(Vec::new, |p| p.crafts.orders.iter().map(|o| o.output()).collect())
+    }
+
     /// Builds a read-only `EvalContext` for the local player.
     pub(crate) fn quest_ctx(&self) -> EvalContext<'_> {
         EvalContext {
@@ -244,6 +240,9 @@ impl Game {
             copper_patch: self.starter_copper_patch(),
             dark: is_dark(self.sim.cal()),
             lying: self.sim.rest.of(self.local).is_some(),
+            hands_full: !self.wiring_hand(),
+            crafting: self.queued_crafts(),
+            world: Some(&self.sim.world),
             stock: Default::default(),
         }
     }

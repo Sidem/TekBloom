@@ -38,7 +38,8 @@ pub enum Step {
     Misplaced,
     /// What the next step sets down is in the pack but not in hand (`Game::opening_now`, never `Opening::step`).
     Select,
-    /// The miners run: show that the furnace and the boxes were a gift and that more can be crafted (`START-KIT`).
+    /// The miners run: show that the furnace and the boxes were a gift and where more can be crafted (`START-KIT`). Nothing
+    /// has to be made: the pack can pay for neither, and its stone is wanted for the generator.
     StartKit,
 }
 
@@ -63,6 +64,8 @@ pub const STEPS: [Step; 16] = [
 ];
 
 /// What a floating prompt over the scene shows (`Opening::marker`; drawn by `web/src/ui/key-prompt.ts`).
+/// A place with nothing to press there now: only the maps and the bearing show it.
+pub const PROMPT_NONE: u8 = 0;
 pub const PROMPT_HOLD_LEFT: u8 = 1;
 pub const PROMPT_RIGHT_CLICK: u8 = 2;
 pub const PROMPT_KEY_R: u8 = 3;
@@ -137,7 +140,7 @@ impl Step {
             Step::Select => "*Take it in hand:* select it in your hotbar.",
             Step::StartKit => {
                 "*These were a gift:* the furnace (a *Smelter*) and the *storage boxes* stood here when you arrived. You \
-                 can craft more: press [E] and make one of the two that glow."
+                 can craft more: press [E] to see where, the two glow."
             }
             Step::Done => "",
         }
@@ -160,7 +163,8 @@ impl Step {
                 "*Put coal in:* press the glowing button. It digs iron, not coal, so it needs more now and then."
             }
             (Step::StartKit, Panel::Build) => {
-                "*Craft one of the two that glow:* a *Smelter* or a *Storage Box*, as many as you like."
+                "*These two:* a *Smelter* takes 16 stone, a *Storage Box* takes planks and iron plates. Remember where they \
+                 are and craft them when you need more. Then close this with [E]."
             }
             _ => return None,
         })

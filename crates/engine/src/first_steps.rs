@@ -10,7 +10,7 @@ use crate::hints::GO_ELECTRIC;
 use crate::item::ItemId;
 use crate::math::IVec3;
 use crate::opening::{miners_on, Step};
-use crate::quests::{evaluate_quest, guide_craft_for_quest, quest_goal_for};
+use crate::quests::{evaluate_quest, guide_craft_for_quest, QuestSnap, FIRST_GRID_CRAFT_ID, FIRST_GRID_GATHER_ID};
 use crate::worldgen::compass;
 use crate::Game;
 
@@ -25,22 +25,18 @@ impl Game {
             Step::PlaceCoal => o.and_then(|o| o.coal).map(|p| (p, COAL_ORE)),
             Step::PlaceIron => o.and_then(|o| o.iron).map(|p| (p, IRON_ORE)),
             Step::Done => {
-                if !self.is_creative() {
-                    if let Some(qid) = self.active_quest_id() {
-                        let ctx = self.quest_ctx();
-                        if let Some(snap) = evaluate_quest(qid, &ctx) {
-                            if !snap.done {
-                                if let Some(goal) = quest_goal_for(qid, &ctx, &snap.pipelines) {
-                                    return Some(goal);
-                                }
-                            }
-                        }
-                    }
-                }
-                self.copper_goal().map(|p| (p, COPPER_ORE))
+                let quest = self.quest_now();
+                let goal = quest.as_ref().and_then(|q| q.goal).map(|g| (g.at, g.block));
+                goal.or_else(|| self.copper_goal().filter(|_| !quest.is_some_and(leads)).map(|p| (p, COPPER_ORE)))
             }
             _ => None,
         }
+    }
+
+    /// The active or pinned quest while it is open: its next action, where that is and what to hold for it.
+    pub(crate) fn quest_now(&self) -> Option<QuestSnap> {
+        let id = self.active_quest_id().filter(|_| !self.is_creative())?;
+        evaluate_quest(id, &self.quest_ctx()).filter(|q| !q.done)
     }
 
     /// The items the build menu makes glow (tab and tile): Burner Miner during opening, either of the starter furnace
@@ -69,8 +65,10 @@ impl Game {
                         }
                     }
                 }
-                (self.copper_goal().is_some() && self.inventory().count(COAL_MINER.into()) == 0)
-                    .then_some(COAL_MINER.into())
+                // Only what the pack pays for: else the menu points at a tile that does nothing.
+                let miner = COAL_MINER.into();
+                (self.copper_goal().is_some() && self.inventory().count(miner) == 0 && self.affordable(miner) > 0)
+                    .then_some(miner)
             }
             _ => None,
         }
@@ -106,6 +104,11 @@ impl Game {
         let far = ((dx * dx + dz * dz) as f64).sqrt() as i32;
         format!(" It lies about {far} blocks {} of you.", compass(dx, dz))
     }
+}
+
+/// The first grid's cards say by themselves where to go, or that there is nowhere to go: no other place is marked then.
+fn leads(q: QuestSnap) -> bool {
+    q.id == FIRST_GRID_GATHER_ID || q.id == FIRST_GRID_CRAFT_ID
 }
 
 #[cfg(test)]

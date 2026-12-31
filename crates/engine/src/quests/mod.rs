@@ -13,14 +13,15 @@
 
 mod defs;
 mod eval;
+mod grid_guide;
 mod guide;
+mod hand_over;
 #[cfg(test)]
 mod tests;
 
-#[cfg(test)]
-pub use defs::FIRST_GRID_GATHER_ID;
-pub use defs::{BED_QUEST_ID, CHAPTERS, FIRST_GRID_CRAFT_ID, QUESTS, TORCH_QUEST_ID};
-pub use eval::{evaluate_quest, guide_craft_for_quest, quest_completed_live, quest_goal_for, EvalContext};
+pub use defs::{BED_QUEST_ID, CHAPTERS, FIRST_GRID_CRAFT_ID, FIRST_GRID_GATHER_ID, QUESTS, TORCH_QUEST_ID};
+pub use eval::{evaluate_quest, guide_craft_for_quest, quest_completed_live, EvalContext};
+pub use guide::Goal;
 
 use crate::block::{SMELTER, STORAGE, TORCH, WALL_TORCH_E, WALL_TORCH_N, WALL_TORCH_S, WALL_TORCH_W};
 use crate::bytes::{ByteReader, ByteWriter};
@@ -197,6 +198,12 @@ pub struct QuestSnap {
     pub next_action: String,
     /// Optional concise contextual hint (bearing, fuel reminder, wiring count, or backup note).
     pub context_hint: String,
+    /// Where that action is, for the marker, the maps and the card's bearing.
+    pub goal: Option<Goal>,
+    /// What to take in hand first (`ItemId::NONE`: empty hands).
+    pub hold: Option<ItemId>,
+    /// The ore to put into the machine there.
+    pub put: Option<ItemId>,
     pub done: bool,
     pub unlocks: &'static [ItemId],
     pub pipelines: Vec<PipelineSnap>,
@@ -348,6 +355,9 @@ impl Sim {
                 copper_patch: None,
                 dark: crate::daytime::is_dark(self.cal()),
                 lying: self.rest.of(crate::sim::PlayerId(i as u8)).is_some(),
+                hands_full: false,
+                crafting: Vec::new(),
+                world: None,
                 stock: Default::default(),
             };
             for id in 0..QUESTS.len() {

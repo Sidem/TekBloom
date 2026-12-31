@@ -637,3 +637,30 @@ fn what_is_set_down_in_an_open_gateway_comes_up_again() {
 }
 
 mod advanced;
+
+/// Lesson 10's first task is a fire; the words for inside a machine only count in the machine they are about.
+#[test]
+fn another_machine_than_the_tasks_own_is_closed_first() {
+    let mut g = Game::new_tutorial(3);
+    let lesson = LESSONS.iter().position(|l| l.tasks.iter().any(|t| matches!(t.goal, Goal::Recipe(..)))).unwrap();
+    skip_to(&mut g, lesson as u8);
+    let t = g.sim.tutorial.unwrap();
+    for _ in 0..60 {
+        let goal = g.tutorial_task().unwrap().1.goal;
+        if let Goal::Recipe(mark, _) = goal {
+            let (own, task) = (t.cell(mark).unwrap(), g.tutorial_task().unwrap().1);
+            g.set_open_panel("machine", own.x, own.y, own.z);
+            assert_eq!(g.opening_text(0), task.open.unwrap().1);
+            g.set_open_panel("machine", own.x + 1, own.y, own.z);
+            assert!(
+                g.opening_text(0).contains("[E]") && g.opening_text(0) != task.open.unwrap().1,
+                "{}",
+                g.opening_text(0)
+            );
+            return;
+        }
+        follow(&mut g.sim, &t, goal);
+        g.run_ticks(20);
+    }
+    panic!("no recipe was asked for");
+}

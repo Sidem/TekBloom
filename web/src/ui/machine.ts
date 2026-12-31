@@ -39,6 +39,8 @@ export class MachinePanel implements Beside {
   private readonly recipeHead = h('h3', '', 'Recipe');
   private readonly recipes: RecipePicker;
   private readonly inserts = h('div', 'mp-inserts');
+  /** What the put-in buttons were last drawn for. */
+  private insertsDrawn = '';
   private readonly put = h('section', 'mp-put');
   private readonly progress = h('div', 'mp-bar');
   private readonly filter: FilterSection;
@@ -223,13 +225,17 @@ export class MachinePanel implements Beside {
     return totals;
   }
 
-  /** One button per item in the inventory that the machine would take now. */
+  /** One button per item in the inventory that the machine would take now. Only made anew when they change: a belt that
+   * feeds the machine redraws the panel all the time, and a press whose button is replaced before the release is no click. */
   private drawInserts(): void {
     const g = this.game;
     const selfFuels = g.machine_self_fuels(...this.pos);
+    const wanted = [...this.inventoryTotals()].filter(([item]) => g.machine_wants(...this.pos, item));
+    const key = [this.pos, selfFuels, ...wanted].join('|');
+    if (key === this.insertsDrawn) return;
+    this.insertsDrawn = key;
     const buttons: HTMLElement[] = [];
-    for (const [item, n] of this.inventoryTotals()) {
-      if (!g.machine_wants(...this.pos, item)) continue;
+    for (const [item, n] of wanted) {
       if (selfFuels && n > 1) {
         const one = button('secondary-btn mp-insert mp-insert-one', '', () =>
           g.insert_into_machine_count(...this.pos, item, 1),

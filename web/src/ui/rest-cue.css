@@ -115,6 +115,11 @@
   display: block;
 }
 
+/* Its clock stands where the card of the block aimed at is. */
+#hud:has(#rest-halo.on) #hud-top {
+  visibility: hidden;
+}
+
 #rest-halo .ring {
   position: absolute;
   inset: 0;

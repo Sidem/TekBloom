@@ -168,7 +168,7 @@ impl Game {
             return Some(format!("*None left:* press [E] and click the glowing *{}*.", item::name(item)));
         }
         if let Some((panel, text)) = task.open {
-            if self.panel_kind() == Some(panel) {
+            if self.panel_kind() == Some(panel) && self.its_own_panel(&t, task.goal) {
                 return Some(text.to_string());
             }
         }
@@ -223,6 +223,15 @@ impl Game {
         }
         let climb = self.climb_step().and_then(|s| s.words);
         Some(self.copy_words(task.goal).or(climb).unwrap_or(task.text).to_string())
+    }
+
+    /// Whether the open machine is the one the task is about: "Choose Iron Plate" means nothing over the Smelter before it.
+    fn its_own_panel(&self, t: &Tutorial, goal: Goal) -> bool {
+        let Some(open) = self.open_panel.filter(|p| p.kind == Panel::Machine) else { return true };
+        match goal {
+            Goal::Fuel(mark) | Goal::Recipe(mark, _) | Goal::Load(mark, _) => t.cell(mark) == Some(open.at),
+            _ => true,
+        }
     }
 
     /// The box of parts, when the task's materials are used up and it holds new ones (`Sim::restock`).

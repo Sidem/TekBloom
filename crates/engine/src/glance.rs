@@ -188,11 +188,14 @@ impl Game {
     /// Takes up a new place of the guide's, and counts how long the player stands still.
     fn watch_for_places(&mut self, busy: bool, dt: f64) {
         let goal = self.place_to_show();
+        // Past its opening an old world has shown its patches, whichever the guide points at now.
+        let over = self.sim.opening.filter(|o| o.progress == crate::opening::Progress::Over);
+        let shown = over.map_or([None; 3], |o| [o.coal, o.iron, self.starter_copper_patch()]);
         let g = &mut self.glance;
         if !g.begun {
             g.begun = true;
             if self.sim.tick > OLD_WORLD {
-                g.seen.extend(goal);
+                g.seen.extend(shown.into_iter().flatten().chain(goal));
             }
         }
         let Some(goal) = goal.filter(|p| !g.seen.contains(p)) else {

@@ -10,7 +10,7 @@ use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 use crate::opening::{
     box_spot, miners_on, Panel, Step, PITCH, PROMPT_COAL, PROMPT_COPPER, PROMPT_DRAG, PROMPT_ENTER, PROMPT_IRON,
-    PROMPT_OPEN, PROMPT_RIGHT_CLICK, STEPS,
+    PROMPT_NONE, PROMPT_OPEN, PROMPT_RIGHT_CLICK, STEPS,
 };
 use crate::worldgen::WorldGen;
 use crate::Game;
@@ -80,6 +80,7 @@ impl Game {
             }
             return match s.in_panel(panel) {
                 Some(text) => text.to_string(),
+                None if s == Step::Craft => format!("{} (Close this with [E] first.)", self.craft_opening_text()),
                 None => format!("{} (Close this with [E] first.)", s.text()),
             };
         }
@@ -110,7 +111,7 @@ impl Game {
             }
             _ => s.text().to_string(),
         };
-        if let Some((cell, _)) = self.scene_marker(s).filter(|m| self.lies_far(m.0, m.1)) {
+        if let Some((cell, _)) = self.scene_marker(s).filter(|m| self.is_walk(s, m.0, m.1)) {
             text += &self.bearing(cell);
             if s == Step::PlaceCoal && (cell.as_vec3() - self.body().pos).length() > RUN_RANGE {
                 text += " Hold [Shift] to run."; // the first long walk
@@ -133,17 +134,13 @@ impl Game {
 
     /// The floating prompt for the active quest or main tip, as `opening_marker`.
     pub fn hint_marker(&self) -> Vec<f32> {
-        if let Some((cell, block)) = self.guide_goal() {
-            let kind = match block {
-                crate::block::COAL_ORE => PROMPT_COAL,
-                crate::block::IRON_ORE => PROMPT_IRON,
-                crate::block::COPPER_ORE => PROMPT_COPPER,
-                crate::block::BED => crate::opening::PROMPT_BED,
-                _ => crate::opening::PROMPT_OPEN,
-            };
-            return self.float_prompt(cell, kind);
+        if self.scene_step() == Step::Done {
+            if let Some(goal) = self.quest_now().and_then(|q| q.goal) {
+                return self.prompt_within(goal.at, goal.prompt, PATCH_RANGE);
+            }
         }
-        self.copper_goal().map_or_else(Vec::new, |cell| self.float_prompt(cell, PROMPT_COPPER))
+        // Without a quest's own place: the copper patch of the Go electric tip.
+        self.guide_goal().map_or_else(Vec::new, |(cell, _)| self.float_prompt(cell, PROMPT_COPPER))
     }
 
     /// The items the build menu makes glow (their tab and tiles) because the guide asks for one of them now.
@@ -154,7 +151,7 @@ impl Game {
     /// Which panel the host has open (a name of `Panel::from_name`, or "" for none) and the box or
     /// machine it shows, so tips and the ring follow it.
     pub fn set_open_panel(&mut self, kind: &str, x: i32, y: i32, z: i32) {
-        self.open_panel = Panel::from_name(kind).map(|kind| OpenPanel { kind, at: IVec3::new(x, y, z) });
+        self.panel_changed(Panel::from_name(kind).map(|kind| OpenPanel { kind, at: IVec3::new(x, y, z) }));
     }
 
     /// What the host rings on screen now, as the `data-guide` its element carries (`guide_target::TARGET_*`:argument), or
@@ -206,7 +203,7 @@ impl Game {
     }
 
     /// Live wording for `Step::Craft`: updates immediately once queued, and distinguishes enough for 1 vs. 2 miners.
-    fn craft_opening_text(&self) -> String {
+    pub(crate) fn craft_opening_text(&self) -> String {
         if self.miner_craft_queued() {
             return if self.starter_source_empty() {
                 "*Crafting Burner Miner…* Grab the empty starter box (hold [Left mouse]) while it finishes, then \
@@ -259,10 +256,18 @@ impl Game {
         self.sim.opening?.marker(step, &self.sim.factory)
     }
 
-    /// Whether a prompt over `cell` shows from afar: a patch, or a box of the line to walk back to.
+    /// Whether the way to `cell` is worth a bearing in the words: the box for the coal miner only from some way off.
+    fn is_walk(&self, step: Step, cell: IVec3, kind: u8) -> bool {
+        let near = (cell.as_vec3() - self.body().pos).length() < RUN_RANGE / 2.0;
+        self.lies_far(cell, kind) && !(step == Step::BoxCoal && near)
+    }
+
+    /// Whether a prompt over `cell` shows from afar: a patch, a box of the line to walk back to, or the way back to the
+    /// coal miner with it.
     fn lies_far(&self, cell: IVec3, kind: u8) -> bool {
         let line = |o: crate::opening::Opening| {
-            cell == o.source || cell == o.out && matches!(self.scene_step(), Step::Craft | Step::CraftIron)
+            let back = self.scene_step() == Step::BoxCoal;
+            back || cell == o.source || cell == o.out && matches!(self.scene_step(), Step::Craft | Step::CraftIron)
         };
         is_patch(kind) || kind == PROMPT_ENTER || !self.is_tutorial() && self.sim.opening.is_some_and(line)
     }
@@ -286,8 +291,12 @@ impl Game {
 
     /// A floating prompt over `cell`: the camera-relative point and the kind, or nothing when it is too far to show.
     fn float_prompt(&self, cell: IVec3, kind: u8) -> Vec<f32> {
+        self.prompt_within(cell, kind, if self.lies_far(cell, kind) { PATCH_RANGE } else { PROMPT_RANGE })
+    }
+
+    fn prompt_within(&self, cell: IVec3, kind: u8, range: f64) -> Vec<f32> {
         let at = cell.as_vec3() + Vec3::new(0.5, 0.5 + PROMPT_LIFT, 0.5) - self.render_eye;
-        if at.length() > if self.lies_far(cell, kind) { PATCH_RANGE } else { PROMPT_RANGE } {
+        if at.length() > range || kind == PROMPT_NONE {
             return Vec::new();
         }
         vec![at.x as f32, at.y as f32, at.z as f32, kind as f32]

@@ -34,7 +34,8 @@
 .guide-docked .hint-stage {
   top: 10px;
   bottom: auto;
-  width: min(860px, calc(100vw - 24px));
+  /* Clear of the unlock cards in the HUD's left column (340px, hud-columns.css) where the screen is wide enough. */
+  width: min(860px, calc(100vw - 24px), max(560px, calc(100vw - 740px)));
 }
 
 .guide-docked .hint-stage .hint {

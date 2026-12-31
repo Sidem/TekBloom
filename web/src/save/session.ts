@@ -182,12 +182,20 @@ export class Session {
   }
 }
 
+let leaving = false;
+
+/** Whether the page is on its way to another world, saved and asked for by the player: closing it then needs no question. */
+export function isLeaving(): boolean {
+  return leaving;
+}
+
 /** Opens another world (new or saved) from a running one: saves this one and reloads the page into that one. */
 export async function switchTo(store: WorldStore, session: Session | null, meta: WorldMeta): Promise<void> {
   await session?.finish();
   await store.put({ ...meta, updated: latestStamp(await store.list()) });
   const url = new URL(soloUrl());
   url.searchParams.set('play', meta.id);
+  leaving = true;
   location.assign(url);
 }
 

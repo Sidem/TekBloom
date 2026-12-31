@@ -44,7 +44,7 @@ pub const HINTS: &[Hint] = &[
         done: |inv, _, _| [COAL_ORE, IRON_ORE, COPPER_ORE].iter().any(|&o| inv.count(o.into()) > 0),
     },
     Hint {
-        text: "Make ingots: press [E] and craft a *Stone Furnace* from 16 stone, place it, and [Right-click] it to \
+        text: "Make ingots: press [E] and craft a *Smelter* from 16 stone, place it, and [Right-click] it to \
                give it coal ore or logs as fuel and iron or copper ore to melt. Ingots come out after a few \
                seconds; take them from its panel.",
         done: |inv, f, _| f.processors_of(crate::block::SMELTER) > 0 || inv.count(IRON_INGOT) > 0,

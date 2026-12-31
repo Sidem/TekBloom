@@ -129,6 +129,13 @@ fn box_beside_the_coal_miner(g: &mut Game, seed: u32) -> IVec3 {
     assert_eq!(step(g), Step::BoxCoal, "seed {seed}: a lit miner with nowhere to put its coal");
     assert_eq!(g.opening_prompt(), Some((o.source, PROMPT_HOLD_LEFT)), "seed {seed}: take the line's first box");
     assert!(!g.opening_marker().is_empty(), "seed {seed}: the box to fetch shows from the patch");
+    let words = |g: &Game| g.opening_text(g.opening_step());
+    let home = g.body().pos;
+    g.teleport(f64::from(o.source.x) + 30.5, home.y, f64::from(o.source.z) + 0.5);
+    let far = words(g);
+    g.teleport(f64::from(o.source.x) + 2.5, f64::from(o.source.y), f64::from(o.source.z) + 0.5);
+    assert!(far.len() > words(g).len(), "seed {seed}: the way to it is told from afar only: {far}");
+    g.teleport(home.x, home.y, home.z);
     // A box of their own does as well, while the line's still stands.
     g.give(STORAGE, 1);
     g.run_ticks(1);

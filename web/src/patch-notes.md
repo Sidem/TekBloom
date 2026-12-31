@@ -4,12 +4,18 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
-## 2026-12-31 · v0.31.0 · More natural trees
+## 2026-12-31 · v0.31.0 · More natural trees and a clearer first power grid
 - Trees look a lot more like real ones now. Before, their branches ended in thick spikes and the leaves were round clumps around them. Now the limbs bend and get thinner toward their ends, and every leaf sits on a twig that grows out of a branch.
 - Each kind of tree has its own twigs: pines have long needles, redwoods short ones in flat sprays, cherries carry their blossoms in bunches, baobab leaves are shaped like a hand, and palms have whole fronds.
 - Oaks, birches, cherries and baobabs show their twigs when they're bare, e.g. in winter.
 - Trees of all kinds are drawn with simpler branches when they're far away, so a forest should cost your graphics card about as much as before.
-- Only the look changed. Trees stand where they stood in your world and give the same wood.
+- Only the look of the trees changed. They stand where they stood in your world and give the same wood.
+- The cards for your first power grid sometimes pointed at the wrong place, e.g. at the copper while they asked for ingots. Now the card, the marker and the map show the same next step.
+- A new generator, pole or miner could end up in the backpack because the hotbar was full. While the first quests ask for it, it goes to the hotbar now, and the card says which key to press.
+- Shift-click did nothing when the hotbar was full, so now the item swaps places with the one in your hand.
+- The tip about the furnace and boxes asked you to craft one, but you didn't have the materials. Now it only shows you where they are.
+- Clicks on a machine's buttons sometimes got lost while a belt was feeding it. That's fixed.
+- The bed did nothing during the day and didn't say why. Now it tells you to wait until it is dark.
 
 ## 2026-12-30 · v0.30.1 · One tutorial room at a time
 - The next lesson starts when you walk into its room. Before, its instructions appeared as soon as you finished the last room, while you were still standing in the old one. Until you walk in, the card tells you to go through the gate, and the open gate is outlined.

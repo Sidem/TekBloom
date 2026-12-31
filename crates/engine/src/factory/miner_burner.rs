@@ -98,6 +98,8 @@ pub struct CoalMinerView {
     pub ore: ItemId,
     /// It has been given fuel: some is held or burning, or it has dug something.
     pub lit: bool,
+    /// Its fire has something to burn now.
+    pub burns: bool,
     /// It has somewhere to put what it digs: a box or smelter beside it, or a belt leading away.
     pub feeds: bool,
 }
@@ -108,6 +110,7 @@ impl super::Factory {
         self.miners.iter().filter(|m| m.is_coal() && m.deposit.is_some()).map(|m| CoalMinerView {
             pos: m.pos,
             ore: m.ore,
+            burns: m.burner.fuel.total() > 0 || m.burner.energy > 0,
             lit: m.burner.fuel.total() > 0 || m.burner.energy > 0 || m.out.total() > 0,
             feeds: !m.outs.is_empty(),
         })

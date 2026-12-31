@@ -6,7 +6,7 @@ import type { Input } from './input';
 import type { Coop } from './net/coop';
 import { DEFAULT_RADIUS } from './render/quality';
 import { clock } from './render/sky';
-import { message, type Opened, type Session, soloUrl } from './save/session';
+import { isLeaving, message, type Opened, type Session, soloUrl } from './save/session';
 import type { InventoryPanel } from './ui/inventory';
 import type { Loader } from './ui/loader';
 import type { Menu } from './ui/menu';
@@ -131,6 +131,7 @@ export function wirePause(parts: PauseParts): { pause: () => void; enter: () => 
       });
   });
   window.addEventListener('beforeunload', (e) => {
+    if (isLeaving()) return; // to another world, from the tutorial's end screen
     if (!menu.isOpen || performance.now() - leftGame < 1000) e.preventDefault();
   });
   input.onLockChange = (locked) => {

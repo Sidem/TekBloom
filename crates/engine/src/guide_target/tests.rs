@@ -120,3 +120,35 @@ fn the_start_kit_is_explained_until_one_is_crafted() {
     let loaded = Game::load(&g.save(), 2).unwrap();
     assert_eq!(loaded.opening_now(), Step::Done);
 }
+
+/// The gift can also just be read: the pack often pays for neither, so looking at the two and closing the menu will do.
+#[test]
+fn the_start_kit_needs_no_crafting() {
+    let mut g = Game::new_normal(2024, 2);
+    g.sim.opening.as_mut().unwrap().progress = Progress::Over;
+    g.set_open_panel("box", 0, 0, 0);
+    g.set_open_panel("", 0, 0, 0);
+    assert_eq!(g.opening_now(), Step::StartKit, "another panel is not it");
+    g.set_open_panel("build", 0, 0, 0);
+    assert_eq!(g.opening_now(), Step::StartKit, "it is explained while the menu is open");
+    assert!(g.guide_target().is_empty(), "nothing to press that does nothing");
+    let loaded = Game::load(&g.save(), 2).unwrap();
+    assert_eq!(loaded.opening_now(), Step::Done, "a loaded world doesn't say it again");
+    g.set_open_panel("", 0, 0, 0);
+    assert_eq!(g.opening_now(), Step::Done);
+}
+
+/// The Craft step over an open box counts the ingots like the card without one, and says to close it.
+#[test]
+fn the_craft_step_over_a_box_says_what_is_missing() {
+    let mut g = Game::new_normal(2024, 2);
+    let o = g.sim.opening.unwrap();
+    g.sim.opening.as_mut().unwrap().progress = Progress::Mining;
+    assert_eq!(g.opening_now(), Step::Craft);
+    g.give(IRON_INGOT.0, 32);
+    g.give(STONE, 16);
+    g.run_ticks(1);
+    g.set_open_panel("box", o.source.x, o.source.y, o.source.z);
+    let text = g.opening_text(g.opening_step());
+    assert_eq!(text, format!("{} (Close this with [E] first.)", g.craft_opening_text()));
+}
