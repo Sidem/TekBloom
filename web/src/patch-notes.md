@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2027-01-01 · v0.32.1 · No more browser menu while you hold
+- On phones and tablets, holding a finger on the screen sometimes opened the browser's own menu in the middle of mining or walking. It stays closed now.
+
 ## 2027-01-01 · v0.32.0 · Play on phones and tablets
 - TekBloom runs on phones and tablets now, on Android and iOS. Before, they only showed a note that the game needs a computer.
 - Your left thumb walks and your right thumb looks around. There are four big buttons for mining, using, jumping and going down. Other buttons, e.g. to turn a belt, only show up when they do something. All screens and tools are in the menu next to the small map.

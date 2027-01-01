@@ -10,7 +10,7 @@ import { h } from '../ui/dom';
 import { keyLabels } from '../ui/keyboard-layout';
 import { Game } from '../wasm/engine';
 import { PanelTouch } from './panels';
-import { fillOnTap, noPageZoom, shareAddress } from './screen';
+import { fillOnTap, noPageGestures, shareAddress } from './screen';
 import type { PhoneTest, TestSources } from './test';
 import { TouchPad } from './touch';
 import { speakTouch, touchText, WORDS } from './words';
@@ -35,7 +35,7 @@ export class Phone {
   constructor(readonly test: PhoneTest | null) {
     fillOnTap();
     shareAddress();
-    noPageZoom();
+    noPageGestures();
     keyLabels.words = WORDS;
     keyLabels.say = touchText;
     speakTouch(Game.prototype);

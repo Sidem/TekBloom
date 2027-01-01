@@ -7,14 +7,14 @@
 import './frame.css';
 import { button, h } from '../ui/dom';
 import { embedded, isApple } from '../ui/touch-device';
-import { fillScreen, layoutWidth, noPageZoom } from './screen';
+import { fillScreen, layoutWidth, noPageGestures } from './screen';
 
 /** How long a browser may take to turn the screen before the picture is turned instead. */
 const TURN_MS = 600;
 
 export function startOnPhone(): void {
   document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, user-scalable=no');
-  noPageZoom();
+  noPageGestures();
   if (isApple() && embedded()) offerTab();
   else frameGame();
 }

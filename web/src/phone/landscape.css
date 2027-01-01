@@ -5,6 +5,8 @@ html,
 body {
   overscroll-behavior: none; /* no pull to reload */
   touch-action: pan-x pan-y; /* no zooming by double tap */
+  -webkit-touch-callout: none; /* nor Safari's menu and selection for a held finger */
+  -webkit-user-select: none;
 }
 
 /* Keys have no caps to show here: what they do is a button (context.ts) or a tap on the slot. */

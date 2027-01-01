@@ -26,9 +26,14 @@ export function shareAddress(): void {
   if (outer !== window) outer.history.replaceState(null, '', location.href);
 }
 
-/** Safari zooms a page with two fingers whatever its `viewport` says. */
-export function noPageZoom(): void {
+/** Takes the browser's own gestures away: Safari zooms a page with two fingers whatever its `viewport` says, and a finger held
+ *  down opens a menu (right-click's event), which also takes the finger from the game. Text that can be selected keeps it. */
+export function noPageGestures(): void {
   document.addEventListener('gesturestart', (e) => e.preventDefault());
+  window.addEventListener('contextmenu', (e) => {
+    const el = e.target as Element;
+    if (!el.matches('input, textarea') && getComputedStyle(el).userSelect !== 'text') e.preventDefault();
+  }, true);
 }
 
 export async function fillScreen(page: Window): Promise<void> {

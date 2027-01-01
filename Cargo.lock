@@ -67,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "tekbloom-engine"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "console_error_panic_hook",
  "rustc-hash",
