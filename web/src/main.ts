@@ -242,6 +242,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   phone?.play({ game, input, renderer, canvas, memory: wasm.memory, log: () => diag.log });
   const perf = new PerfPanel({ game, renderer, frames, sky: skyStore, quality, canvas, coop: () => coop, timing: () => ({ frameMs, workMs: stream.ms }) });
   shell.feedback.connectWorld(() => perf.report());
+  input.onFeedback = () => shell.feedback.triggerQuickSnap();
   const diag = new Diagnostics({ game, renderer, canvas, memory: wasm.memory, frames, quality, sky: skyStore, session, version: VERSION, summary: () => perf.report() });
   const diagPanel = new DiagnosticsPanel(diag, () => menu.play.click(), () => !menu.play.disabled, (text) => playerList.notice(text));
   document.getElementById('perf-settings')!.append(diagPanel.el);
@@ -446,7 +447,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
 
     const inPanel = panelOpen(), hideHud = menu.isOpen && !menu.previewing;
     const canvasSize = `${canvas.clientWidth}x${canvas.clientHeight}`;
-    const renderGap = loading ? 250 : menu.previewing || (!menu.isOpen && !inPanel) || canvasSize !== lastCanvasSize ? 0 : menu.isOpen ? 250 : 67;
+    const renderGap = loading ? 250 : menu.previewing || shell.feedback.wantsFrame || (!menu.isOpen && !inPanel) || canvasSize !== lastCanvasSize ? 0 : menu.isOpen ? 250 : 67;
     if (now - lastRender >= renderGap) {
       lastRender = now; lastCanvasSize = canvasSize;
       views.frame(); scope.update(); signFaces.update();

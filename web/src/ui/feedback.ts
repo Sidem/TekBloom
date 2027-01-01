@@ -1,7 +1,8 @@
 // "Feedback" menu page (index.html `[data-page="feedback"]`): in-game bug report and feedback
-// form with automatic live 3D screenshot capture + markup (feedback-annotator.ts), browser and
-// machine diagnostics, and a signed SVG CAPTCHA. Built once in shell.ts so it works on both the
-// title screen and the pause menu; main.ts connects `connectWorld` and calls `onGameFrame`.
+// form with full-screen 3D + HUD/UI screenshot capture (dom-snap.ts), interactive markup
+// (feedback-annotator.ts), browser/machine diagnostics, and a signed SVG CAPTCHA.
+// Built once in shell.ts so it works on both the title screen and in-game; `F8` snaps any
+// visible screen (HUD, inventory, machine panel, menu, or title) straight into the annotator.
 
 import './feedback.css';
 import {
@@ -11,19 +12,16 @@ import {
   COOLDOWN_MS,
   type FeedbackKind,
   fetchCaptchaChallenge,
-  formatDetails,
   MESSAGE_MAX,
   sendFeedback,
   validateFeedback,
 } from '../net/feedback';
-import { type GpuFacts, probeGpu } from '../render/gpu-probe';
 import { button, h } from './dom';
+import { captureScreenCanvas, copyWebGlCanvas } from './dom-snap';
 import { ScreenshotAnnotator } from './feedback-annotator';
+import { FeedbackInfo, readLastSent, writeLastSent } from './feedback-info';
 import { VERSION } from './patch-notes';
 
-const LAST_SENT_KEY = 'opencraft.feedback.lastSent';
-const MAX_ERRORS = 5;
-const MAX_ERROR_LEN = 180;
 const REFRESH_MARGIN_MS = 30_000;
 
 const KINDS: readonly { id: FeedbackKind; label: string; placeholder: string }[] = [
@@ -31,6 +29,20 @@ const KINDS: readonly { id: FeedbackKind; label: string; placeholder: string }[]
   { id: 'feedback', label: 'Feedback', placeholder: 'What felt great, confusing, slow, or frustrating?' },
   { id: 'suggestion', label: 'Suggestion', placeholder: 'What would you like to see added or changed?' },
 ];
+
+export interface FeedbackHost {
+  /** Opens the Feedback menu page (from title screen or pause menu). */
+  openFeedback: () => void;
+  /** Hides the menu while the player navigates to the screen/UI they want to capture. */
+  hideForPick: () => void;
+  /** True when `#menu` is open (used to decide whether a quick F8 snap should include the menu). */
+  isMenuOpen: () => boolean;
+}
+
+interface PendingSnap {
+  hideMenu: boolean;
+  reopen: boolean;
+}
 
 export class FeedbackPanel {
   readonly el = h('form', 'fb');
@@ -49,17 +61,17 @@ export class FeedbackPanel {
   private readonly captchaRefresh: HTMLButtonElement;
   private readonly sendBtn = h('button', 'fb-send', 'Send report');
   private readonly status = h('p', 'fb-status');
+  private readonly snapBar = h('div', 'fb-snap-bar hidden');
 
-  private readonly errors: string[] = [];
-  private gameReport: (() => string) | null = null;
+  private readonly info = new FeedbackInfo();
   private hasWorld = false;
-  private wantSnap = false;
-  private cachedGpu: GpuFacts | null = null;
+  private pendingSnap: PendingSnap | null = null;
+  private pickMode = false;
   private challenge: CaptchaChallenge | null = null;
   private loadingCaptcha = false;
   private sending = false;
 
-  constructor() {
+  constructor(private readonly host: FeedbackHost) {
     this.el.noValidate = true;
 
     const kinds = h('div', 'fb-kinds');
@@ -73,12 +85,10 @@ export class FeedbackPanel {
 
     const shotHead = h('div', 'fb-row');
     shotHead.append(
-      h('span', 'fb-label', 'Screenshot (optional — mark where the issue is)'),
-      h('span', 'fb-count', 'Ctrl+V to paste'),
+      h('span', 'fb-label', 'Screenshot (drag to mark the issue)'),
+      h('span', 'fb-count', 'F8 anywhere · Ctrl+V paste'),
     );
-    this.annotator.onRetake = () => {
-      if (this.hasWorld) this.wantSnap = true;
-    };
+    this.annotator.onPickScreen = () => this.startPickScreen();
 
     this.message.rows = 4;
     this.message.maxLength = MESSAGE_MAX;
@@ -167,34 +177,94 @@ export class FeedbackPanel {
       void this.submit();
     });
 
+    this.snapBar.append(
+      h('span', 'fb-snap-text', 'Open the HUD, panel or menu with the bug, then press F8 or click Snap'),
+      button('fb-snap-go', 'Snap now (F8)', () => this.triggerQuickSnap()),
+      button('secondary-btn', 'Cancel', () => this.cancelPickScreen()),
+    );
+    document.body.append(this.snapBar);
+
     window.addEventListener('paste', (e) => this.onPaste(e));
-    this.watchErrors();
+    window.addEventListener('keydown', (e) => {
+      if (this.hasWorld || e.code !== 'F8' || e.repeat) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
+      e.preventDefault();
+      this.triggerQuickSnap();
+    });
     this.selectKind('bug');
     this.updateCount();
   }
 
-  /** Connects the live in-world performance report and enables automatic 3D screenshot capture. */
+  /** True when the next WebGL2 frame should render immediately for a crisp screenshot capture. */
+  get wantsFrame(): boolean {
+    return this.pendingSnap !== null;
+  }
+
+  /** Connects the live in-world performance report and enables WebGL2+DOM frame capture. */
   connectWorld(report: () => string): void {
-    this.gameReport = report;
+    this.info.setGameReport(report);
     this.hasWorld = true;
-    this.annotator.setCanRetake(true);
     this.syncPreview();
   }
 
   /** Called by menu.ts when the player opens the Feedback page. */
   onOpen(): void {
-    if (this.hasWorld && !this.annotator.hasImage) this.wantSnap = true;
+    if (this.pickMode) this.setPickMode(false);
+    if (!this.annotator.hasImage && !this.pendingSnap) {
+      this.requestSnap({ hideMenu: true, reopen: false });
+    }
     if (!this.challenge || Date.now() > this.challenge.expiresAt - REFRESH_MARGIN_MS) {
       void this.loadCaptcha(false);
     }
     this.syncPreview();
   }
 
+  /** Instant F8 (or floating Snap button): captures whatever is on screen right now (3D + HUD + open panel/menu) and opens Feedback. */
+  triggerQuickSnap(): void {
+    const onFeedbackPage = this.host.isMenuOpen() && !this.el.closest('.menu-page')?.classList.contains('hidden');
+    if (this.pickMode) this.setPickMode(false);
+    this.requestSnap({ hideMenu: onFeedbackPage, reopen: true });
+  }
+
   /** Called right after `renderer.render(...)` in main.ts so the WebGL2 drawing buffer is valid. */
   onGameFrame(canvas: HTMLCanvasElement): void {
-    if (!this.wantSnap) return;
-    this.wantSnap = false;
-    this.annotator.captureFromCanvas(canvas);
+    const snap = this.pendingSnap;
+    if (!snap) return;
+    this.pendingSnap = null;
+    const gameLayer = copyWebGlCanvas(canvas);
+    void this.finishSnap(gameLayer, snap);
+  }
+
+  private startPickScreen(): void {
+    this.setPickMode(true);
+    this.host.hideForPick();
+  }
+
+  private cancelPickScreen(): void {
+    this.setPickMode(false);
+    this.host.openFeedback();
+  }
+
+  private setPickMode(on: boolean): void {
+    this.pickMode = on;
+    this.snapBar.classList.toggle('hidden', !on);
+  }
+
+  private requestSnap(snap: PendingSnap): void {
+    if (this.hasWorld) {
+      this.pendingSnap = snap;
+      return;
+    }
+    void this.finishSnap(null, snap);
+  }
+
+  private async finishSnap(gameLayer: HTMLCanvasElement | null, snap: PendingSnap): Promise<void> {
+    const shot = await captureScreenCanvas({ gameLayer, hideMenu: snap.hideMenu });
+    this.annotator.setCanvas(shot);
+    if (snap.reopen) {
+      this.host.openFeedback();
+      this.setStatus('Screenshot captured — drag on it to point at the issue.', 'ok');
+    }
   }
 
   private selectKind(kind: FeedbackKind): void {
@@ -212,40 +282,8 @@ export class FeedbackPanel {
     this.count.textContent = `${this.message.value.length} / ${MESSAGE_MAX}`;
   }
 
-  private gpuFacts(): GpuFacts {
-    if (this.cachedGpu) return this.cachedGpu;
-    try {
-      const gl = document.createElement('canvas').getContext('webgl2');
-      if (gl) {
-        this.cachedGpu = probeGpu(gl);
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        return this.cachedGpu;
-      }
-    } catch {
-      // Fall through to unknown.
-    }
-    return (this.cachedGpu = { name: '', kind: 'unknown' });
-  }
-
   private buildMeta(): string {
-    if (!this.includeMeta.checked) return '';
-    const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { platform?: string } };
-    const gpu = this.gameReport ? { name: '', kind: '' } : this.gpuFacts();
-    return formatDetails({
-      version: VERSION,
-      host: location.host,
-      platform: nav.userAgentData?.platform || navigator.platform || '',
-      browser: navigator.userAgent,
-      gpu: gpu.name,
-      gpuKind: gpu.kind,
-      cores: navigator.hardwareConcurrency || 0,
-      memoryGb: nav.deviceMemory,
-      window: [window.innerWidth, window.innerHeight],
-      screen: [window.screen.width, window.screen.height],
-      ratio: Number(window.devicePixelRatio.toFixed(2)),
-      gameReport: this.gameReport ? this.gameReport() : '',
-      errors: this.errors,
-    });
+    return this.includeMeta.checked ? this.info.build() : '';
   }
 
   private syncPreview(): void {
@@ -341,39 +379,5 @@ export class FeedbackPanel {
     if (!file) return;
     e.preventDefault();
     void this.annotator.loadFile(file);
-  }
-
-  private watchErrors(): void {
-    const record = (text: string) => {
-      const clean = text.replace(/\s+/g, ' ').trim().slice(0, MAX_ERROR_LEN);
-      if (!clean || this.errors[this.errors.length - 1] === clean) return;
-      this.errors.push(clean);
-      if (this.errors.length > MAX_ERRORS) this.errors.shift();
-    };
-    window.addEventListener('error', (e) => {
-      const loc = e.filename ? ` (${e.filename.split('/').pop()}:${e.lineno})` : '';
-      record(`${e.message || 'Error'}${loc}`);
-    });
-    window.addEventListener('unhandledrejection', (e) => {
-      const r = e.reason;
-      record(`Unhandled rejection: ${r instanceof Error ? r.message : String(r)}`);
-    });
-  }
-}
-
-function readLastSent(): number {
-  try {
-    const n = Number(localStorage.getItem(LAST_SENT_KEY));
-    return Number.isFinite(n) ? n : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function writeLastSent(at: number): void {
-  try {
-    localStorage.setItem(LAST_SENT_KEY, String(at));
-  } catch {
-    // Storage unavailable; Worker rate limit still applies.
   }
 }

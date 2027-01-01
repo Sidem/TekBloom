@@ -192,3 +192,41 @@
 .fb-status.err {
   color: #ff9a86;
 }
+
+/* Floating top bar while the player opens any HUD, panel or menu to capture it. */
+.fb-snap-bar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px 8px 16px;
+  border-radius: 12px;
+  background: rgba(16, 19, 26, 0.94);
+  border: 1px solid var(--accent);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+}
+
+.fb-snap-text {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.fb-snap-go {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #1b1208;
+  font: 700 13px var(--font);
+  cursor: pointer;
+}
+
+.fb-snap-go:hover {
+  filter: brightness(1.08);
+}

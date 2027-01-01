@@ -58,6 +58,8 @@ export class Input {
   onLockChange: (locked: boolean) => void = () => {};
   /** Called synchronously inside the F9 keydown gesture so browser capture/save pickers stay allowed. */
   onRecord: () => void = () => {};
+  /** Called on F8 to snap the current screen (3D + HUD/panel/menu) into the Feedback page. */
+  onFeedback: () => void = () => {};
 
   private readonly keys = new Set<string>();
   private lookX = 0;
@@ -176,6 +178,12 @@ export class Input {
     if (e.code === 'F3') {
       e.preventDefault();
       if (down && !e.repeat) this.actions.push({ kind: 'debug' });
+      return;
+    }
+    if (e.code === 'F8') {
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
+      e.preventDefault();
+      if (down && !e.repeat) this.onFeedback();
       return;
     }
     if (e.code === 'F9') {

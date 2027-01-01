@@ -58,6 +58,17 @@
   color: #ff9a86;
 }
 
+.fba-pick {
+  border-color: rgba(250, 149, 73, 0.45);
+  color: var(--accent);
+}
+
+.fba-drop .fba-stage,
+.fba-drop .fba-empty {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 .fba-swatch {
   width: 18px;
   height: 18px;

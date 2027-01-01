@@ -18,6 +18,7 @@
 #menu {
   position: fixed;
   inset: 0;
+  z-index: 21;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -25,10 +26,6 @@
 }
 
 /* On the title screen (ui/title.ts) the pages show over it, without what needs a running world. */
-#menu.at-title {
-  z-index: 21;
-}
-
 #menu.at-title .in-game,
 #menu:not(.at-title) .title-only {
   display: none;

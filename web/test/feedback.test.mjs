@@ -29,6 +29,7 @@ import {
   sendFeedback,
   validateFeedback,
 } from '../src/net/feedback.ts';
+import { stripExternalUrls, wrapForeignSvg } from '../src/ui/dom-snap.ts';
 
 const SECRET = '123:SECRET_TOKEN';
 const ENV = { TELEGRAM_BOT_TOKEN: SECRET, TELEGRAM_CHAT_ID: '987654321' };
@@ -359,4 +360,14 @@ test('parsePayload and Telegram message formatter handle edge cases safely', () 
   const msg = formatTelegramMessage({ kind: 'bug', message: 'm'.repeat(2500), meta: 'd'.repeat(2500) });
   assert.ok(msg.length <= 4000);
   assert.ok(msg.endsWith('…'));
+});
+
+test('DOM screenshot SVG wrapper keeps data URLs, strips external URLs, rewrites :root and escapes CDATA', () => {
+  assert.equal(stripExternalUrls('background: url("https://evil.example/a.png")'), 'background: none');
+  assert.equal(stripExternalUrls('background: url("data:image/png;base64,AA==")'), 'background: url("data:image/png;base64,AA==")');
+  const svg = wrapForeignSvg(1280, 720, ':root { --accent: #fa9549; } .a > .b { content: "]]>"; }', '<body><div id="hud">ok</div></body>');
+  assert.ok(svg.includes(':root, html, body { --accent: #fa9549; }'));
+  assert.ok(svg.includes(']]]]><![CDATA[>'));
+  assert.ok(svg.includes('<html xmlns="http://www.w3.org/1999/xhtml">'));
+  assert.ok(svg.includes('<div id="hud">ok</div>'));
 });

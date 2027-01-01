@@ -31,7 +31,22 @@ export async function makeShell(params: URLSearchParams, initialStore?: WorldSto
   const comfort = new ComfortStore(), sky = new SkyStore(), sound = new SoundSystem();
 
   const comfortPanel = new ComfortPanel(comfort), qualityPanel = new QualityPanel(quality);
-  const feedback = new FeedbackPanel();
+  const feedback = new FeedbackPanel({
+    openFeedback: () => {
+      if (document.getElementById('title')) return menu.openAtTitle('feedback');
+      if (document.pointerLockElement) {
+        document.addEventListener('pointerlockchange', () => menu.show('feedback'), { once: true });
+        document.exitPointerLock();
+      }
+      menu.el.classList.remove('hidden');
+      menu.show('feedback');
+    },
+    hideForPick: () => {
+      if (document.getElementById('title')) menu.closeAtTitle();
+      else menu.el.classList.add('hidden');
+    },
+    isMenuOpen: () => menu.isOpen,
+  });
   menu.onFeedback = () => feedback.onOpen();
   const fill = (id: string, el: HTMLElement) => document.getElementById(id)!.append(el);
   fill('menu-camera', comfortPanel.view);

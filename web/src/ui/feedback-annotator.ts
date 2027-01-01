@@ -45,8 +45,8 @@ export class ScreenshotAnnotator {
   private readonly undoBtn: HTMLButtonElement;
   private readonly clearBtn: HTMLButtonElement;
   private readonly expandBtn: HTMLButtonElement;
-  private readonly retakeBtn: HTMLButtonElement;
-  private readonly captureBtn: HTMLButtonElement;
+  private readonly pickBtn: HTMLButtonElement;
+  private readonly emptyPickBtn: HTMLButtonElement;
   private readonly removeBtn: HTMLButtonElement;
   private readonly modal = h('div', 'fba-modal hidden');
   private readonly modalCard = h('div', 'fba-modal-card');
@@ -58,8 +58,8 @@ export class ScreenshotAnnotator {
   private tool: Tool = 'arrow';
   private color: string = COLORS[0].hex;
   private expanded = false;
-  /** Called when the player clicks "Retake" to request a fresh in-game frame. */
-  onRetake: (() => void) | null = null;
+  /** Called when the player wants to navigate to any HUD, panel or menu and snap it. */
+  onPickScreen: (() => void) | null = null;
 
   constructor() {
     this.fileInput.type = 'file';
@@ -91,24 +91,26 @@ export class ScreenshotAnnotator {
     this.undoBtn = button('fba-btn', 'Undo', () => this.undo());
     this.clearBtn = button('fba-btn', 'Clear', () => this.clearMarks());
     this.expandBtn = button('fba-btn', 'Expand', () => this.setExpanded(!this.expanded));
-    this.retakeBtn = button('fba-btn hidden', 'Retake', () => this.onRetake?.());
+    this.pickBtn = button('fba-btn fba-pick', 'Capture screen / UI', () => this.onPickScreen?.());
+    this.pickBtn.title = 'Hide this form so you can open any HUD, inventory, machine panel or menu and snap it';
     const uploadBtn = button('fba-btn', 'Upload', () => this.fileInput.click());
     this.removeBtn = button('fba-btn fba-danger', 'Remove', () => this.clearImage());
 
     const actions = h('div', 'fba-group fba-right');
-    actions.append(this.undoBtn, this.clearBtn, this.expandBtn, this.retakeBtn, uploadBtn, this.removeBtn);
+    actions.append(this.undoBtn, this.clearBtn, this.expandBtn, this.pickBtn, uploadBtn, this.removeBtn);
     this.toolbar.append(toolGroup, colorGroup, actions);
 
-    this.captureBtn = button('secondary-btn hidden', 'Capture game view', () => this.onRetake?.());
+    this.emptyPickBtn = button('secondary-btn', 'Capture screen / UI', () => this.onPickScreen?.());
     const emptyActions = h('div', 'fba-group');
-    emptyActions.append(this.captureBtn, button('secondary-btn', 'Choose image', () => this.fileInput.click()));
+    emptyActions.append(this.emptyPickBtn, button('secondary-btn', 'Choose image', () => this.fileInput.click()));
     this.empty.append(
-      h('p', 'fba-empty-text', 'No screenshot attached. Paste with Ctrl+V or pick an image.'),
+      h('p', 'fba-empty-text', 'No screenshot yet. Capture any screen/UI, paste (Ctrl+V), or drop an image.'),
       emptyActions,
     );
 
     this.stage.append(this.canvas, this.hint);
     this.el.append(this.fileInput, this.toolbar, this.stage, this.empty);
+    this.wireDrop();
 
     this.modalHead.append(
       h('strong', '', 'Mark where the issue is'),
@@ -133,14 +135,8 @@ export class ScreenshotAnnotator {
     return this.base !== null;
   }
 
-  /** Enables the "Retake" and "Capture game view" buttons when an in-world camera is available. */
-  setCanRetake(can: boolean): void {
-    this.retakeBtn.classList.toggle('hidden', !can);
-    this.captureBtn.classList.toggle('hidden', !can);
-  }
-
-  /** Captures the live WebGL2 game canvas (must be called right after `renderer.render`). */
-  captureFromCanvas(src: HTMLCanvasElement): void {
+  /** Loads an already-composited 2D canvas screenshot (3D + HUD/UI). */
+  setCanvas(src: HTMLCanvasElement): void {
     if (src.width === 0 || src.height === 0) return;
     this.setBaseFromSource(src, src.width, src.height);
   }
@@ -229,6 +225,23 @@ export class ScreenshotAnnotator {
     this.hint.classList.toggle('hidden', this.marks.length > 0 || this.active !== null);
     this.undoBtn.disabled = this.marks.length === 0;
     this.clearBtn.disabled = this.marks.length === 0;
+  }
+
+  private wireDrop(): void {
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      this.el.classList.add('fba-drop');
+    };
+    this.el.addEventListener('dragenter', over);
+    this.el.addEventListener('dragover', over);
+    this.el.addEventListener('dragleave', () => this.el.classList.remove('fba-drop'));
+    this.el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      this.el.classList.remove('fba-drop');
+      const file = [...(e.dataTransfer?.files ?? [])].find((f) => f.type.startsWith('image/'));
+      if (file) void this.loadFile(file);
+    });
   }
 
   private wirePointer(): void {
