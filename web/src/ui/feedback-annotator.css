@@ -1,0 +1,159 @@
+/* Interactive screenshot markup widget for Feedback (ui/feedback-annotator.ts): compact tool bar,
+   drawing canvas, paste/upload empty state, and expanded lightbox editor. */
+
+.fba {
+  display: grid;
+  gap: 6px;
+}
+
+.fba-file {
+  display: none;
+}
+
+.fba-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.fba-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fba-right {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.fba-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: 600 12px var(--font);
+  cursor: pointer;
+}
+
+.fba-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.fba-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.fba-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.fba-danger:hover:not(:disabled) {
+  border-color: #e0654f;
+  color: #ff9a86;
+}
+
+.fba-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+}
+
+.fba-swatch.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.fba-stage {
+  position: relative;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--panel-border);
+  background: #0d1015;
+  line-height: 0;
+}
+
+.fba-canvas {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.fba-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(12, 14, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fba-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px dashed var(--panel-border);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.fba-empty-text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fba-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(6, 8, 12, 0.86);
+}
+
+.fba-modal-card {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px;
+  width: min(1120px, 100%);
+  max-height: 100%;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(20, 22, 29, 0.98);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+
+.fba-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fba-modal-card .fba-canvas {
+  max-height: calc(100vh - 150px);
+}

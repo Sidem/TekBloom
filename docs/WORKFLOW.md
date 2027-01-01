@@ -118,9 +118,17 @@ Deployed at **<https://opencraft-signal.opencraft.workers.dev>** (the user's acc
    and API token (shown once). Then `npx wrangler secret put TURN_KEY_ID` and `npx wrangler secret put
    TURN_KEY_API_TOKEN`. The first 1,000 GB a month are free, then $0.05/GB; without the secrets `/ice`
    gives free STUN only. `npx wrangler secret delete TURN_KEY_API_TOKEN` turns the relay off.
-3. **Check:** `npm run smoke -- https://opencraft-signal.opencraft.workers.dev` ends with "smoke test
+3. **In-game feedback via Telegram Bot DM (`GET /feedback/challenge`, `POST /feedback`):** Create a
+   bot with `@BotFather` in Telegram (`/newbot`), send a text message to your new bot, then fetch
+   your numeric chat ID from `https://api.telegram.org/bot<TOKEN>/getUpdates`
+   (`result[0].message.chat.id`). Set both secrets on the Worker (`cd signal`):
+   `npx wrangler secret put TELEGRAM_BOT_TOKEN` and `npx wrangler secret put TELEGRAM_CHAT_ID`, then
+   redeploy (`npx wrangler deploy`). Supports annotated screenshots (`sendPhoto` + threaded details)
+   and a built-in HMAC-signed SVG CAPTCHA (key derived from `TELEGRAM_BOT_TOKEN`, or an optional
+   `CAPTCHA_SECRET`). Without both secrets, `/feedback` returns 503.
+4. **Check:** `npm run smoke -- https://opencraft-signal.opencraft.workers.dev` ends with "smoke test
    passed" (and "TURN included" once step 2 is done).
-4. **Play test:** on the site, "Host this world" in the menu, then open the link it shows on another
+5. **Play test:** on the site, "Host this world" in the menu, then open the link it shows on another
    machine. To force the TURN relay, use `<site>/?host&relay` and `<site>/?join=<code>&relay`.
 
 A site on another domain goes in `ALLOWED_ORIGINS` (`wrangler.jsonc`). Durable Objects on the Free plan

@@ -16,7 +16,7 @@ import { keyLabels } from './keyboard-layout';
 import { PatchNotes, VERSION } from './patch-notes';
 import { wireSettingsTabs } from './settings-tabs';
 
-export type Page = 'home' | 'worlds' | 'together' | 'settings' | 'sound' | 'controls' | 'notes';
+export type Page = 'home' | 'worlds' | 'together' | 'settings' | 'sound' | 'controls' | 'notes' | 'feedback';
 
 export class Menu {
   readonly el = document.getElementById('menu')!;
@@ -34,6 +34,8 @@ export class Menu {
   private page: Page = 'home';
   /** Called when the home page shows: redraws the overview (home.ts), which main.ts sets. */
   onHome: () => void = () => {};
+  /** Called when the feedback page shows: snaps a screenshot and loads a fresh CAPTCHA (shell.ts). */
+  onFeedback: () => void = () => {};
 
   constructor() {
     for (const tab of this.tabs) tab.addEventListener('click', () => this.show(tab.dataset.tab as Page));
@@ -86,6 +88,7 @@ export class Menu {
     this.main.scrollTop = 0;
     if (page === 'home') this.onHome();
     if (page === 'notes') this.notes.markRead();
+    if (page === 'feedback') this.onFeedback();
   }
 
   /** Shows the menu on its home page: the pause screen. */

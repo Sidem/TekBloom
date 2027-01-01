@@ -23,7 +23,6 @@ import { WorldsPanel } from './worlds';
 const LINKS = [
   ['GitHub', 'https://github.com/Sidem/TekBloom'],
   ['itch.io', 'https://hexlife.itch.io/tekbloom'],
-  ['Report a problem', 'https://github.com/Sidem/TekBloom/issues'],
 ];
 
 export class Title {
@@ -44,7 +43,11 @@ export class Title {
     const back = h('div', 'title-art');
     back.style.backgroundImage = `url("${art}")`;
     const foot = h('footer', 'title-foot');
-    foot.append(h('span', '', `v${VERSION}`), this.notes);
+    foot.append(
+      h('span', '', `v${VERSION}`),
+      this.notes,
+      button('title-link', 'Feedback', () => this.page('feedback')),
+    );
     for (const [name, href] of LINKS) {
       const a = h('a', 'title-link', name);
       [a.href, a.target, a.rel] = [href, '_blank', 'noopener'];

@@ -2,23 +2,30 @@
  * TekBloom signalling Worker (co-op, DEV_PLAN section 2): introduces co-op peers so they can open WebRTC
  * data channels to each other, then steps aside. No game logic or game data passes through here.
  *
- *   POST /room         → { code }: a fresh room code for a host
- *   GET  /room/<code>  → WebSocket into that room (?role=host or ?role=join); protocol in room.ts
- *   GET  /ice          → { iceServers }: Cloudflare STUN plus short-lived Cloudflare TURN credentials
+ *   POST /room               → { code }: a fresh room code for a host
+ *   GET  /room/<code>        → WebSocket into that room (?role=host or ?role=join); protocol in room.ts
+ *   GET  /ice                → { iceServers }: Cloudflare STUN plus short-lived Cloudflare TURN credentials
+ *   GET  /feedback/challenge → { token, image }: signed SVG CAPTCHA challenge for /feedback
+ *   POST /feedback           → { ok: true }: forwards in-game feedback/bug reports (+ optional screenshot) to Telegram
  *
- * Secrets (`npx wrangler secret put`): TURN_KEY_ID and TURN_KEY_API_TOKEN; without them /ice gives
- * STUN only. Browsers may call it only from ALLOWED_ORIGINS (wrangler.jsonc) or localhost; the origin
- * check stops other websites, not scripts, so the TURN key itself never leaves the Worker.
+ * Secrets (`npx wrangler secret put`): TURN_KEY_ID and TURN_KEY_API_TOKEN (without them /ice gives
+ * STUN only), plus TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (for /feedback). Browsers may call it only
+ * from ALLOWED_ORIGINS (wrangler.jsonc) or localhost; the origin check stops other websites, not
+ * scripts, so secrets never leave the Worker.
  * Deploying: docs/WORKFLOW.md section 4.
  */
 
 export { Room } from './room';
+import { handleFeedback, handleFeedbackChallenge } from './feedback';
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
   ALLOWED_ORIGINS: string;
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
+  CAPTCHA_SECRET?: string;
 }
 
 /** Room codes: six characters from an alphabet without look-alikes (0/O, 1/I/L). */
@@ -46,6 +53,10 @@ export default {
     if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), origin);
     if (request.method === 'POST' && url.pathname === '/room') return cors(json({ code: newCode() }), origin);
     if (request.method === 'GET' && url.pathname === '/ice') return cors(json({ iceServers: await ice(env) }), origin);
+    if (request.method === 'GET' && url.pathname === '/feedback/challenge') {
+      return cors(await handleFeedbackChallenge(env), origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/feedback') return cors(await handleFeedback(request, env), origin);
     if (request.method === 'GET' && parts.length === 2 && parts[0] === 'room') {
       const code = parts[1].toUpperCase();
       if (!CODE_PATTERN.test(code)) return new Response('bad room code', { status: 400 });
@@ -103,6 +114,7 @@ function cors(response: Response, origin: string | null): Response {
   if (origin) {
     response.headers.set('Access-Control-Allow-Origin', origin);
     response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type');
     response.headers.set('Vary', 'Origin');
   }
   return response;

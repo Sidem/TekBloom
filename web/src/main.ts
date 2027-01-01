@@ -241,6 +241,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   const frames = new FrameTimes();
   phone?.play({ game, input, renderer, canvas, memory: wasm.memory, log: () => diag.log });
   const perf = new PerfPanel({ game, renderer, frames, sky: skyStore, quality, canvas, coop: () => coop, timing: () => ({ frameMs, workMs: stream.ms }) });
+  shell.feedback.connectWorld(() => perf.report());
   const diag = new Diagnostics({ game, renderer, canvas, memory: wasm.memory, frames, quality, sky: skyStore, session, version: VERSION, summary: () => perf.report() });
   const diagPanel = new DiagnosticsPanel(diag, () => menu.play.click(), () => !menu.play.disabled, (text) => playerList.notice(text));
   document.getElementById('perf-settings')!.append(diagPanel.el);
@@ -478,6 +479,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
       });
       diag.log.lap(STAGE.draw);
       recorder?.onGameFrame(now);
+      shell.feedback.onGameFrame(canvas);
     } else {
       diag.log.lap(STAGE.scenery); diag.log.lap(STAGE.draw);
     }

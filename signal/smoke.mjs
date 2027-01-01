@@ -39,6 +39,25 @@ const gone = await joinerClosed;
 check(gone.code === 4001, `the joiner hears the host left (${gone.code} ${gone.reason})`);
 const empty = await closed(await open(`${wsBase}/room/${code}?role=join`));
 check(empty.code === 4004, `joining an empty room is refused (${empty.code} ${empty.reason})`);
+
+const fbOpt = await fetch(`${base}/feedback`, { method: 'OPTIONS', headers: { Origin: 'http://localhost:5173' } });
+check(
+  fbOpt.status === 204 && /content-type/i.test(fbOpt.headers.get('Access-Control-Allow-Headers') ?? ''),
+  'feedback CORS preflight allows Content-Type',
+);
+const fbChallenge = await fetch(`${base}/feedback/challenge`);
+if (fbChallenge.status === 200) {
+  const ch = await fbChallenge.json();
+  check(typeof ch.token === 'string' && typeof ch.image === 'string' && ch.image.startsWith('data:image/svg+xml;base64,'), 'feedback challenge returns signed SVG');
+} else {
+  check(fbChallenge.status === 503, `feedback challenge reports unconfigured (${fbChallenge.status})`);
+}
+const fbBad = await fetch(`${base}/feedback`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ kind: 'bug', message: '' }),
+});
+check(fbBad.status === 400, `feedback rejects empty report (${fbBad.status})`);
 console.log('smoke test passed');
 
 function open(url) {

@@ -8,6 +8,7 @@ import { DEFAULT_RADIUS, DEFAULTS, PHONE, QualityStore } from './render/quality'
 import { SkyStore } from './render/sky/settings';
 import { WorldStore } from './save/store';
 import { ComfortPanel } from './ui/comfort';
+import { FeedbackPanel } from './ui/feedback';
 import { Loader } from './ui/loader';
 import { Menu } from './ui/menu';
 import { QualityPanel } from './ui/quality';
@@ -30,6 +31,8 @@ export async function makeShell(params: URLSearchParams, initialStore?: WorldSto
   const comfort = new ComfortStore(), sky = new SkyStore(), sound = new SoundSystem();
 
   const comfortPanel = new ComfortPanel(comfort), qualityPanel = new QualityPanel(quality);
+  const feedback = new FeedbackPanel();
+  menu.onFeedback = () => feedback.onOpen();
   const fill = (id: string, el: HTMLElement) => document.getElementById(id)!.append(el);
   fill('menu-camera', comfortPanel.view);
   fill('comfort', comfortPanel.screen);
@@ -37,5 +40,6 @@ export async function makeShell(params: URLSearchParams, initialStore?: WorldSto
   fill('quality-settings', qualityPanel.el);
   fill('quality-suggestion', qualityPanel.suggestion);
   fill('sound-panel', new SoundPanel(sound).el);
-  return { params, loader, menu, preview, store, pagesMoved, phone, quality, qualityPanel, comfort, sky, sound };
+  fill('feedback-panel', feedback.el);
+  return { params, loader, menu, preview, store, pagesMoved, phone, quality, qualityPanel, comfort, sky, sound, feedback };
 }
