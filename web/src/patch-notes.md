@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2027-01-01 · v0.32.3 · Feedback pause notice
+- If in-game feedback is ever paused for maintenance or spam protection, the Feedback page now tells you clearly instead of failing with a generic error.
+
 ## 2027-01-01 · v0.32.2 · In-game feedback and bug reports
 - You can now send feedback, suggestions or bug reports right from the game (open Feedback in the menu, or press F8 anywhere) without leaving the page.
 - Screenshots include the 3D world, the HUD and any open panel or menu, and you can draw arrows, circles or lines right on the image to show where a problem is.
