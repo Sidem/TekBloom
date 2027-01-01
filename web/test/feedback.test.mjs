@@ -14,6 +14,7 @@ import {
 } from '../../signal/src/captcha.ts';
 import {
   detectImageMime,
+  FEEDBACK_DISABLED_MSG,
   formatTelegramMessage,
   handleFeedback,
   handleFeedbackChallenge,
@@ -23,6 +24,12 @@ import {
   RateLimiter,
 } from '../../signal/src/feedback.ts';
 import {
+  deriveWebhookSecret,
+  handleTelegramWebhook,
+  parseCommand,
+} from '../../signal/src/telegram-webhook.ts';
+import {
+  FeedbackDisabledError,
   fetchCaptchaChallenge,
   formatDetails,
   MESSAGE_MAX,
@@ -273,7 +280,7 @@ test('Worker sends sendPhoto + threaded sendMessage when report + system info ex
 
 test('Worker enforces invalid image, oversized image, honeypot, challenge endpoint, rate limit and 502 masking', async () => {
   assert.equal((await handleFeedbackChallenge({})).status, 503);
-  const chRes = await handleFeedbackChallenge(ENV, 5_000_000);
+  const chRes = await handleFeedbackChallenge(ENV, { now: () => 5_000_000 });
   assert.equal(chRes.status, 200);
   const chJson = await chRes.json();
   assert.ok(chJson.token && chJson.image.startsWith('data:image/svg+xml;base64,'));
@@ -370,4 +377,111 @@ test('DOM screenshot SVG wrapper keeps data URLs, strips external URLs, rewrites
   assert.ok(svg.includes(']]]]><![CDATA[>'));
   assert.ok(svg.includes('<html xmlns="http://www.w3.org/1999/xhtml">'));
   assert.ok(svg.includes('<div id="hud">ok</div>'));
+});
+
+test('Telegram webhook kill switch authorizes only owner + secret and toggles feedback OFF and ON', async () => {
+  let state = { disabled: false, updatedAt: null };
+  const control = {
+    async getState() {
+      return state;
+    },
+    async setDisabled(disabled, now = Date.now()) {
+      state = { disabled, updatedAt: now };
+      return state;
+    },
+  };
+  const secret = await deriveWebhookSecret(SECRET);
+  const replies = [];
+  const captureFetch = async (_url, init) => {
+    replies.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  const webhookReq = (update, headerSecret = secret) =>
+    new Request('https://opencraft-signal.opencraft.workers.dev/telegram/webhook', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(headerSecret ? { 'X-Telegram-Bot-Api-Secret-Token': headerSecret } : {}),
+      },
+      body: JSON.stringify(update),
+    });
+
+  assert.equal(parseCommand('/OFF@MyBot'), 'off');
+  assert.equal(parseCommand('/on'), 'on');
+  assert.equal(parseCommand('/status'), 'status');
+
+  // Missing or wrong webhook secret is rejected with 403.
+  assert.equal((await handleTelegramWebhook(webhookReq({}, ''), ENV, { control })).status, 403);
+  assert.equal((await handleTelegramWebhook(webhookReq({}, 'wrong'), ENV, { control })).status, 403);
+
+  // Someone else's Telegram chat/user ID is ignored without toggling state.
+  const intruder = await handleTelegramWebhook(
+    webhookReq({ message: { text: '/off', chat: { id: 111 }, from: { id: 111 } } }),
+    ENV,
+    { control, fetchFn: captureFetch },
+  );
+  assert.equal(intruder.status, 200);
+  assert.equal((await control.getState()).disabled, false);
+  assert.equal(replies.length, 0);
+
+  // Owner sends /off -> feedback immediately turns OFF and bot confirms.
+  const offRes = await handleTelegramWebhook(
+    webhookReq({ message: { text: '/off', chat: { id: 987654321 }, from: { id: 987654321 } } }),
+    ENV,
+    { control, fetchFn: captureFetch, now: () => 9_000_000 },
+  );
+  assert.equal(offRes.status, 200);
+  assert.equal((await control.getState()).disabled, true);
+  assert.match(replies[0].text, /OFF/);
+
+  // While OFF, both challenge and submit endpoints return 503 { disabled: true }.
+  const chOff = await handleFeedbackChallenge(ENV, { control });
+  assert.equal(chOff.status, 503);
+  const chOffBody = await chOff.json();
+  assert.equal(chOffBody.disabled, true);
+  assert.equal(chOffBody.error, FEEDBACK_DISABLED_MSG);
+
+  let telegramSent = false;
+  const subOff = await handleFeedback(
+    makeJsonReq({ kind: 'bug', message: 'Valid bug report.', captchaToken: 'x', captchaAnswer: 'AAAA' }),
+    ENV,
+    { control, fetchFn: async () => ((telegramSent = true), new Response('{"ok":true}')) },
+  );
+  assert.equal(subOff.status, 503);
+  assert.equal((await subOff.json()).disabled, true);
+  assert.equal(telegramSent, false);
+
+  // Client surfaces FeedbackDisabledError on both challenge and send.
+  await assert.rejects(
+    fetchCaptchaChallenge(
+      async () => new Response(JSON.stringify({ ok: false, disabled: true, error: FEEDBACK_DISABLED_MSG }), { status: 503 }),
+      'https://example.test/feedback/challenge',
+    ),
+    (err) => err instanceof FeedbackDisabledError && err.message === FEEDBACK_DISABLED_MSG,
+  );
+  await assert.rejects(
+    sendFeedback(
+      { kind: 'bug', message: 'Valid message.', contact: '', version: '0.32.3', meta: '', captchaToken: 't', captchaAnswer: 'AAAA' },
+      async () => new Response(JSON.stringify({ ok: false, disabled: true, error: FEEDBACK_DISABLED_MSG }), { status: 503 }),
+      'https://example.test/feedback',
+    ),
+    (err) => err instanceof FeedbackDisabledError,
+  );
+
+  // Owner sends /status -> reports OFF; sends /on -> re-enables feedback.
+  await handleTelegramWebhook(
+    webhookReq({ message: { text: '/status', chat: { id: 987654321 }, from: { id: 987654321 } } }),
+    ENV,
+    { control, fetchFn: captureFetch },
+  );
+  assert.match(replies[1].text, /currently OFF/);
+
+  await handleTelegramWebhook(
+    webhookReq({ message: { text: '/on', chat: { id: 987654321 }, from: { id: 987654321 } } }),
+    ENV,
+    { control, fetchFn: captureFetch },
+  );
+  assert.equal((await control.getState()).disabled, false);
+  assert.match(replies[2].text, /now ON/);
+  assert.equal((await handleFeedbackChallenge(ENV, { control })).status, 200);
 });

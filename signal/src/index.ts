@@ -7,6 +7,7 @@
  *   GET  /ice                → { iceServers }: Cloudflare STUN plus short-lived Cloudflare TURN credentials
  *   GET  /feedback/challenge → { token, image }: signed SVG CAPTCHA challenge for /feedback
  *   POST /feedback           → { ok: true }: forwards in-game feedback/bug reports (+ optional screenshot) to Telegram
+ *   POST /telegram/webhook   → Telegram Bot commands (/off, /on, /status) to pause/resume feedback
  *
  * Secrets (`npx wrangler secret put`): TURN_KEY_ID and TURN_KEY_API_TOKEN (without them /ice gives
  * STUN only), plus TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (for /feedback). Browsers may call it only
@@ -16,15 +17,20 @@
  */
 
 export { Room } from './room';
+export { FeedbackControl } from './control';
+import type { FeedbackControl } from './control';
 import { handleFeedback, handleFeedbackChallenge } from './feedback';
+import { handleTelegramWebhook } from './telegram-webhook';
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
+  FEEDBACK_CONTROL: DurableObjectNamespace<FeedbackControl>;
   ALLOWED_ORIGINS: string;
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
   CAPTCHA_SECRET?: string;
 }
 
@@ -54,9 +60,17 @@ export default {
     if (request.method === 'POST' && url.pathname === '/room') return cors(json({ code: newCode() }), origin);
     if (request.method === 'GET' && url.pathname === '/ice') return cors(json({ iceServers: await ice(env) }), origin);
     if (request.method === 'GET' && url.pathname === '/feedback/challenge') {
-      return cors(await handleFeedbackChallenge(env), origin);
+      const control = env.FEEDBACK_CONTROL.get(env.FEEDBACK_CONTROL.idFromName('global'));
+      return cors(await handleFeedbackChallenge(env, { control }), origin);
     }
-    if (request.method === 'POST' && url.pathname === '/feedback') return cors(await handleFeedback(request, env), origin);
+    if (request.method === 'POST' && url.pathname === '/feedback') {
+      const control = env.FEEDBACK_CONTROL.get(env.FEEDBACK_CONTROL.idFromName('global'));
+      return cors(await handleFeedback(request, env, { control }), origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/telegram/webhook') {
+      const control = env.FEEDBACK_CONTROL.get(env.FEEDBACK_CONTROL.idFromName('global'));
+      return handleTelegramWebhook(request, env, { control });
+    }
     if (request.method === 'GET' && parts.length === 2 && parts[0] === 'room') {
       const code = parts[1].toUpperCase();
       if (!CODE_PATTERN.test(code)) return new Response('bad room code', { status: 400 });

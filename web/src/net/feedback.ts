@@ -50,6 +50,14 @@ export const COOLDOWN_MS = 30_000;
 
 const UNREACHABLE = "Couldn't reach the feedback server. Check your connection and try again.";
 
+/** Thrown when the developer has temporarily paused feedback via the Telegram bot `/off` switch. */
+export class FeedbackDisabledError extends Error {
+  constructor(message = 'Feedback is temporarily disabled. Please try again later.') {
+    super(message);
+    this.name = 'FeedbackDisabledError';
+  }
+}
+
 /** Returns a plain-language problem with `draft`, or null when it is ready to send. */
 export function validateFeedback(
   draft: Pick<FeedbackDraft, 'kind' | 'message' | 'contact' | 'captchaToken' | 'captchaAnswer'>,
@@ -105,9 +113,10 @@ export async function fetchCaptchaChallenge(
     throw new Error(UNREACHABLE);
   }
   if (!r.ok) {
-    const body = (await r.json().catch(() => null)) as { error?: unknown } | null;
-    if (typeof body?.error === 'string' && body.error.trim()) throw new Error(body.error.trim());
-    throw new Error(UNREACHABLE);
+    const body = (await r.json().catch(() => null)) as { error?: unknown; disabled?: unknown } | null;
+    const msg = typeof body?.error === 'string' && body.error.trim() ? body.error.trim() : UNREACHABLE;
+    if (body?.disabled === true) throw new FeedbackDisabledError(msg);
+    throw new Error(msg);
   }
   const data = (await r.json()) as Partial<CaptchaChallenge>;
   if (typeof data.token !== 'string' || typeof data.image !== 'string') {
@@ -146,7 +155,8 @@ export async function sendFeedback(
   }
 
   if (r.ok) return;
-  const body = (await r.json().catch(() => null)) as { error?: unknown } | null;
-  if (typeof body?.error === 'string' && body.error.trim()) throw new Error(body.error.trim());
-  throw new Error(UNREACHABLE);
+  const body = (await r.json().catch(() => null)) as { error?: unknown; disabled?: unknown } | null;
+  const msg = typeof body?.error === 'string' && body.error.trim() ? body.error.trim() : UNREACHABLE;
+  if (body?.disabled === true) throw new FeedbackDisabledError(msg);
+  throw new Error(msg);
 }

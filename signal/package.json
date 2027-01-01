@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "smoke": "node smoke.mjs"
+    "smoke": "node smoke.mjs",
+    "webhook": "node set-webhook.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.173.1"

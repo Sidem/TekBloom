@@ -8,6 +8,17 @@
   margin-top: 12px;
 }
 
+.fb-disabled {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 7px;
+  background: rgba(250, 149, 73, 0.12);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .fb-kinds {
   display: flex;
   flex-wrap: wrap;

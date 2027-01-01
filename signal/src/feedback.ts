@@ -7,6 +7,9 @@
  */
 
 import { defaultNonces, generateChallenge, type UsedNonces, verifyChallenge } from './captcha.ts';
+import type { FeedbackSwitch } from './control.ts';
+
+export const FEEDBACK_DISABLED_MSG = 'Feedback is temporarily disabled. Please try again later.';
 
 export interface FeedbackEnv {
   TELEGRAM_BOT_TOKEN?: string;
@@ -103,6 +106,7 @@ export class RateLimiter {
 const defaultLimiter = new RateLimiter();
 
 export interface HandleOptions {
+  control?: FeedbackSwitch;
   limiter?: RateLimiter;
   nonces?: UsedNonces;
   fetchFn?: typeof fetch;
@@ -110,17 +114,21 @@ export interface HandleOptions {
 }
 
 /** Issues a fresh visual CAPTCHA challenge (`GET /feedback/challenge`). */
-export async function handleFeedbackChallenge(env: FeedbackEnv, now = Date.now()): Promise<Response> {
+export async function handleFeedbackChallenge(
+  env: FeedbackEnv,
+  opts: Pick<HandleOptions, 'control' | 'now'> = {},
+): Promise<Response> {
   const secret = captchaSecret(env);
   if (!secret) return jsonError('Feedback delivery is not set up on the server yet.', 503);
-  const challenge = await generateChallenge(secret, now);
+  if (opts.control && (await opts.control.getState()).disabled) return jsonDisabled();
+  const challenge = await generateChallenge(secret, (opts.now ?? Date.now)());
   return new Response(JSON.stringify(challenge), {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 }
 
-/** Validates, checks CAPTCHA and forwards a `POST /feedback` request to Telegram. */
+/** Validates, checks kill switch + CAPTCHA and forwards a `POST /feedback` request to Telegram. */
 export async function handleFeedback(request: Request, env: FeedbackEnv, opts: HandleOptions = {}): Promise<Response> {
   const extracted = await extractSubmission(request);
   if (typeof extracted === 'string') return jsonError(extracted, extracted.includes('too large') ? 413 : 400);
@@ -135,6 +143,7 @@ export async function handleFeedback(request: Request, env: FeedbackEnv, opts: H
   if (!token || !chatId || !secret) {
     return jsonError('Feedback delivery is not set up on the server yet.', 503);
   }
+  if (opts.control && (await opts.control.getState()).disabled) return jsonDisabled();
 
   const now = (opts.now ?? Date.now)();
   const captchaErr = await verifyChallenge(
@@ -377,5 +386,12 @@ function jsonError(error: string, status: number, extra: Record<string, string> 
   return new Response(JSON.stringify({ ok: false, error }), {
     status,
     headers: { 'Content-Type': 'application/json', ...extra },
+  });
+}
+
+function jsonDisabled(): Response {
+  return new Response(JSON.stringify({ ok: false, disabled: true, error: FEEDBACK_DISABLED_MSG }), {
+    status: 503,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 }

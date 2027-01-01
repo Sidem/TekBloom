@@ -50,7 +50,8 @@ if (fbChallenge.status === 200) {
   const ch = await fbChallenge.json();
   check(typeof ch.token === 'string' && typeof ch.image === 'string' && ch.image.startsWith('data:image/svg+xml;base64,'), 'feedback challenge returns signed SVG');
 } else {
-  check(fbChallenge.status === 503, `feedback challenge reports unconfigured (${fbChallenge.status})`);
+  const ch = await fbChallenge.json().catch(() => ({}));
+  check(fbChallenge.status === 503, `feedback challenge reports ${ch.disabled ? 'temporarily disabled' : 'unconfigured'} (${fbChallenge.status})`);
 }
 const fbBad = await fetch(`${base}/feedback`, {
   method: 'POST',
@@ -58,6 +59,12 @@ const fbBad = await fetch(`${base}/feedback`, {
   body: JSON.stringify({ kind: 'bug', message: '' }),
 });
 check(fbBad.status === 400, `feedback rejects empty report (${fbBad.status})`);
+const tgUnauth = await fetch(`${base}/telegram/webhook`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: '{}',
+});
+check(tgUnauth.status === 403 || tgUnauth.status === 503, `telegram webhook rejects unsigned request (${tgUnauth.status})`);
 console.log('smoke test passed');
 
 function open(url) {

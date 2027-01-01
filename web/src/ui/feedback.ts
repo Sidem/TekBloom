@@ -6,15 +6,8 @@
 
 import './feedback.css';
 import {
-  CAPTCHA_LEN,
-  type CaptchaChallenge,
-  CONTACT_MAX,
-  COOLDOWN_MS,
-  type FeedbackKind,
-  fetchCaptchaChallenge,
-  MESSAGE_MAX,
-  sendFeedback,
-  validateFeedback,
+  CAPTCHA_LEN, type CaptchaChallenge, CONTACT_MAX, COOLDOWN_MS, FeedbackDisabledError,
+  type FeedbackKind, fetchCaptchaChallenge, MESSAGE_MAX, sendFeedback, validateFeedback,
 } from '../net/feedback';
 import { button, h } from './dom';
 import { captureScreenCanvas, copyWebGlCanvas } from './dom-snap';
@@ -61,6 +54,7 @@ export class FeedbackPanel {
   private readonly captchaRefresh: HTMLButtonElement;
   private readonly sendBtn = h('button', 'fb-send', 'Send report');
   private readonly status = h('p', 'fb-status');
+  private readonly disabledBanner = h('p', 'fb-disabled hidden');
   private readonly snapBar = h('div', 'fb-snap-bar hidden');
 
   private readonly info = new FeedbackInfo();
@@ -68,6 +62,7 @@ export class FeedbackPanel {
   private pendingSnap: PendingSnap | null = null;
   private pickMode = false;
   private challenge: CaptchaChallenge | null = null;
+  private disabledMessage = '';
   private loadingCaptcha = false;
   private sending = false;
 
@@ -158,19 +153,10 @@ export class FeedbackPanel {
     const actions = h('div', 'fb-actions');
     actions.append(this.sendBtn, this.status);
 
+    this.disabledBanner.setAttribute('role', 'alert');
     this.el.append(
-      kinds,
-      shotHead,
-      this.annotator.el,
-      msgHead,
-      this.message,
-      contactLabel,
-      this.contact,
-      this.honeypot,
-      metaBox,
-      captchaLabel,
-      captchaRow,
-      actions,
+      this.disabledBanner, kinds, shotHead, this.annotator.el, msgHead, this.message,
+      contactLabel, this.contact, this.honeypot, metaBox, captchaLabel, captchaRow, actions,
     );
     this.el.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -298,6 +284,12 @@ export class FeedbackPanel {
     this.status.className = tone ? `fb-status ${tone}` : 'fb-status';
   }
 
+  private setDisabled(message: string): void {
+    this.disabledMessage = message;
+    this.disabledBanner.textContent = message;
+    this.disabledBanner.classList.toggle('hidden', !message);
+  }
+
   private async loadCaptcha(focusInput: boolean): Promise<void> {
     if (this.loadingCaptcha) return;
     this.loadingCaptcha = true;
@@ -305,12 +297,18 @@ export class FeedbackPanel {
     this.captchaImg.classList.add('loading');
     try {
       this.challenge = await fetchCaptchaChallenge();
+      this.setDisabled('');
       this.captchaImg.src = this.challenge.image;
       this.captchaInput.value = '';
       if (focusInput) this.captchaInput.focus();
     } catch (err) {
       this.challenge = null;
-      this.setStatus(err instanceof Error ? err.message : "Couldn't load the security code.", 'err');
+      if (err instanceof FeedbackDisabledError) {
+        this.setDisabled(err.message);
+        this.setStatus(err.message, 'err');
+      } else {
+        this.setStatus(err instanceof Error ? err.message : "Couldn't load the security code.", 'err');
+      }
     } finally {
       this.loadingCaptcha = false;
       this.captchaRefresh.disabled = false;
@@ -320,6 +318,11 @@ export class FeedbackPanel {
 
   private async submit(): Promise<void> {
     if (this.sending) return;
+
+    if (this.disabledMessage) {
+      this.setStatus(this.disabledMessage, 'err');
+      return;
+    }
 
     const waitMs = COOLDOWN_MS - (Date.now() - readLastSent());
     if (waitMs > 0) {
@@ -363,6 +366,7 @@ export class FeedbackPanel {
       void this.loadCaptcha(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Couldn't send the report. Please try again.";
+      if (err instanceof FeedbackDisabledError) this.setDisabled(msg);
       this.setStatus(msg, 'err');
       if (/security/i.test(msg)) void this.loadCaptcha(true);
     } finally {
