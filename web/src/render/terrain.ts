@@ -145,6 +145,8 @@ export function drawLeavesCutout(batch: MultiDrawBatch, p: TerrainProgram, list:
       const drawCover = mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1 || (mode === 2 && !m.farTrees);
       const drawLitter = mode === 0 && minD2 < COVER_MAX_D2 && (sh.litterMask & activeLitter) !== 0;
       const drawTufts = tuftsOn && (mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1);
+      // The near leaves still up are the end of their run: what has fallen stands at its beginning.
+      const nearAll = sh.nearEvg + sh.nearBins[8];
       const nearCount = !useFar ? sh.nearEvg + decidCount(sh.nearDecidMask, sh.nearBins) : 0;
       const farCount = useFar ? sh.farEvg + decidCount(sh.farDecidMask, sh.farBins) : 0;
 
@@ -172,7 +174,7 @@ export function drawLeavesCutout(batch: MultiDrawBatch, p: TerrainProgram, list:
         if (flowersOn) add(sh.flowersFirst, sh.flowers);
         add(sh.coverFirst, sh.cover);
       }
-      add(sh.nearFirst, nearCount);
+      add(sh.nearFirst + nearAll - nearCount, nearCount);
       add(sh.rigidFirst, sh.rigid);
       add(sh.farFirst, farCount);
       flush();

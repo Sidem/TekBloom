@@ -33,6 +33,7 @@ export interface ShapedPart {
   /** Twigs (engine `mesher/logs/limbs.rs`), right after the opaque quads: wood shown only near the camera. */
   twigs: number;
   rigidFirst: number; rigid: number;
+  /** Near leaves: those that shed, the first to fall first (`nearBins`: how many the last `n` eighths to fall are), then `nearEvg`. */
   nearFirst: number; nearEvg: number; nearDecidMask: number; nearBins: Uint32Array;
   coverFirst: number; cover: number;
   flowersFirst: number; flowers: number;
@@ -143,18 +144,21 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
       }
     }
 
-    // Partition order: twigs | tufts | litter | flowers | cover | nearEvg | nearBins[0..8] | rigid | farEvg | farBins[0..8].
+    // Partition order: twigs | tufts | litter | flowers | cover | nearBins[8..0] | nearEvg | rigid | farEvg | farBins[0..8].
+    // The near bins go last to first: what falls last is mostly inner twigs, which the outer ones hide when drawn first.
     // Keeps far chunks (rigid + far) as 1 contiguous draw and near chunks (cover/flowers/litter + near + rigid) as 1 draw.
     let pTwigs = opaque;
     let pTufts = pTwigs + nTwigs;
     let pLitter = pTufts + nTufts;
     let pFlowers = pLitter + nLitter;
     let pCover = pFlowers + nFlowers;
-    let pNearEvg = pCover + nCover;
-    let cur = pNearEvg + nNearEvg;
+    const nearFirst = pCover + nCover;
+    let cur = nearFirst;
+    for (let b = 7; b >= 0; b--) { nearPos[b] = cur; cur += nearCounts[b]; }
     part.nearBins[0] = 0;
-    for (let b = 0; b < 8; b++) { nearPos[b] = cur; cur += nearCounts[b]; part.nearBins[b + 1] = cur - (pNearEvg + nNearEvg); }
-    let pRigid = cur;
+    for (let b = 0; b < 8; b++) part.nearBins[b + 1] = part.nearBins[b] + nearCounts[b];
+    let pNearEvg = cur;
+    let pRigid = pNearEvg + nNearEvg;
     let pFarEvg = pRigid + nRigid;
     cur = pFarEvg + nFarEvg;
     part.farBins[0] = 0;
@@ -165,7 +169,7 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
     part.litterFirst = base + pLitter; part.litter = nLitter; part.litterMask = litterMask;
     part.flowersFirst = base + pFlowers; part.flowers = nFlowers;
     part.coverFirst = base + pCover; part.cover = nCover;
-    part.nearFirst = base + pNearEvg; part.nearEvg = nNearEvg; part.nearDecidMask = nearDecidMask;
+    part.nearFirst = base + nearFirst; part.nearEvg = nNearEvg; part.nearDecidMask = nearDecidMask;
     part.rigidFirst = base + pRigid; part.rigid = nRigid;
     part.farFirst = base + pFarEvg; part.farEvg = nFarEvg; part.farDecidMask = farDecidMask;
     part.translucentFirst = base + cur;

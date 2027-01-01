@@ -156,7 +156,8 @@ fn bench_save_remesh() {
 /// and 2026-12-16 when ores, limestone and quartz stopped taking a per-block alternate (the shader picks one of six looks
 /// per face now, `block/looks.rs`), so their faces carry the base layer and merge like other ground, and 2026-12-28 when
 /// oak and birch leaves became whole twigs (`foliage/sprig.rs`; with both rows off, the old fingerprint still matched),
-/// and 2026-12-31 when each twig got its place on the wood or on another twig (`foliage/grow.rs`).
+/// and 2026-12-31 when each twig got its place on the wood or on another twig (`foliage/grow.rs`), and 2027-01-01 when a
+/// chunk's outer leaves went before its inner ones (`foliage.rs`; the same quads, in another order).
 #[test]
 fn untouched_chunks_mesh_as_they_always_did() {
     // Generator version 10, so a new terrain version (11 flattened the spawn) never moves what this guards: the mesher.
@@ -177,7 +178,7 @@ fn untouched_chunks_mesh_as_they_always_did() {
     }
     let cutout: u32 = meshes.iter().map(|m| m.cutout_quads).sum();
     // 39 chunks and 0 cube-cutout quads (cube vertices carry `[light, paint/layerHi, rg, b/skyTint]` for GFX-RGB).
-    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 17_857_150_473_108_601_778));
+    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 935_715_137_830_888_402));
 }
 
 fn drain_meshes(w: &mut World) {

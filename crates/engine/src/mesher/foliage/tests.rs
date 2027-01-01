@@ -132,6 +132,20 @@ fn a_crown_is_lit_as_a_ball() {
 }
 
 #[test]
+fn a_crowns_outer_leaves_come_before_its_inner_ones() {
+    // So they hide the inner ones before those are lit, whichever side the crown is seen from.
+    let out = mesh(&mut Mesher::new(), &world(ball(6)), [0, 0, 0]);
+    let depth: Vec<f32> = cards(&out)
+        .iter()
+        .map(|(p, _)| (0..3).map(|k| (p.iter().map(|v| v[k]).sum::<f32>() / 4.0 - 16.5).powi(2)).sum::<f32>().sqrt())
+        .collect();
+    let mean = |d: &[f32]| d.iter().sum::<f32>() / d.len() as f32;
+    let quarters: Vec<f32> = depth.chunks(depth.len().div_ceil(4)).map(mean).collect();
+    assert!(quarters.windows(2).all(|q| q[0] > q[1]), "from the middle of the crown, by quarters: {quarters:?}");
+    assert!(quarters[0] > quarters[3] + 2.0, "{quarters:?}");
+}
+
+#[test]
 fn leaves_on_a_chunk_border_are_drawn_once() {
     // A slab of leaves across x = 0: each chunk draws the cards of its own leaves only.
     let w = world(|x, y, z| if (-2..2).contains(&x) && y == 5 && (4..8).contains(&z) { LEAVES } else { AIR });

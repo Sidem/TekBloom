@@ -4,7 +4,8 @@
 //! (`style.rs`: reaching out and up, hanging, in flat layers), each growing out of the wood or another twig (`grow.rs`),
 //! so a crown has a ragged edge and gaps, and the branches inside show through them. Their light comes from the crown's
 //! shape, not the card's: the normal points out of the crown (the open cells around the leaf), so a crown is
-//! lit as one rounded volume, and a leaf deep inside it is shaded. Cards are drawn from both sides.
+//! lit as one rounded volume, and a leaf deep inside it is shaded. Cards are drawn from both sides. A chunk's outer leaves
+//! come first in its list, so from wherever it is seen they hide most of the inner ones before those are lit.
 //!
 //! Invariants: a leaf block's cards depend only on the blocks within `TreeGrid::REACH` of it (`tree_grid.rs`) and its world cell
 //! (their scatter is a hash of it), so they are the same whichever chunk was meshed before; each chunk draws its own
@@ -38,16 +39,40 @@ const FACES: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 
 /// `wood` what `mesh_logs` found out about the logs.
 pub fn mesh_leaves(g: &TreeGrid, wood: Wood, light: &[u8], origin: [i32; 3], out: &mut Shaped) {
     let mut growth = Growth::new(wood);
+    let mut leaves = Vec::new();
     for y in 0..N as i32 {
         for z in 0..N as i32 {
             for x in 0..N as i32 {
                 let b = g.at(x, y, z);
                 if is_leaves(b) {
-                    leaf(g, &mut growth, light, origin, [x, y, z], b, out);
+                    let c = [x, y, z];
+                    leaves.push((around(g, c), c, b));
                 }
             }
         }
     }
+    for (a, c, b) in outer_first(&leaves) {
+        leaf(g, &mut growth, light, origin, a, *c, *b, out);
+    }
+}
+
+/// `leaves` by how much tree is round them, the least first, else in the order they came (a counting sort: small in wasm).
+fn outer_first(leaves: &[(Around, [i32; 3], BlockId)]) -> impl Iterator<Item = &(Around, [i32; 3], BlockId)> {
+    const MOST: usize = ((2 * WINDOW + 1) * (2 * WINDOW + 1) * (2 * WINDOW + 1)) as usize;
+    let mut at = [0; MOST + 1];
+    for l in leaves {
+        at[l.0.full as usize + 1] += 1;
+    }
+    for i in 0..MOST {
+        at[i + 1] += at[i];
+    }
+    let mut order = vec![0; leaves.len()];
+    for (i, l) in leaves.iter().enumerate() {
+        let to = &mut at[l.0.full as usize];
+        order[*to] = i;
+        *to += 1;
+    }
+    order.into_iter().map(|i| &leaves[i])
 }
 
 /// What a leaf sees round it: its open faces, the way out of its crown, and how deep in it it is (0..1).
@@ -55,6 +80,8 @@ struct Around {
     open: usize,
     out: [f32; 3],
     depth: f32,
+    /// How many of the blocks round it are tree.
+    full: u32,
 }
 
 /// Precomputed inverse-squared direction weights `(dx, dy, dz) / (dx² + dy² + dz²)` for the 5×5×5 crown window.
@@ -112,7 +139,8 @@ fn around(g: &TreeGrid, c: [i32; 3]) -> Around {
     let len = dot(o, o).sqrt();
     let out = if len < 0.3 { unit([o[0], o[1] + 0.3, o[2]]) } else { o.map(|v| v / len) };
     let side = (2 * WINDOW + 1) as f32;
-    Around { open: FACES.iter().filter(|&&d| !tree(d)).count(), out, depth: full as f32 / (side * side * side - 1.0) }
+    let open = FACES.iter().filter(|&&d| !tree(d)).count();
+    Around { open, out, depth: full as f32 / (side * side * side - 1.0), full }
 }
 
 /// The way out of the crown at `c`, for the wood in it (`logs/limbs.rs`).
@@ -121,8 +149,17 @@ pub(super) fn way_out(g: &TreeGrid, c: [i32; 3]) -> [f32; 3] {
 }
 
 #[inline(never)]
-fn leaf(g: &TreeGrid, growth: &mut Growth, light: &[u8], origin: [i32; 3], c: [i32; 3], b: BlockId, out: &mut Shaped) {
-    let a = around(g, c);
+#[allow(clippy::too_many_arguments)]
+fn leaf(
+    g: &TreeGrid,
+    growth: &mut Growth,
+    light: &[u8],
+    origin: [i32; 3],
+    a: &Around,
+    c: [i32; 3],
+    b: BlockId,
+    out: &mut Shaped,
+) {
     let st = style_of(b);
     let count = if a.open == 0 { st.buried } else { st.cards };
     let w = [origin[0] + c[0], origin[1] + c[1], origin[2] + c[2]];
