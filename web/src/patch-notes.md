@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2027-01-01 · v0.32.2 · In-game feedback and bug reports
+- You can now send feedback, suggestions or bug reports right from the game (open Feedback in the menu, or press F8 anywhere) without leaving the page.
+- Screenshots include the 3D world, the HUD and any open panel or menu, and you can draw arrows, circles or lines right on the image to show where a problem is.
+- You can also paste a screenshot with Ctrl+V, drop an image in, or use "Capture screen / UI" to open a specific panel and snap it.
+
 ## 2027-01-01 · v0.32.1 · No more browser menu while you hold
 - On phones and tablets, holding a finger on the screen sometimes opened the browser's own menu in the middle of mining or walking. It stays closed now.
 

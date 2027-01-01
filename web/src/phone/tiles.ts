@@ -63,6 +63,7 @@ export const TILES: readonly { title: string; tiles: readonly Tile[] }[] = [
       tile('K', 'Sound', 'sound'),
       tile('Slash', 'Commands', 'commands'),
       tile('F3', 'Stats', 'stats'),
+      tile('F8', 'Feedback', 'chat'),
       tile('F9', 'Record', 'record'),
     ],
   },
