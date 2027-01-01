@@ -5,6 +5,7 @@
 
 import { soloUrl } from '../save/session';
 import { button, h } from './dom';
+import { embedded } from './touch-device';
 
 /** `notice` is what `openWorld` said about the unsaved world. */
 export function noStorage(notice: string): HTMLElement {
@@ -17,13 +18,4 @@ export function noStorage(notice: string): HTMLElement {
   row.append(button('secondary-btn active', 'Open in its own tab', () => window.open(soloUrl(), '_blank')));
   el.append(row);
   return el;
-}
-
-/** True inside a frame of another page. */
-function embedded(): boolean {
-  try {
-    return window.top !== window.self;
-  } catch {
-    return true;
-  }
 }

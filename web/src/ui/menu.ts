@@ -91,7 +91,7 @@ export class Menu {
   /** Shows the menu on its home page: the pause screen. */
   pause(): void {
     this.el.classList.remove('hidden');
-    document.getElementById('home-lead')!.textContent = greeting();
+    document.getElementById('home-lead')!.textContent = keyLabels.say(greeting());
     this.show('home');
   }
 

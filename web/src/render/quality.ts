@@ -71,12 +71,18 @@ export const DEFAULTS: QualitySettings = {
   scale: 100, radius: DEFAULT_RADIUS, grass: 2, softBlocks: false, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, voxelTrace: false, sharpen: true, auto: true,
 };
 
+/** Where phones and tablets start: the lowest of everything. The scale is below `SCALES` because the game's page is wider
+ *  there than the phone's own (phone/screen.ts). */
+export const PHONE: QualitySettings = {
+  scale: 40, radius: 4, grass: 0, softBlocks: false, windMotion: false, antialias: false, glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, linearLight: false, farTerrain: false, voxelTrace: false, sharpen: false, auto: false,
+};
+
 const STORAGE_KEY = 'opencraft.quality';
 /** Stored with the settings. Before 1 soft blocks were on unless switched off, so an "on" from then was nobody's choice. */
 const REVISION = 1;
 
-function load(): QualitySettings {
-  const s = { ...DEFAULTS };
+function load(base: QualitySettings): QualitySettings {
+  const s = { ...base };
   try {
     const rec = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Record<string, unknown> | null;
     if (typeof rec !== 'object' || rec === null) return s;
@@ -105,14 +111,18 @@ function load(): QualitySettings {
 
 export class QualityStore {
   settings: QualitySettings;
-  /** The render distance came from the address, so this page stores nothing. */
+  private readonly base: QualitySettings;
+  /** The render distance came from the address, or the settings are fixed: this page stores nothing. */
   private readonly temporary: boolean;
   private readonly listeners: (() => void)[] = [];
 
-  /** `radius`: the page's `?rd=`, or null. */
-  constructor(radius: number | null = null) {
-    this.temporary = radius !== null;
-    this.settings = radius === null ? load() : { ...load(), radius };
+  /** `radius`: the page's `?rd=`, or null. `base`: what this device starts from; with `stored` off it uses just that, so that
+   *  test runs compare. */
+  constructor(radius: number | null = null, base: QualitySettings = DEFAULTS, stored = true) {
+    this.base = base;
+    this.temporary = radius !== null || !stored;
+    const from = stored ? load(base) : base;
+    this.settings = radius === null ? from : { ...from, radius };
   }
 
   /** Calls `fn` after every change, and now unless `now` is false. */
@@ -139,7 +149,7 @@ export class QualityStore {
   }
 
   reset(): void {
-    this.settings = { ...DEFAULTS };
+    this.settings = { ...this.base };
     this.changed();
   }
 

@@ -1,0 +1,193 @@
+/* Touch controls on a phone (phone.ts, touch.ts). Sizes are the game's page's: on a phone they come out
+   about 0.78 as large (screen.ts), so 56px is the smallest that a thumb hits well. The pad lies over the HUD; while a menu
+   or panel is open it is gone. */
+
+.phone-pad {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+.phone-icon svg {
+  display: block;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The stick: a ring where the thumb came down and a knob under the thumb. */
+.phone-stick {
+  position: absolute;
+  width: 168px;
+  height: 168px;
+  margin: -84px 0 0 -84px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.phone-stick::after {
+  content: '';
+  position: absolute;
+  inset: 50px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  translate: var(--tilt, 0 0);
+}
+
+.phone-stick.run {
+  border-color: var(--accent);
+}
+
+/* Right thumb: Mine and Use inside, Up and Down at the edge. */
+.phone-buttons {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  grid-template-columns: 96px 80px;
+  place-items: center;
+  gap: 12px 10px;
+}
+
+.phone-button {
+  width: 80px;
+  height: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(10, 12, 16, 0.4);
+  color: #fff;
+  touch-action: none;
+}
+
+.phone-mine,
+.phone-use {
+  width: 96px;
+  height: 96px;
+}
+
+.phone-button .phone-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.phone-word {
+  max-width: 82px;
+  overflow: hidden;
+  font: 600 12px/1.1 var(--font);
+  text-overflow: ellipsis;
+  text-shadow: 0 0 3px #000;
+}
+
+.phone-button.down,
+.phone-button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* What fits the moment: above the big buttons, the first one nearest to the thumb. */
+.phone-context {
+  position: absolute;
+  right: 14px;
+  bottom: 232px;
+  display: flex;
+  flex-flow: row-reverse wrap-reverse;
+  gap: 8px;
+  max-width: 390px;
+}
+
+.phone-chip {
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 26px;
+  background: rgba(18, 20, 26, 0.72);
+  color: #fff;
+  font: 600 15px var(--font);
+  touch-action: none;
+}
+
+.phone-chip:active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* What else can be done with the slot or tile held (panels.ts), over every panel. */
+.phone-bar {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 34px;
+  background: rgba(20, 22, 29, 0.97);
+  transform: translateX(-50%);
+}
+
+/* The Controls page (phone.ts). */
+.phone-help {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 20px;
+}
+
+.phone-help dt {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.phone-help dd {
+  margin: 0;
+}
+
+.phone-held {
+  outline: 2px solid var(--accent);
+}
+
+/* A narrow screen's hotbar reaches the corner: the buttons go above it. */
+@media (max-width: 1040px) {
+  .phone-buttons {
+    bottom: 88px;
+    grid-template-columns: 72px 64px;
+    gap: 8px;
+  }
+
+  .phone-button {
+    width: 64px;
+    height: 64px;
+  }
+
+  .phone-mine,
+  .phone-use {
+    width: 72px;
+    height: 72px;
+  }
+
+  .phone-context {
+    bottom: 246px;
+    gap: 6px;
+  }
+
+  .phone-context .phone-chip {
+    min-height: 44px;
+  }
+}

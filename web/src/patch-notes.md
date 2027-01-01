@@ -4,6 +4,16 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2027-01-01 · v0.32.0 · Play on phones and tablets
+- TekBloom runs on phones and tablets now, on Android and iOS. Before, they only showed a note that the game needs a computer.
+- Your left thumb walks and your right thumb looks around. There are four big buttons for mining, using, jumping and going down. Other buttons, e.g. to turn a belt, only show up when they do something. All screens and tools are in the menu next to the small map.
+- Tap an item to pick it up. Hold it to see what it is and what else you can do with it, e.g. take half of the stack.
+- It's played sideways. Most Android phones turn the picture by themselves after a tap. On an iPhone turn the phone, or tap the screen and the game turns.
+- On iPhones and iPads the itch.io page opens the game in its own tab, since Safari can forget worlds that were played inside another page.
+- Phones start with the lowest picture quality so that it runs smoothly. You can raise it under Settings.
+- Tips name the buttons on your phone instead of keys.
+- Forests need a bit less from your graphics card.
+
 ## 2026-12-31 · v0.31.0 · More natural trees and a clearer first power grid
 - Trees look a lot more like real ones now. Before, their branches ended in thick spikes and the leaves were round clumps around them. Now the limbs bend and get thinner toward their ends, and every leaf sits on a twig that grows out of a branch.
 - Each kind of tree has its own twigs: pines have long needles, redwoods short ones in flat sprays, cherries carry their blossoms in bunches, baobab leaves are shaped like a hand, and palms have whole fronds.

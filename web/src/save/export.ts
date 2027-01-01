@@ -39,7 +39,7 @@ export async function exportAll(store: WorldStore, session: Session | null): Pro
 
 /** Adds the world in a file's bytes (unpacked) to the store under `name`, with the notes it carries. The engine reads it
  * once, which checks it and gives its seed and time. Throws the engine's message when it can't be loaded. */
-export async function importWorld(store: WorldStore, bytes: Uint8Array, name: string): Promise<void> {
+export async function importWorld(store: WorldStore, bytes: Uint8Array, name: string): Promise<WorldMeta> {
   const game = Game.load(bytes, 2);
   try {
     const meta: WorldMeta = {
@@ -52,6 +52,7 @@ export async function importWorld(store: WorldStore, bytes: Uint8Array, name: st
       pins: readPins(new TextDecoder().decode(game.file_pins())),
     };
     await store.write(meta, await pack(game.save()), await pack(game.explored_map()));
+    return meta;
   } finally {
     game.free();
   }

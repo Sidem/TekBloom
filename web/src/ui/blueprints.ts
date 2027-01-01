@@ -320,7 +320,7 @@ export class BlueprintPanel {
     const steps: [string, string][] = [['KeyB', 'Ghost mode'], ['KeyZ', 'Hold on a machine'], ['', 'Plan it anywhere'], ['KeyX', 'Hold to build']];
     for (const [code, text] of steps) {
       const step = h('span', 'bp-step');
-      step.append(h('span', 'ghost-cap', code ? keyLabels.label(code) : 'Right mouse'), text);
+      step.append(h('span', 'ghost-cap', code ? keyLabels.label(code) : (keyLabels.words['Right mouse'] ?? 'Right mouse')), text);
       el.append(step);
     }
     return el;

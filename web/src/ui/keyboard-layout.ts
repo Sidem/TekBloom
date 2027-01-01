@@ -115,6 +115,10 @@ export class KeyLabels {
   private map: Record<string, string> | null = null;
   private learned: Record<string, string> = {};
   private picked: LayoutChoice = 'auto';
+  /** What a control is called where there is no keyboard (a phone's buttons: phone/tiles.ts), by its keys as tips name them. Empty with a keyboard. */
+  words: Readonly<Record<string, string>> = {};
+  /** A sentence that says "right-click" as this device calls it: on a phone by its button (phone/words.ts). */
+  say: (text: string) => string = (text) => text;
   private readonly listeners = new Set<() => void>();
   private readonly store: Store | null;
 
@@ -146,6 +150,11 @@ export class KeyLabels {
     if (typeof keyboard?.addEventListener === 'function') keyboard.addEventListener('layoutchange', load);
   }
 
+  /** Played with a phone's buttons. */
+  get touch(): boolean {
+    return 'Right mouse' in this.words;
+  }
+
   get choice(): LayoutChoice {
     return this.picked;
   }
@@ -166,6 +175,8 @@ export class KeyLabels {
 
   /** What is printed on the key at `code`. */
   label(code: string): string {
+    const word = this.words[code.replace(/^Key/, '')];
+    if (word) return word;
     const fixed = fixedLabel(code);
     if (fixed) return fixed;
     if (this.picked !== 'auto') return presetLabel(this.picked, code) ?? '';

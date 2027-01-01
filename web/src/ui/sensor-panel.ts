@@ -9,6 +9,7 @@ import './sensor-panel.css';
 import type { Game } from '../wasm/engine.js';
 import { hex } from './colour';
 import { button, h } from './dom';
+import { keyLabels } from './keyboard-layout';
 import { type Dial, makeDial, setDial } from './sensor-dial';
 
 type Kind = 'none' | 'sensor' | 'breaker';
@@ -133,7 +134,7 @@ export class LogicPanel {
     fold.title = 'Signals over any distance, without a wire';
     this.radio.append(fold, this.hearLabel, this.hearRow, h('span', 'lg-label', 'Sends'), sendRow);
     this.sensorBody.append(modeGrid, this.advanced, this.statSection, this.ruleEl, this.dialSection, this.radio,
-      h('p', 'lg-rule', 'Copper Wire · right-click this block, then a machine or gate. Repeat to disconnect. Power is separate.'), this.footer());
+      h('p', 'lg-rule', keyLabels.say('Copper Wire · right-click this block, then a machine or gate. Repeat to disconnect. Power is separate.')), this.footer());
 
     const brState = h('div', 'lg-section');
     brState.append(this.breakerToggle);
@@ -292,7 +293,7 @@ export class LogicPanel {
       : pulse ? 'One tick per transfer off the belt behind. Connect to Toggle to see each change, or Delay with a longer OFF time.'
       : reading && unit === 'h' ? 'Runs from ' + this.onAt + ':00 until ' + this.offAt + ':00, including across midnight.'
       : reading ? 'ON ' + (low ? '≤ ' : '≥ ') + this.onAt + unit + '   ·   OFF ' + (low ? '≥ ' : '≤ ') + this.offAt + unit + '   ·   Holds its state between thresholds.'
-      : isSwitch ? 'Right-click to flip. Ctrl + right-click to edit. Set a return time for a button.' : mode.rule;
+      : isSwitch ? (keyLabels.touch ? 'Press Use to flip, with Down held to edit. Set a return time for a button.' : 'Right-click to flip. Ctrl + right-click to edit. Set a return time for a button.') : mode.rule;
     this.statSection.classList.toggle('hidden', !reading);
     this.statButtons.forEach((b, i) => b.classList.toggle('active', i === this.stat));
 

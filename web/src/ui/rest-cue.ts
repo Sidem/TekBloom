@@ -11,6 +11,7 @@
 import './rest-cue.css';
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
+import { keyLabels } from './keyboard-layout';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MOON = '<path d="M11 2a6.5 6.5 0 1 0 5 10.6A7 7 0 0 1 11 2z" />';
@@ -57,7 +58,7 @@ export class RestCue {
     const fast = speed > 1 && down > 0;
     this.el.classList.toggle('hidden', !lying && down === 0 && !canLie);
     this.el.classList.toggle('on', fast);
-    this.label.textContent = fast ? `${speed}×` : lying || down > 0 ? '' : 'RMB';
+    this.label.textContent = fast ? `${speed}×` : lying || down > 0 ? '' : (keyLabels.words['Right mouse'] ?? 'RMB');
     this.label.classList.toggle('key', !fast && !lying && down === 0);
     // The beds fill from the left; the ones whose player looks up already are lit.
     this.beds.replaceChildren(...(players < 2 ? [] : Array.from({ length: players }, (_, i) => bed(i < down, i < up))));

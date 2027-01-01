@@ -83,11 +83,11 @@ export class FlightLog {
     if (this.row >= 0) this.flags[this.row] |= bit;
   }
 
-  /** Every finished row, oldest first, in ms rounded to a tenth. */
-  columns(): FrameColumns {
+  /** The finished rows (the newest `most` of them), oldest first, in ms rounded to a tenth. */
+  columns(most = Infinity): FrameColumns {
     const out: FrameColumns = { at: [], until: [], stages: {} as Record<Stage, number[]>, ticks: [], flags: [] };
     for (const s of STAGES) out.stages[s] = [];
-    for (let i = this.count - 1; i > 0; i--) {
+    for (let i = Math.min(this.count - 1, most); i > 0; i--) {
       const r = (this.row - i + this.rows) % this.rows;
       out.at.push(tenth(this.at[r]));
       out.until.push(tenth(this.until[r]));

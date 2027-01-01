@@ -290,7 +290,7 @@ pub const TELESCOPE_RECIPE: Recipe = Recipe {
     group: Group::Tools,
     count: 1,
     inputs: &[(b(GLASS), 2), (IRON_PLATE, 2), (IRON_ROD, 2)],
-    blurb: "Hold it and right-click to look through it; the wheel zooms. Left-click pins the ground you look at, \
+    blurb: "Hold it and right-click to look through it; the wheel zooms. Left-click to pin the ground you look at, \
             and every pin shows as a column of light in its colour, however far. Never wears out.",
 };
 

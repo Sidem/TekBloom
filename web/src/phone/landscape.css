@@ -1,0 +1,203 @@
+/* The game's own HUD and panels fitted to a phone held sideways (screen.ts sets the width). Only phones load this
+   file, so nothing here reaches the desktop. Most fits by itself: add a rule only for what collides or is out of reach. */
+
+html,
+body {
+  overscroll-behavior: none; /* no pull to reload */
+  touch-action: pan-x pan-y; /* no zooming by double tap */
+}
+
+/* Keys have no caps to show here: what they do is a button (context.ts) or a tap on the slot. */
+#hud .tc-item,
+#hud .ghost-panel,
+#hud #hotbar .key,
+#hud .slot.empty-hand {
+  display: none;
+}
+
+/* The title screen fits without scrolling. */
+#title .title-body {
+  padding-block: 8px;
+}
+
+#title .title-lead {
+  margin-bottom: 10px;
+}
+
+/* A prompt in the world names the button instead of showing a mouse. */
+.key-prompt .key-prompt-mouse {
+  width: auto;
+  height: auto;
+  padding: 7px 12px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: #1b1e25;
+  font: 800 17px var(--font);
+}
+
+.key-prompt .key-prompt-mouse .key-prompt-btn {
+  display: none;
+}
+
+.key-prompt .lit-left::before {
+  content: 'Mine';
+}
+
+.key-prompt .lit-right::before {
+  content: 'Use';
+}
+
+/* Left: the readout's line, then the status pill and the goal: its name, and after a tap the rest. */
+#hud #hud-left {
+  top: 38px;
+}
+
+#hud-left > .qh-card {
+  width: max-content;
+  max-width: 320px;
+  padding: 6px 12px 6px 8px;
+}
+
+#hud .qh-head,
+#hud .qh-card > .qs-list,
+#hud .qh-card > .qh-objs,
+#hud .qh-card > .qh-side,
+body:not(.phone-goal-open) #hud .qh-card > :not(.qh-hero) {
+  display: none;
+}
+
+/* Right: a smaller map without the position, season and weather, which the map and the calendar have. */
+#hud .minimap {
+  transform: scale(0.84); /* not `zoom`: Safari reports its place differently */
+  transform-origin: top right;
+}
+
+@media (max-width: 1040px) {
+  #hud .minimap {
+    transform: scale(0.7);
+  }
+}
+
+#hud .compass,
+#hud .season-chip,
+#hud .weather-chip {
+  display: none;
+}
+
+/* News beside the buttons, not under them. */
+#hud #toasts {
+  right: 222px;
+}
+
+/* The bag at the end of the hotbar (touch.ts). */
+#hotbar .phone-bag {
+  margin-left: 8px;
+  color: #fff;
+}
+
+/* Panels: no lines about keys and mouse buttons, and the room that frees. */
+.mp-head .mp-keys,
+.inv-backdrop .sc {
+  display: none;
+}
+
+/* The bag and boxes use the whole height, without the headings a picture already says. */
+body .inv-backdrop {
+  padding: 6px;
+}
+
+.inv .inv-head {
+  padding-block: 7px;
+  min-height: 56px;
+}
+
+.inv .inv-head .close-btn {
+  top: 2px;
+  right: 4px;
+}
+
+.inv .inv-items {
+  overflow-y: auto;
+}
+
+.inv .inv-items > h3 {
+  display: none;
+}
+
+.inv .inv-hotbar-row {
+  margin-top: 8px;
+}
+
+.inv .inv-slot {
+  width: 48px;
+  height: 48px;
+}
+
+.inv .inv-slot canvas {
+  width: 42px;
+  height: 42px;
+}
+
+/* One row of page numbers to swipe, each wide enough for a finger. */
+.inv .pager,
+.inv .pager-numbers {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.inv .pager-numbers {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.inv .pager-step,
+.inv .pager-page {
+  flex: none;
+  min-width: 40px;
+  height: 38px;
+  font-size: 15px;
+}
+
+.inv .pager-step {
+  min-width: 52px;
+}
+
+/* The goal over an open panel in one line. */
+body.guide-docked .hint-stage {
+  top: 4px;
+  width: calc(100vw - 12px);
+}
+
+body.guide-docked .hint-stage .hint {
+  width: 100%;
+  padding: 7px 14px;
+  font-size: 15px;
+}
+
+body.guide-docked .hint-stage .hint-head {
+  display: none;
+}
+
+body.guide-docked:has(.hint-stage .hint:not(.hidden)) :is(.inv-backdrop, .mp-backdrop) {
+  padding-top: 50px;
+}
+
+/* Every way out is a good target, also in the corner. */
+body .close-btn {
+  min-width: 52px;
+  min-height: 52px;
+}
+
+/* The map's pins in one row that scrolls sideways, so the map keeps its height. */
+.wm-main .pp,
+.wm-main .pp-group {
+  flex-wrap: nowrap;
+}
+
+.wm-main .pp {
+  overflow-x: auto;
+}
+
+.wm-main .pp-pin {
+  flex-shrink: 0;
+}

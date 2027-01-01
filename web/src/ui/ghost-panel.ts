@@ -84,6 +84,12 @@ const ROWS: Row[][] = [
   ],
 ];
 
+/** An icon as the HUD's control chips write it (target-controls.ts). */
+function specOf(icon: Icon): string {
+  if ('mouse' in icon) return { left: 'LMB', right: 'RMB', wheel: 'Wheel' }[icon.mouse];
+  return icon.key.replace(/^Key/, '').replace(/^Control.*/, 'Ctrl').replace(/^Shift.*/, 'Shift');
+}
+
 export class GhostPanel {
   private readonly el = h('div', 'ghost-panel hidden');
   private drawn = -1;
@@ -117,6 +123,7 @@ export class GhostPanel {
   private row(row: Row, extra = ''): HTMLElement {
     const el = h('div', `ghost-row ${extra}`.trim());
     el.title = row.tip;
+    Object.assign(el.dataset, { spec: row.icons.map(specOf).join('+'), word: row.word }); // for a phone's buttons (phone/context.ts)
     const icons = h('span', 'ghost-icons');
     for (const icon of row.icons) icons.append(this.icon(icon));
     el.append(icons, h('span', 'ghost-word', row.word));

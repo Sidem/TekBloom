@@ -2,7 +2,7 @@
    styled in index.html, so that it needs no other file. */
 
 /* One thing to do at a time: the HUD, with its own prompts, waits for the click. */
-#loader.waiting:not(.gone) ~ #hud {
+#loader.waiting:not(.gone) ~ :is(#hud, .hint-stage) {
   visibility: hidden;
 }
 

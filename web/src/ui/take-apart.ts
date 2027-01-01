@@ -7,6 +7,7 @@
 import './take-apart.css';
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
+import { keyLabels } from './keyboard-layout';
 
 /** Shift-right-click takes up to this many batches apart at once. */
 const BULK = 5;
@@ -25,5 +26,5 @@ export function takeApartNote(game: Game, r: number): HTMLElement | null {
   for (let k = 0; k + 1 < flat.length; k += 2) parts.push(`${flat[k + 1]} ${game.item_name(flat[k])}`);
   const n = game.recipe_output_count(r);
   const what = n > 1 && game.tool_uses(game.recipe_output(r)) === 0 ? `${n} of them` : 'one';
-  return h('p', 'craft-apart', `Right-click to take ${what} apart: you get back ${parts.join(', ')}.`);
+  return h('p', 'craft-apart', `${keyLabels.touch ? 'Hold it' : 'Right-click'} to take ${what} apart: you get back ${parts.join(', ')}.`);
 }

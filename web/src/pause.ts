@@ -66,7 +66,7 @@ export function wirePause(parts: PauseParts): { pause: () => void; enter: () => 
   // counts and play just starts; otherwise the loading screen asks for one more.
   const enter = async () => {
     if (navigator.userActivation?.isActive) await input.lock();
-    if (document.pointerLockElement) sound.unlock();
+    if (input.locked || document.pointerLockElement) sound.unlock();
     else {
       await loader.waitForClick();
       start();

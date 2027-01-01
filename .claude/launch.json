@@ -21,6 +21,12 @@
       "port": 5173
     },
     {
+      "name": "tekbloom-phone",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "phone", "--", "--no-wasm"],
+      "port": 5175
+    },
+    {
       "name": "hub",
       "runtimeExecutable": "node",
       "runtimeArgs": ["hub/serve.mjs"],

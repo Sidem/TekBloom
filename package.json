@@ -1,6 +1,6 @@
 {
   "name": "tekbloom",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "play": "node scripts/play.mjs",
+    "phone": "node scripts/phone.mjs",
     "build": "node scripts/build-wasm.mjs && tsc --noEmit && vite build",
     "build:wasm": "node scripts/build-wasm.mjs",
     "build:wasm:dev": "node scripts/build-wasm.mjs --dev",

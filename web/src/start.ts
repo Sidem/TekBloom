@@ -14,19 +14,21 @@ import { hasSavedWorlds, isPagesHost, ITCH_URL, pagesAction } from './save/pages
 import { firstWorld, message, openWorld, type Opened, soloUrl } from './save/session';
 import { type WorldMeta, WorldStore } from './save/store';
 import { makeShell } from './shell';
-import { isTouchDevice, showDesktopOnly } from './ui/desktop-only';
 import { Title } from './ui/title';
+import { inPhoneFrame, isTouchDevice } from './ui/touch-device';
 
 async function start(params: URLSearchParams, initialStore?: WorldStore | null, pagesMoved = false): Promise<void> {
   const shell = await makeShell(params, initialStore, pagesMoved);
-  const { loader, menu, store, quality } = shell;
-  if (!hasWebGl2()) return loader.fail('This browser can\'t draw the game: it needs WebGL2. Turn on hardware acceleration, or try another browser.');
+  const { loader, menu, store, quality, phone } = shell;
+  const layers = textureLayers();
+  if (!layers) return loader.fail('This browser can\'t draw the game: it needs WebGL2. Turn on hardware acceleration, or try another browser.');
 
   const launch = readLaunch(params);
   for (const name of launch.spent) params.delete(name);
   if (launch.spent.length) keepAddress(params);
   const loading = loadAssets();
   loading.catch(() => {}); // reported below, once someone waits for it
+  if (phone?.test && store && (await phone.test.fetchWorld(store, loading))) return;
 
   const title = new Title(store, menu, pagesMoved, () => loading);
   let direct = launch.direct, notice = '';
@@ -70,6 +72,7 @@ async function start(params: URLSearchParams, initialStore?: WorldStore | null, 
       [direct, notice] = [false, message(err)];
       continue;
     }
+    if (opened.game.texture_layers() > layers) return loader.fail("This device's graphics chip is too small for the game, so it can't run here.");
     loader.set('open', 0.05);
     await loader.painted();
     return play(shell, assets, opened, coop, () => title.remove());
@@ -89,13 +92,16 @@ function keepAddress(params: URLSearchParams): void {
   history.replaceState(null, '', params.size ? `?${params}` : location.pathname);
 }
 
-function hasWebGl2(): boolean {
+/** How many pictures one WebGL2 texture can hold here: 0 without WebGL2, and on a few old phones fewer than the game needs. */
+function textureLayers(): number {
   const gl = document.createElement('canvas').getContext('webgl2');
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return gl !== null;
+  if (!gl) return 0;
+  const layers = gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number;
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return layers;
 }
 
-/** Checks the legacy GitHub Pages redirect before downloading assets or showing the mobile gate. */
+/** Checks the legacy GitHub Pages redirect before downloading assets, and gives a phone the page around its game. */
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   let initialStore: WorldStore | null | undefined;
@@ -112,10 +118,8 @@ async function boot(): Promise<void> {
     }
     pagesMoved = action === 'migrate';
   }
-  if (isTouchDevice()) {
-    showDesktopOnly();
-    return;
-  }
+  // `?touch`: the phone test, on any device.
+  if ((isTouchDevice() || params.has('touch')) && !inPhoneFrame()) return (await import('./phone/frame')).startOnPhone();
   await start(params, initialStore, pagesMoved);
 }
 

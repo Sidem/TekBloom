@@ -19,7 +19,7 @@ interface Slider {
 
 const SLIDERS: Slider[] = [
   { key: 'fov', label: 'Field of view', help: 'Try 90 to 110. Too wide stretches the edges; too narrow feels like a tunnel.', unit: '°' },
-  { key: 'sensitivity', label: 'Mouse sensitivity', help: 'Slower turning is easier on the stomach.', unit: '%' },
+  { key: 'sensitivity', label: 'Look sensitivity', help: 'Slower turning is easier on the stomach.', unit: '%' },
   { key: 'crosshairSize', label: 'Crosshair size', help: 'A fixed point to rest your eyes on.', unit: ' px' },
   { key: 'crosshairThickness', label: 'Crosshair thickness', help: '', unit: ' px' },
   { key: 'crosshairOpacity', label: 'Crosshair opacity', help: '', unit: '%' },

@@ -10,6 +10,7 @@ import type { FrameTimes } from '../render/frame-stats';
 import { LADDER, levelOf, type QualityStore, RADII, type Rung, SCALES } from '../render/quality';
 import type { Renderer } from '../render/renderer';
 import { button, h } from './dom';
+import { keyLabels } from './keyboard-layout';
 
 export interface QualitySources {
   game: Game;
@@ -90,7 +91,7 @@ export class QualityPanel {
     const { store } = this, notice = this.src?.notice;
     if (step === null || !notice) return;
     if (step === 'suggest-drawing' || step === 'suggest-script') {
-      if (this.suggest(step === 'suggest-drawing')) notice('The game is still running slowly. Press Esc for a suggestion.');
+      if (this.suggest(step === 'suggest-drawing')) notice(keyLabels.say('The game is still running slowly. Press Esc for a suggestion.'));
       return;
     }
     const to = LADDER[this.auto.level], what = changed(store.settings, to);

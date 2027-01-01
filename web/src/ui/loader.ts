@@ -62,7 +62,7 @@ export class Loader {
    * button. Resolves inside that click. */
   waitForClick(): Promise<void> {
     this.el.className = 'waiting';
-    const play = button('ld-play', 'Click to play', () => {});
+    const play = button('ld-play', keyLabels.touch ? 'Tap to play' : 'Click to play', () => {});
     this.more.prepend(play);
     this.more.querySelector('.secondary-btn')?.remove(); // Cancel
     play.focus();
@@ -94,6 +94,11 @@ function firstKeys(): HTMLElement {
     box.append(keys, h('span', '', what));
     row.append(box);
   };
+  if (keyLabels.touch) {
+    group(['Left thumb'], 'Walk');
+    group(['Right thumb'], 'Look');
+    return row;
+  }
   group(['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((code) => keyLabels.label(code)), 'Walk');
   group(['Mouse'], 'Look');
   group([keyLabels.label('Space') || 'Space'], 'Jump');

@@ -98,7 +98,7 @@ const LAND_WAIT_MS = 4000;
 
 /** Builds everything around `opened` and starts the frame loop; the loading screen goes once the land is there (`onReady`). */
 export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened: Opened, joined: Coop | null, onReady: () => void): Promise<void> {
-  const { params, loader, menu, preview, store, quality, qualityPanel, comfort, sky: skyStore, sound } = shell;
+  const { params, loader, menu, preview, store, phone, quality, qualityPanel, comfort, sky: skyStore, sound } = shell;
   const viewRadius = quality.settings.radius;
   let coop = joined;
   /** Shows how far opening is before the next slow part holds the page up. */
@@ -239,6 +239,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
   let frameMs = 0;
   const stream = new StreamWork();
   const frames = new FrameTimes();
+  phone?.play({ game, input, renderer, canvas, memory: wasm.memory, log: () => diag.log });
   const perf = new PerfPanel({ game, renderer, frames, sky: skyStore, quality, canvas, coop: () => coop, timing: () => ({ frameMs, workMs: stream.ms }) });
   const diag = new Diagnostics({ game, renderer, canvas, memory: wasm.memory, frames, quality, sky: skyStore, session, version: VERSION, summary: () => perf.report() });
   const diagPanel = new DiagnosticsPanel(diag, () => menu.play.click(), () => !menu.play.disabled, (text) => playerList.notice(text));
@@ -503,6 +504,7 @@ export async function play(shell: Shell, { wasm, art: artPack }: Assets, opened:
     playerList.update(coop, input.held('Tab'), now);
     coopPanel.update(now);
     diagPanel.update();
+    phone?.update(now);
     diag.log.lap(STAGE.interface);
     diag.end();
     requestAnimationFrame(frame);

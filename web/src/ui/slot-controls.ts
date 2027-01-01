@@ -89,6 +89,7 @@ export class SlotControls {
     this.list.replaceChildren(
       ...controls.map((ctl) => {
         const item = h('span', 'sc-item');
+        Object.assign(item.dataset, { spec: ctl.keys.join('+'), word: ctl.label }); // for a phone's buttons (phone/panels.ts)
         ctl.keys.forEach((k, i) => item.append(...(i > 0 ? [h('span', 'sc-plus', '+')] : []), keyView(k)));
         item.append(ctl.label);
         return item;

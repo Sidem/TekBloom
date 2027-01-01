@@ -48,6 +48,7 @@ export function keyCaption(token: string, labelOf: (code: string) => string = (c
 export function renderControlChip(control: HudControl): HTMLElement {
   const item = document.createElement('span');
   item.className = 'tc-item';
+  Object.assign(item.dataset, { spec: control.spec, word: control.label }); // a phone makes a button of it (phone/context.ts)
   const keys = document.createElement('span');
   keys.className = 'tc-keys';
   const alts = control.spec.split('/');

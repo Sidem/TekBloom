@@ -7,6 +7,7 @@ import './worlds.css';
 import { exportWorld, importWorld } from '../save/export';
 import { message, type Session, switchTo } from '../save/session';
 import { newWorld, unpack, type WorldMeta, type WorldStore } from '../save/store';
+import { isTouchDevice } from './touch-device';
 import { button, h } from './dom';
 import { tutorialChoices, tutorialTag } from './tutorials';
 
@@ -61,7 +62,7 @@ export class WorldsPanel {
       this.run(() => this.open(newWorld(name, parseSeed(this.seedInput.value), creative)));
     });
     this.file.type = 'file';
-    this.file.accept = '.ocworld';
+    if (!isTouchDevice()) this.file.accept = '.ocworld'; // iPhones grey out every file of a type they don't know
     this.file.className = 'hidden';
     this.file.addEventListener('change', () => {
       const file = this.file.files?.[0];

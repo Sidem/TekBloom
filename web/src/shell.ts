@@ -4,7 +4,7 @@
 
 import { SoundSystem } from './audio/sound';
 import { ComfortStore } from './comfort/settings';
-import { DEFAULT_RADIUS, QualityStore } from './render/quality';
+import { DEFAULT_RADIUS, DEFAULTS, PHONE, QualityStore } from './render/quality';
 import { SkyStore } from './render/sky/settings';
 import { WorldStore } from './save/store';
 import { ComfortPanel } from './ui/comfort';
@@ -13,6 +13,7 @@ import { Menu } from './ui/menu';
 import { QualityPanel } from './ui/quality';
 import { SkyPanel } from './ui/sky';
 import { SoundPanel } from './ui/sound-panel';
+import { inPhoneFrame } from './ui/touch-device';
 
 export type Shell = Awaited<ReturnType<typeof makeShell>>;
 
@@ -23,7 +24,9 @@ export async function makeShell(params: URLSearchParams, initialStore?: WorldSto
   const preview = import.meta.env.DEV && params.has('preview');
   const store = preview ? null : initialStore !== undefined ? initialStore : await WorldStore.open().catch(() => null);
   const rd = Number.parseInt(params.get('rd') ?? '', 10);
-  const quality = new QualityStore(params.has('rd') ? Math.min(24, Math.max(2, Number.isFinite(rd) ? rd : DEFAULT_RADIUS)) : null);
+  // Touch controls, fetched only on a phone or tablet.
+  const phone = inPhoneFrame() ? await (await import('./phone/phone')).openPhone(params) : null;
+  const quality = new QualityStore(params.has('rd') ? Math.min(24, Math.max(2, Number.isFinite(rd) ? rd : DEFAULT_RADIUS)) : null, phone ? PHONE : DEFAULTS, !phone?.test);
   const comfort = new ComfortStore(), sky = new SkyStore(), sound = new SoundSystem();
 
   const comfortPanel = new ComfortPanel(comfort), qualityPanel = new QualityPanel(quality);
@@ -34,5 +37,5 @@ export async function makeShell(params: URLSearchParams, initialStore?: WorldSto
   fill('quality-settings', qualityPanel.el);
   fill('quality-suggestion', qualityPanel.suggestion);
   fill('sound-panel', new SoundPanel(sound).el);
-  return { params, loader, menu, preview, store, pagesMoved, quality, qualityPanel, comfort, sky, sound };
+  return { params, loader, menu, preview, store, pagesMoved, phone, quality, qualityPanel, comfort, sky, sound };
 }

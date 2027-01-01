@@ -1,7 +1,7 @@
 // Keyboard and mouse input. Held state (movement, mining, using) is read every frame; one-shot
 // keys become `Action`s that main.ts drains with `takeActions()`. Gameplay input is captured only
 // while playing in first person with pointer lock active. To add a key: a variant, a line in the
-// keydown handler, and its handling in main.ts's action loop.
+// keydown handler, and its handling in main.ts's action loop. A touch screen (`touch`, phone/touch.ts) plays without pointer lock.
 
 import { WheelSteps } from './wheel-steps.ts';
 
@@ -53,6 +53,8 @@ export class Input {
   locked = false;
   mining = false;
   using = false;
+  /** What the thumb stick asks for, on a touch screen; null everywhere else. While set, `lock` needs no pointer lock. */
+  touch: Movement | null = null;
   onLockChange: (locked: boolean) => void = () => {};
   /** Called synchronously inside the F9 keydown gesture so browser capture/save pickers stay allowed. */
   onRecord: () => void = () => {};
@@ -107,6 +109,10 @@ export class Input {
 
   /** Requests raw (unaccelerated) mouse input where supported, falling back to plain pointer lock. */
   async lock(): Promise<void> {
+    if (this.touch) {
+      this.locked = true;
+      return this.onLockChange(true);
+    }
     const request = this.canvas.requestPointerLock as (opts?: { unadjustedMovement?: boolean }) => Promise<void> | void;
     try {
       await request.call(this.canvas, { unadjustedMovement: true });
@@ -122,11 +128,12 @@ export class Input {
   unlock(): void {
     this.locked = false;
     this.reset();
-    document.exitPointerLock();
+    document.exitPointerLock?.(); // phones have none
     this.onLockChange(false);
   }
 
   movement(): Movement {
+    if (this.touch) return this.touch;
     const k = (code: string) => (this.keys.has(code) ? 1 : 0);
     return {
       forward: Math.max(k('KeyW'), k('ArrowUp')) - Math.max(k('KeyS'), k('ArrowDown')),
@@ -145,6 +152,12 @@ export class Input {
   /** Whether key `code` is held (only while playing), e.g. Tab for the player list. */
   held(code: string): boolean {
     return this.keys.has(code);
+  }
+
+  /** Turns the view as a mouse moved this many pixels would (a finger on a touch screen). */
+  addLook(dx: number, dy: number): void {
+    this.lookX += dx;
+    this.lookY += dy;
   }
 
   takeLook(): [number, number] {

@@ -7,6 +7,7 @@ import './bench-panel.css';
 import type { Game } from '../wasm/engine.js';
 import { BenchChart, type Puzzle, type Run, parsePuzzle } from './bench-chart';
 import { button, h } from './dom';
+import { keyLabels } from './keyboard-layout';
 
 const RUN_CLASS = ['idle', 'settling', 'running', 'wrong', 'solved'];
 
@@ -69,7 +70,7 @@ export class BenchPanel {
     actions.append(this.runButton, this.hintButton, this.nextButton);
     const work = h('div', 'lb-work');
     this.help.append(h('summary', '', 'Wiring guide & worked solution'), h('p', '',
-      'Close the panel to build. Place one Sensor per # and choose its mode. Hold Copper Wire and right-click each source, then its destination. A + means two separate leads. Repeat a link to remove it.'),
+      keyLabels.say('Close the panel to build. Place one Sensor per # and choose its mode. Hold Copper Wire and right-click each source, then its destination. A + means two separate leads. Repeat a link to remove it.')),
       this.example, h('p', '', 'Changing puzzles keeps your circuit. Disconnect removes only the leads touching this desk.'), this.disconnect);
     work.append(top, this.job, this.chart.el, h('div', 'lb-key', 'Amber = input   ·   Grey band = goal   ·   Thin line = your output'), this.verdict, actions, this.hint, this.help);
     const body = h('div', 'mp-body lb-body');

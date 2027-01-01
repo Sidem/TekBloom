@@ -1,0 +1,70 @@
+/* The phone's quick menu (quick-menu.ts) and the button that opens it, left of the map. */
+
+.phone-all {
+  position: absolute;
+  top: 12px;
+  right: 152px;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  touch-action: none;
+}
+
+.phone-menu {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  background: rgba(8, 10, 14, 0.45);
+  touch-action: pan-y;
+}
+
+.phone-sheet {
+  position: relative;
+  padding: 8px 18px 18px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: rgba(20, 22, 29, 0.94);
+}
+
+.phone-sheet h3 {
+  margin: 10px 2px 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.phone-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 80px);
+  gap: 6px;
+  width: min(1050px, calc(100vw - 60px));
+}
+
+.phone-tile {
+  height: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: 600 13px/1.1 var(--font);
+}
+
+.phone-tile:active,
+.phone-tile.on,
+.phone-all:active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

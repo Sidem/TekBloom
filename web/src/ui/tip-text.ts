@@ -20,7 +20,7 @@ export function tipParts(text: string): { title: string; body: string } {
 
 /** A key cap's label for a key as tips name it (its US name, alone or behind `Shift+`): what the player's own keyboard prints there. */
 export function capText(key: string, label = (code: string) => keyLabels.label(code)): string {
-  return key.replace(/(^|\+)([A-Z])$/, (_, before: string, letter: string) => before + (label(`Key${letter}`) || letter));
+  return keyLabels.words[key] ?? key.replace(/(^|\+)([A-Z])$/, (_, before: string, letter: string) => before + (label(`Key${letter}`) || letter));
 }
 
 /** Appends `text` to `el`, with `*words*` highlighted and `[keys]` as key caps. */

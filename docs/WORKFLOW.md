@@ -13,6 +13,7 @@ Rules live in `CLAUDE.md`; tasks and decisions in `plan/` (`node scripts/plan.mj
 | `npm run check` | Everything before a commit: format, clippy with warnings as errors, tests, typecheck (web and `signal/`), size budgets, module headers/layers, plan integrity. Quiet output: one line per step, details only for failures. Needs `web/src/wasm` (`npm run build:wasm`). |
 | `npm run dev` | Dev server (Vite) plus a Rust watcher. Any `.rs` change rebuilds the wasm and reloads the page. `npm run dev -- --host` opens it to the local network. |
 | `npm run play` | A finished build of the current files on the same port, for play-testing: nothing is watched, so no edit reloads the page. Takes `-- --host` too; run it again for newer changes. |
+| `npm run phone` | A finished build for phones on the local network, with the speed and memory test (`?touch`): open the address it prints, ending in `/phone`, on a phone. Its numbers land in `target/phone-log.jsonl` (`scripts/phone.mjs`). |
 | `npm run build:wasm` | Build the engine only (release). |
 | `npm run typecheck` | TypeScript check. |
 | `npm run build` | Wasm, typecheck, and the Vite production bundle into `dist/`. |
@@ -91,6 +92,9 @@ Every push to `main` runs `.github/workflows/pages.yml`: engine tests, build, th
 **Ask the user before any push to `main`.** The user may ask to push without waiting for the deployment.
 
 ### itch.io (the `itch` branch)
+
+Phones get the touch version (`web/src/phone/`) only if the project page allows it: Edit game → Embed options → **Mobile
+friendly** on, orientation landscape. Any change there is the user's.
 
 The itch.io build is `main` plus the `itch` branch, which holds only itch-specific files (`itch/`: pack script,
 store page notes). `.github/workflows/itch.yml` runs on a push to either branch: it checks out `itch`, merges

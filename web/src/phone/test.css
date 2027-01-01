@@ -1,0 +1,30 @@
+/* The phone test's readout (test.ts). */
+
+.phone-readout {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  margin: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.9);
+  font: 13px/1.35 var(--mono);
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+/* One line while playing, the whole of it after a tap. */
+.phone-readout.brief {
+  width: 250px;
+  height: 24px;
+  padding-block: 0;
+  background: rgba(0, 0, 0, 0.5);
+  line-height: 24px;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.phone-readout.tappable {
+  pointer-events: auto;
+}

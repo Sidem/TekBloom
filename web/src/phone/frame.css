@@ -1,0 +1,53 @@
+/* The page around the game on a phone (frame.ts). */
+
+.phone-frame {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.phone-turn,
+.phone-tab {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  background: #14161d;
+  color: var(--text);
+  font-size: 26px;
+  text-align: center;
+}
+
+.phone-turn-icon {
+  width: 170px;
+  height: 90px;
+  border: 6px solid var(--accent);
+  border-radius: 18px;
+}
+
+/* Inside another site's page, which may give it little room. */
+.phone-tab {
+  gap: 12px;
+  padding: 12px;
+  font-size: 16px;
+}
+
+.phone-tab h1,
+.phone-tab p {
+  margin: 0;
+}
+
+.phone-tab-open {
+  padding: 14px 56px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #1b1e25;
+  font-size: 22px;
+  font-weight: 800;
+  text-decoration: none;
+}
